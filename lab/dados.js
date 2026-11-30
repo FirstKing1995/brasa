@@ -1,4 +1,6 @@
-/* BRASA Lab: o que aparece em cada frente. Para incluir um produto, acrescente um item na lista da frente. */
+/* BRASA Lab: o que aparece em cada frente. Cursos e sistemas são vendidos na BRASA; jogos, músicas e livros levam para as lojas de fora
+   (Steam, Google Play, App Store, Spotify, Amazon) e ficam "em breve" até o primeiro de cada um ser publicado lá.
+   Ao publicar, troque o item "em breve" por: { nome, texto, link: 'https://loja...', acao: 'Ouvir no Spotify' }. */
 window.BRASA_LAB = [
   {
     id: 'cursos', nome: 'Cursos', icone: 'curso', chamada: 'Aulas curtas e práticas',
@@ -17,23 +19,21 @@ window.BRASA_LAB = [
     ]
   },
   {
-    id: 'jogos', nome: 'Jogos', icone: 'jogo', chamada: 'Jogue no navegador',
-    titulo: 'Jogos', texto: 'Jogos feitos aqui, para jogar direto no navegador do computador ou do celular.',
+    id: 'jogos', nome: 'Jogos', icone: 'jogo', chamada: 'Steam, Play Store e App Store',
+    titulo: 'Jogos', texto: 'Jogos para baixar na Steam, na Google Play e na App Store.',
     itens: [
-      { nome: 'Sete Vidas', texto: 'Um gato, sete vidas e um mundo pintado em aquarela.', link: 'https://firstking1995.github.io/sete-vidas/', acao: 'Jogar grátis', selo: 'Grátis' },
-      { nome: 'Brisa', texto: 'Um jogo calmo para desacelerar.', link: 'https://firstking1995.github.io/brisa/', acao: 'Jogar grátis', selo: 'Grátis' },
-      { nome: 'Folclores', texto: 'Batalhas com as lendas do folclore brasileiro.', link: 'https://firstking1995.github.io/folclores/', acao: 'Jogar grátis', selo: 'Grátis' }
+      { nome: 'Primeiro jogo', texto: 'Em breve na Steam, na Google Play e na App Store.', breve: true }
     ]
   },
   {
-    id: 'musicas', nome: 'Músicas', icone: 'musica', chamada: 'Para focar e relaxar',
-    titulo: 'Músicas', texto: 'Trilhas para estudar, trabalhar e relaxar, nas principais plataformas de música.',
+    id: 'musicas', nome: 'Músicas', icone: 'musica', chamada: 'No Spotify e afins',
+    titulo: 'Músicas', texto: 'Músicas para ouvir no Spotify e nas outras plataformas de música.',
     itens: [
-      { nome: 'Primeiro álbum', texto: 'Instrumentais para foco e concentração.', breve: true }
+      { nome: 'Primeiro lançamento', texto: 'Em breve no Spotify e nas outras plataformas de música.', breve: true }
     ]
   },
   {
-    id: 'livros', nome: 'Livros', icone: 'livro', chamada: 'Histórias e ideias',
+    id: 'livros', nome: 'Livros', icone: 'livro', chamada: 'Na Amazon',
     titulo: 'Livros', texto: 'Ficção para prender do começo ao fim e livros práticos de dinheiro e negócios, na Amazon.',
     itens: [
       { nome: 'Primeiro lançamento', texto: 'Em breve na Amazon, em e-book e impresso.', breve: true }
