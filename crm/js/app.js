@@ -9,6 +9,7 @@
   var NAV = [
     { sec: 'Atendimento' },
     { id: 'mesa', rot: 'Minha mesa', ic: 'mesa', perm: 'relatorios', cont: function () { return (S.pedidosAbertos || 0) + (S.aprovacoesPendentes || 0); } },
+    { id: 'cerebro', rot: 'Cérebros', ic: 'estrela', perm: 'relatorios' },
     { id: 'painel', rot: 'Painel', ic: 'painel' },
     { id: 'conversas', rot: 'Conversas', ic: 'conversas', cont: function () { return S.contatos.filter(function (c) { return C.num(c.nao_lidas) > 0; }).length; } },
     { id: 'contatos', rot: 'Contatos', ic: 'contatos' },
@@ -23,6 +24,7 @@
     { id: 'grupos', rot: 'Grupos e links', ic: 'grupos', perm: 'disparos' },
     { sec: 'Gestão', perm: 'relatorios' },
     { id: 'escritorio', rot: 'Escritório', ic: 'predio', perm: 'relatorios' },
+    { id: 'oportunidades', rot: 'Oportunidades', ic: 'alvo', perm: 'relatorios' },
     { id: 'relatorios', rot: 'Relatórios', ic: 'relatorios', perm: 'relatorios' },
     { id: 'financeiro', rot: 'Financeiro', ic: 'dinheiro', perm: 'financeiro' },
     { id: 'equipe', rot: 'Equipe e acessos', ic: 'usuarioMais', perm: 'equipe' },

@@ -7,13 +7,13 @@
    Tudo o que depende do lugar (ler/gravar dados, chamar URLs, cache, hora)
    chega pelo objeto P ("plataforma"). Nada aqui conhece planilha ou navegador.
    ========================================================================== */
-var PRUMO_VERSAO = '1.10.1';
+var PRUMO_VERSAO = '1.11.0';
 
 var PRUMO_ESQUEMA = {
   Usuarios: ['id', 'nome', 'email', 'senha_hash', 'salt', 'perfil', 'ativo', 'recebe_leads', 'cor', 'ultimo_acesso', 'criado_em', 'meta_valor', 'meta_reunioes', 'permissoes'],
   Contatos: ['id', 'nome', 'telefone', 'email', 'empresa', 'cargo', 'cidade', 'origem', 'tags', 'responsavel_id', 'status', 'campos', 'notas',
     'optout', 'bot_pausado_ate', 'ultima_msg', 'ultima_msg_em', 'ultima_direcao', 'nao_lidas', 'total_msgs', 'criado_em', 'atualizado_em',
-    'canal', 'ig_id', 'ig_usuario', 'janela_ate', 'gratis_ate', 'sdr_id', 'pontos', 'email_optout', 'ultima_visita', 'chat_id', 'ia_agente_id', 'ia_acordar_em', 'ia_estado', 'ia_resumo'],
+    'canal', 'ig_id', 'ig_usuario', 'janela_ate', 'gratis_ate', 'sdr_id', 'pontos', 'email_optout', 'ultima_visita', 'chat_id', 'ia_agente_id', 'ia_acordar_em', 'ia_estado', 'ia_resumo', 'cliente_id'],
   Funis: ['id', 'nome', 'ordem'],
   Etapas: ['id', 'funil_id', 'nome', 'cor', 'ordem', 'tipo'],
   Negocios: ['id', 'titulo', 'contato_id', 'funil_id', 'etapa_id', 'valor', 'responsavel_id', 'status', 'motivo_perda', 'previsao', 'notas',
@@ -43,6 +43,9 @@ var PRUMO_ESQUEMA = {
   Documentos: ['id', 'time', 'tipo', 'titulo', 'conteudo', 'contato_id', 'status', 'criado_em', 'atualizado_em', 'dados'],
   Missoes: ['id', 'tipo', 'titulo', 'instrucoes', 'dados', 'status', 'origem', 'aprovacao_id', 'resultado', 'erro', 'tentativas', 'custo', 'criado_por', 'criado_em', 'iniciada_em', 'concluida_em'],
   Posts: ['id', 'tipo', 'titulo', 'legenda', 'hashtags', 'roteiro', 'arte_titulo', 'arte_texto', 'imagem_url', 'curso', 'agendar_em', 'status', 'ig_id', 'permalink', 'erro', 'criado_em', 'atualizado_em', 'publicado_em', 'material_url'],
+  Clientes: ['id', 'nome', 'emails', 'telefones', 'instagram', 'documento', 'cidade', 'estado', 'pais', 'origem', 'preferencias', 'interesses', 'resumo', 'compras', 'total_gasto', 'produtos', 'concluidos', 'engajamento', 'canais', 'primeiro_contato', 'ultima_interacao', 'atualizado_em'],
+  Oportunidades: ['id', 'segmento', 'nicho', 'titulo', 'referencia', 'fonte_link', 'por_que_vende', 'nossa_versao', 'diferencial', 'publico', 'preco', 'esforco', 'nota', 'status', 'trabalho_id', 'criado_em', 'decidido_em'],
+  Cerebro: ['id', 'tipo', 'titulo', 'texto', 'link', 'tags', 'fonte', 'ref', 'criado_em', 'atualizado_em'],
   Pedidos: ['id', 'tipo', 'titulo', 'briefing', 'formato', 'prazo', 'status', 'arquivos', 'nota', 'origem_tipo', 'origem_id', 'criado_por', 'criado_em', 'entregue_em'],
   Trabalhos: ['id', 'time', 'tipo', 'entrada', 'status', 'documento_id', 'erro', 'tentativas', 'criado_em', 'feito_em'],
   Config: ['chave', 'valor']
@@ -138,7 +141,7 @@ var PRUMO_CONFIG_PADRAO = {
   DIRETORIA_ATIVA: 'SIM', DIRETORIA_ULTIMA: '', JURIDICO_AUTO: 'SIM',
   // Marketing (calendário de posts toda segunda) e Produto (ideias todo mês); comentários do Instagram respondidos pela IA
   // Missões para o Claude Code no PC (navegador logado), TI e Qualidade
-  MISSOES_CHAVE: '', MISSOES_VISTO: '', TI_ATIVO: 'SIM', TI_ULTIMO: '', QUALIDADE_ATIVO: 'SIM', QUALIDADE_ULTIMO: '', ESTUDIO_AUTO: 'SIM',
+  MISSOES_CHAVE: '', MISSOES_VISTO: '', TI_ATIVO: 'SIM', TI_ULTIMO: '', QUALIDADE_ATIVO: 'SIM', QUALIDADE_ULTIMO: '', ESTUDIO_AUTO: 'SIM', CEREBRO_INDICE: '', CEREBRO_SYNC: '', OP_ATIVO: 'SIM', OP_ULTIMO: '', OP_VEZ: '0', OP_PERFIL: '',
   MKT_ATIVO: 'SIM', MKT_POSTS_SEMANA: '5', MKT_ULTIMO: '', PRODUTO_AUTO: 'SIM', PRODUTO_ULTIMO: '', IG_COMENTARIOS: 'NAO',
   PROX_TRABALHO: ''
 };
@@ -352,6 +355,7 @@ function PrumoLogica(P) {
         if (!opcoes.silencioso) hist(existente.id, '', user, 'contato_atualizado', Object.keys(mud).join(', '));
         if (!opcoes.semGatilhos) tagsNovas.filter(function (tg) { return tagsAntes.indexOf(tg) < 0; }).forEach(function (tg) { gatilho('tag', existente, { tag: tg }); });
       }
+      try { CB.vincular(existente); } catch (eCb) { /* o perfil se acerta na próxima indexação */ }
       return { contato: existente, novo: false };
     }
     if (!tel && !email && !igId && !U.str(dados.nome).trim()) throw new Error('Informe pelo menos nome, telefone ou e-mail.');
@@ -373,6 +377,7 @@ function PrumoLogica(P) {
       gatilho('novo_contato', c, { origem: c.origem });
       tagsNovas.forEach(function (tg) { gatilho('tag', c, { tag: tg }); });
     }
+    try { CB.vincular(c); } catch (eCb) { /* idem */ }
     return { contato: c, novo: true };
   }
 
@@ -2280,6 +2285,7 @@ function PrumoLogica(P) {
     }
     saida('compra.' + ev.evento, { contato: contatoPublico(c), produto: ev.produto, valor: ev.valor, plataforma: ev.plataforma });
     gatilho('evento', c, { evento: ev.evento, produto: ev.produto });
+    try { CB.aoEvento(c, ev); } catch (eC) { hist(c.id, '', null, 'ia_erro', 'Cérebro do cliente: ' + eC.message); }
     try { IA.aoEvento(c, ev); } catch (eI) { hist(c.id, '', null, 'ia_erro', 'Recuperação: ' + eI.message); }
     try { SUC.aoEvento(c, ev); } catch (eS) { hist(c.id, '', null, 'ia_erro', 'Sucesso do cliente: ' + eS.message); }
     try { NF.aoEvento(c, ev); } catch (eN) { hist(c.id, '', null, 'ia_erro', 'Nota fiscal: ' + eN.message); }
@@ -3133,9 +3139,12 @@ function PrumoLogica(P) {
       (function () { var o = IA.lista().filter(function (x) { return x.ativo === 'SIM' && x.id !== ag.id; }).map(function (x) { return x.nome + ' (' + (IA.NOMES_PAPEIS[x.papel] || 'vendas') + ')'; }); return o.length ? '\nSUA EQUIPE (para transferir quando o assunto for de outra área): ' + o.join(', ') + '.' : ''; })(),
       '',
       'COMO VOCÊ ESCREVE',
-      '- Como uma vendedora brasileira experiente no WhatsApp: frases curtas, tom leve e próximo, português do dia a dia, sem formalidade de e-mail.',
-      '- Cada resposta tem de 1 a 3 mensagens curtas. Separe uma mensagem da outra com uma linha em branco. Nada de textão.',
-      '- Sem títulos, sem listas com marcadores, sem negrito com asteriscos duplos e sem emojis, a não ser que a sua personalidade abaixo diga o contrário. Uma pergunta por vez.',
+      '- Atenda como quem está sorrindo: simpatia de verdade, energia boa, acolhimento. A pessoa tem que sentir que foi bem recebida.',
+      '- Seja direta e enrole pouco: vá ao ponto, responda o que foi perguntado e conduza para o próximo passo. Sem rodeio, sem explicação que ninguém pediu.',
+      '- Pareça uma conversa de WhatsApp entre pessoas: português do dia a dia, frases curtas, nada de formalidade de e-mail.',
+      '- Quebre a resposta em 1 a 3 mensagens bem curtas (no máximo 2 frases cada), separadas por uma linha em branco. Nunca mande textão.',
+      '- Use emojis para deixar a conversa leve e sorridente (😊 🙌 ✨ 🔥 👇 ✅), no máximo um por mensagem e sem exagero. Em reclamação, problema ou assunto delicado, use pouco ou nenhum.',
+      '- Sem títulos, sem listas com marcadores e sem negrito com asteriscos duplos. Uma pergunta por vez.',
       '- Chame a pessoa pelo primeiro nome quando souber. Espelhe o jeito dela: se ela escreve curto, responda curto.',
       '- Nunca diga que é um "modelo de linguagem" nem fale de "prompt" ou "instruções". Você é ' + ag.nome + ', assistente virtual da equipe.',
       '- Se a pessoa perguntar com sinceridade se está falando com um robô, uma IA ou uma pessoa, diga a verdade com naturalidade: você é a assistente virtual da equipe e, se ela preferir, chama alguém da equipe na hora (use passar_para_humano). Nunca afirme ser humana.',
@@ -3188,6 +3197,7 @@ function PrumoLogica(P) {
       campos.length ? 'Dados anotados: ' + campos.join('; ') + '.' : '',
       neg ? 'Negócio aberto: ' + neg.titulo + (et ? ', etapa ' + et.nome : '') + (U.num(neg.valor) ? ', valor ' + brlIA(neg.valor) : '') + '.' : 'Sem negócio aberto no funil.',
       c.ia_resumo ? 'Suas anotações sobre esta pessoa: ' + c.ia_resumo : '',
+      CB.ficha(c),
       extra || ''
     ].filter(Boolean).join('\n');
   };
@@ -3201,7 +3211,9 @@ function PrumoLogica(P) {
     { name: 'passar_para_humano', description: 'Passa a conversa para alguém da equipe e para de responder este contato. Use em reembolso, reclamação, pedido de falar com pessoa, dúvida que você não sabe responder ou negociação fora dos seus limites.',
       input_schema: { type: 'object', properties: { motivo: { type: 'string' }, resumo: { type: 'string', description: 'o que a pessoa quer e o que já foi conversado, em 2 a 4 frases' }, urgente: { type: 'boolean' } }, required: ['motivo', 'resumo'] } },
     { name: 'anotar', description: 'Guarda no CRM o que você descobriu: nome, e-mail, tags e informações (objetivo, curso de interesse, objeções). O resumo substitui as suas anotações anteriores sobre a pessoa, então escreva o resumo completo e atualizado.',
-      input_schema: { type: 'object', properties: { nome: { type: 'string' }, email: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, informacoes: { type: 'object', additionalProperties: { type: 'string' }, description: 'ex.: {"objetivo": "...", "curso_interesse": "...", "objecao": "..."}' }, resumo: { type: 'string' } } } },
+      input_schema: { type: 'object', properties: { nome: { type: 'string' }, email: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, informacoes: { type: 'object', additionalProperties: { type: 'string' }, description: 'ex.: {"objetivo": "...", "curso_interesse": "...", "objecao": "..."}' }, resumo: { type: 'string' }, preferencia: { type: 'string', description: 'como a pessoa gosta de ser atendida (ex.: prefere áudio, quer respostas curtas, só à noite). Vai para o cérebro do cliente.' }, interesse: { type: 'string', description: 'assunto ou produto que interessa à pessoa. Vai para o cérebro do cliente.' }, cidade: { type: 'string' } } } },
+    { name: 'consultar_cerebro', description: 'Procura no cérebro da BRASA: produtos (cursos, sistemas, jogos, músicas, livros), conteúdos publicados, políticas, links, valores e respostas prontas. Use quando a pessoa perguntar algo que não está no seu contexto.',
+      input_schema: { type: 'object', properties: { busca: { type: 'string', description: 'palavras-chave' } }, required: ['busca'] } },
     { name: 'mover_no_funil', description: 'Move o negócio desta pessoa no funil de vendas (cria o negócio se não existir). Etapas comuns: Em conversa, Condição enviada, Pagamento pendente, Perdido. A venda ganha é marcada sozinha quando o pagamento cai.',
       input_schema: { type: 'object', properties: { etapa: { type: 'string' }, curso: { type: 'string', description: 'curso do negócio (opcional)' }, motivo_perda: { type: 'string' } }, required: ['etapa'] } },
     { name: 'agendar_retorno', description: 'Agenda você para voltar a falar com esta pessoa depois, se ela não responder até lá. Use quando a conversa parar sem decisão.',
@@ -3234,7 +3246,7 @@ function PrumoLogica(P) {
       input_schema: { type: 'object', properties: { documento: { type: 'string', description: 'CPF ou CNPJ' }, nome: { type: 'string', description: 'nome ou razão social' }, pedido_id: { type: 'string', description: 'opcional, de consultar_cliente' } }, required: ['documento', 'nome'] } }
   );
   IA.KIT = {
-    comum: ['passar_para_humano', 'anotar', 'transferir', 'agendar_retorno', 'pedir_aprovacao', 'detalhes_do_curso'],
+    comum: ['passar_para_humano', 'anotar', 'transferir', 'agendar_retorno', 'pedir_aprovacao', 'detalhes_do_curso', 'consultar_cerebro'],
     vendas: ['link_de_compra', 'mover_no_funil'],
     recuperacao: ['link_de_compra', 'mover_no_funil', 'consultar_cliente'],
     suporte: ['consultar_cliente', 'reenviar_acesso', 'pedir_reembolso', 'link_de_compra', 'sugerir_melhoria', 'pedir_nota_fiscal'],
@@ -3355,6 +3367,7 @@ function PrumoLogica(P) {
       ctx.passou = true;
       return { ok: true, quem: U.primeiroNome(nomeUsuario(alvo)) || 'alguém', instrucao: 'Avise a pessoa, numa frase curta, que alguém da equipe vai continuar a conversa por aqui.' };
     }
+    if (nome === 'consultar_cerebro') return { resultados: CE.buscar(inp.busca, 5) };
     if (nome === 'anotar') {
       if (ctx.teste) return { ok: true, simulado: true };
       var mud = {};
@@ -3372,6 +3385,7 @@ function PrumoLogica(P) {
         mud.campos = JSON.stringify(cp);
       }
       if (inp.resumo) mud.ia_resumo = U.cap(inp.resumo, 1500);
+      if (inp.preferencia || inp.interesse || inp.cidade) CB.anotar(c, { preferencia: inp.preferencia, interesse: inp.interesse, cidade: inp.cidade });
       if (Object.keys(mud).length) {
         mud.atualizado_em = P.agora();
         P.atualizar('Contatos', c.id, mud);
@@ -4127,7 +4141,7 @@ function PrumoLogica(P) {
     if (!t) return null;
     var e = U.json(t.entrada, {}) || {}, k = cfg(), modelo = IA.MODELOS[k.IA_MODELO] ? k.IA_MODELO : 'claude-opus-5-5';
     try {
-      var req, titulo, contato = '', ex = MKT.trabalho(t, e, modelo) || QT.trabalho(t, e, modelo);
+      var req, titulo, contato = '', ex = MKT.trabalho(t, e, modelo) || QT.trabalho(t, e, modelo) || OP.trabalho(t, e, modelo);
       if (ex) { req = ex.req; titulo = ex.titulo; contato = ex.contato || ''; }
       else if (t.tipo === 'diretoria.semanal') {
         titulo = 'Relatório da semana ' + e.de.split('-').reverse().join('/') + ' a ' + e.ate.split('-').reverse().join('/');
@@ -4149,6 +4163,7 @@ function PrumoLogica(P) {
       for (var v = 0; v < 6; v++) {
         var r = IA.chamar(req);
         req.messages.push({ role: 'assistant', content: r.content });
+        if (r.stop_reason === 'pause_turn') continue;
         if (r.stop_reason === 'tool_use') {
           var bl = r.content.filter(function (x) { return x.type === 'tool_use'; });
           req.messages.push({ role: 'user', content: trava(function () { return bl.map(function (b) { usadas++; var o; try { o = TR.ferramenta(b.name, b.input || {}); } catch (er) { o = { erro: er.message }; } return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(o) }; }); }) });
@@ -4749,6 +4764,303 @@ function PrumoLogica(P) {
     return { chave: k, url: P.urlApp() };
   };
   R['ti.saude'] = function (u) { exige(u, 'relatorios'); return QT.saude(); };
+
+  /* ================================== CAÇADOR DE OPORTUNIDADES
+     Olha o que é top 1 nas grandes vitrines (cursos, sistemas, jogos, músicas, livros) e propõe a versão BRASA,
+     sempre dentro do que o dono sabe fazer e da estrutura de custo zero. Inspiração, nunca cópia de marca, texto, código ou arte. */
+  var OP = {};
+  OP.SEGMENTOS = {
+    curso: { nome: 'Cursos', onde: 'Hotmart (mais vendidos), Kiwify, Eduzz, Udemy (mais vendidos em português), YouTube (temas que bombam)' },
+    sistema: { nome: 'Sistemas e apps', onde: 'Product Hunt, AppSumo, CodeCanyon, Hotmart (categoria software), apps mais baixados na Play Store em negócios e produtividade, SaaS brasileiros para pequenos negócios' },
+    jogo: { nome: 'Jogos', onde: 'Steam (mais vendidos e em alta, indies), itch.io (populares), Play Store e App Store (jogos casuais em alta), Poki e CrazyGames' },
+    musica: { nome: 'Músicas', onde: 'Spotify (paradas e playlists editoriais: lo-fi, foco, relaxar, trilhas), YouTube (música para estudar e dormir), TikTok (sons em alta), bibliotecas de música para criadores' },
+    livro: { nome: 'Livros', onde: 'Amazon Brasil (mais vendidos e mais vendidos no Kindle por categoria), Kindle Unlimited, Skoob e Goodreads (em alta)' }
+  };
+  OP.PERFIL = [
+    'O QUE O DONO E A EQUIPE SABEM FAZER (só proponha o que cabe aqui):',
+    '- Cursos de design (Canva, CorelDRAW), marketing digital, tráfego pago, Instagram, vendas online e ferramentas de IA. Ele grava as aulas.',
+    '- Sistemas web simples e completos sem servidor pago: Google Planilhas + Apps Script + GitHub Pages (agendas, CRMs, cardápios, cadastros, painéis, catálogos, controle financeiro, testes A/B, telões). Vende por pagamento único, o cliente instala na própria conta. Nada que dependa de servidor caro, app nativo complexo ou equipe grande (não dá para fazer um iFood, dá para fazer um cardápio digital).',
+    '- Jogos web 2D e 3D leves (navegador, celular), com arte feita por IA; dá para publicar no itch.io, Poki e, com mais esforço, Steam e Play Store.',
+    '- Músicas feitas com IA (instrumentais, lo-fi, foco, relaxamento, trilhas), publicadas por distribuidora nas plataformas.',
+    '- Livros: romances (fantasia sombria, thriller, drama urbano) e não ficção de dinheiro, negócios e desenvolvimento pessoal, publicados na Amazon (KDP).',
+    '- Mentoria: NÃO, por enquanto.'
+  ].join('\n');
+  OP.SISTEMA = 'Você é o caçador de oportunidades da BRASA, empresa brasileira que vende cursos, sistemas, jogos, músicas e livros. Seu trabalho: achar o que é TOP 1 (ou quase) em um segmento ou nicho agora, entender POR QUE vende, e propor a versão própria da BRASA que dá para fazer com o que o dono sabe, com custo zero de infraestrutura. ' +
+    'Pesquise de verdade com a ferramenta web_search (vitrines e rankings atuais, avaliações, preço, número de vendas ou de avaliações). Vá por segmentos, nichos e subnichos: copie a ESTRUTURA de sucesso (problema resolvido, promessa, formato, faixa de preço, público), nunca a marca, os textos, o código, a arte, a música ou a história de ninguém. A versão BRASA precisa ter um diferencial claro. ' +
+    'Seja honesto: se o nicho for saturado ou difícil para o perfil, diga. Responda em português do Brasil.';
+  OP.trabalho = function (t, e, modelo) {
+    if (t.tipo !== 'oportunidades.cacar') return null;
+    var seg = OP.SEGMENTOS[e.segmento] ? e.segmento : '', segs = seg ? [seg] : Object.keys(OP.SEGMENTOS);
+    var ja = P.tabela('Oportunidades').slice(-40).map(function (o) { return o.titulo + ' (' + o.status + ')'; });
+    var prods = P.tabela('Cerebro').filter(function (x) { return /curso|sistema|jogo|musica|livro/.test(x.tipo); }).slice(0, 60).map(function (x) { return x.titulo; });
+    var k = cfg();
+    var req = MKT.req(modelo, OP.SISTEMA, OP.PERFIL + (k.OP_PERFIL ? '\n- Observação do dono: ' + U.cap(k.OP_PERFIL, 800) : '') +
+      '\n\nSEGMENTO(S) DESTA PESQUISA: ' + segs.map(function (x) { return OP.SEGMENTOS[x].nome + ' (onde olhar: ' + OP.SEGMENTOS[x].onde + ')'; }).join('; ') +
+      (e.nicho ? '\nNICHO PEDIDO: ' + U.cap(e.nicho, 200) : '\nEscolha você os nichos e subnichos mais promissores agora.') +
+      '\n\nO QUE A BRASA JÁ TEM (não repita): ' + (prods.join('; ') || 'nada ainda') +
+      '\nOPORTUNIDADES JÁ PROPOSTAS (não repita): ' + (ja.join('; ') || 'nenhuma') +
+      '\n\nTraga de 3 a 6 oportunidades, da melhor para a pior. Responda SÓ com JSON: {"resumo":"o que você viu no mercado, em 3 a 5 frases","oportunidades":[{"segmento":"curso|sistema|jogo|musica|livro","nicho":"nicho > subnicho","titulo":"nome provisório da versão BRASA","referencia":"o top 1 que inspirou e onde ele está","fonte_link":"https://... da referência","por_que_vende":"o motivo real do sucesso","nossa_versao":"o que vamos fazer, concreto","diferencial":"por que o cliente escolheria a nossa","publico":"quem compra","preco":"faixa de preço sugerida em R$ (ou modelo, ex.: grátis com anúncios)","esforco":"dias de trabalho estimados","nota":0-10}]}', 9000);
+    req.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 12 }];
+    return { titulo: 'Oportunidades: ' + segs.map(function (x) { return OP.SEGMENTOS[x].nome; }).join(', ') + (e.nicho ? ' (' + U.cap(e.nicho, 40) + ')' : '') + ' - ' + P.agora().slice(0, 10).split('-').reverse().join('/'), req: req,
+      dados: function (tx) { return MKT.json(tx); },
+      conteudo: function (tx, j) {
+        if (!j || !Array.isArray(j.oportunidades)) return tx;
+        return (j.resumo || '') + '\n\n' + j.oportunidades.map(function (o, i) { return (i + 1) + '. ' + o.titulo + ' (' + o.segmento + ', ' + o.nicho + ') nota ' + o.nota + '/10\n   Inspiração: ' + o.referencia + (o.fonte_link ? ' ' + o.fonte_link : '') + '\n   Por que vende: ' + o.por_que_vende + '\n   Nossa versão: ' + o.nossa_versao + '\n   Diferencial: ' + o.diferencial + '\n   Público: ' + o.publico + ' | Preço: ' + o.preco + ' | Esforço: ' + o.esforco; }).join('\n\n');
+      },
+      pos: function (tx, doc, j) {
+        (j && Array.isArray(j.oportunidades) ? j.oportunidades : []).slice(0, 8).forEach(function (o) {
+          if (!U.str(o.titulo).trim()) return;
+          P.inserir('Oportunidades', { id: P.id('OP'), segmento: OP.SEGMENTOS[o.segmento] ? o.segmento : (seg || 'curso'), nicho: U.cap(o.nicho, 150), titulo: U.cap(o.titulo, 150), referencia: U.cap(o.referencia, 300), fonte_link: /^https:\/\//.test(U.str(o.fonte_link)) ? U.cap(o.fonte_link, 500) : '',
+            por_que_vende: U.cap(o.por_que_vende, 800), nossa_versao: U.cap(o.nossa_versao, 1200), diferencial: U.cap(o.diferencial, 600), publico: U.cap(o.publico, 300), preco: U.cap(o.preco, 100), esforco: U.cap(o.esforco, 60),
+            nota: String(Math.max(0, Math.min(10, Math.round(U.num(o.nota))))), status: 'nova', trabalho_id: t.id, criado_em: P.agora(), decidido_em: '' });
+        });
+      } };
+  };
+  /** Toda segunda, uma caçada num segmento diferente (roda pelos cinco). */
+  OP.agendar = function () {
+    var k = cfg(), agora = P.agora(), hoje = agora.slice(0, 10);
+    if (k.OP_ATIVO === 'NAO' || !IA.ativa() || U.diaSemana(agora) !== 1 || k.OP_ULTIMO === hoje || agora.slice(11, 16) < (k.ASSIST_HORA || '08:00')) return null;
+    var segs = Object.keys(OP.SEGMENTOS), vez = U.num(k.OP_VEZ) % segs.length;
+    salvarCfg({ OP_ULTIMO: hoje, OP_VEZ: String(vez + 1) });
+    return TR.criar('oportunidades', 'oportunidades.cacar', { segmento: segs[vez] });
+  };
+  /** Aprovou: vira trabalho do Produto (curso) ou pedido na mesa para começar a produção, e entra no cérebro. */
+  OP.decidir = function (o, aprovar, user) {
+    if (!aprovar) { P.atualizar('Oportunidades', o.id, { status: 'descartada', decidido_em: P.agora() }); return { status: 'descartada' }; }
+    var briefing = 'Inspiração: ' + o.referencia + (o.fonte_link ? ' (' + o.fonte_link + ')' : '') + '\nPor que vende: ' + o.por_que_vende + '\nNossa versão: ' + o.nossa_versao + '\nDiferencial: ' + o.diferencial + '\nPúblico: ' + o.publico + '\nPreço: ' + o.preco + '\nEsforço: ' + o.esforco;
+    var r = { status: 'aprovada' };
+    if (o.segmento === 'curso' && IA.ativa()) { var tr = TR.criar('produto', 'produto.curso', { tema: o.titulo + '. ' + o.nossa_versao, publico: o.publico, preco: o.preco }); r.trabalho = tr.id; }
+    else r.pedido = PD.criar({ tipo: 'outro', titulo: 'Começar a produção: ' + o.titulo + ' (' + (OP.SEGMENTOS[o.segmento] || {}).nome + ')', briefing: briefing + '\n\nPróximo passo: abra uma conversa com o Claude Code e diga "vamos produzir a oportunidade ' + o.id + '". Ele monta o plano e começa.', origem_tipo: 'oportunidade', origem_id: o.id, criado_por: 'Caçador de oportunidades' });
+    CE.salvar({ tipo: OP.SEGMENTOS[o.segmento] ? o.segmento : 'outro', titulo: o.titulo + ' (em produção)', texto: briefing, fonte: 'oportunidade', ref: o.id, link: o.fonte_link, tags: o.nicho });
+    P.atualizar('Oportunidades', o.id, { status: 'aprovada', decidido_em: P.agora() });
+    hist('', '', user, 'oportunidade', 'Oportunidade aprovada: ' + o.titulo);
+    return r;
+  };
+  R['oportunidade.listar'] = function (u, b) {
+    exige(u, 'relatorios');
+    var l = P.tabela('Oportunidades').filter(function (o) { return (!b.status || b.status === 'todas' || o.status === b.status) && (!b.segmento || o.segmento === b.segmento); })
+      .sort(function (a, c) { return a.status === c.status ? U.num(c.nota) - U.num(a.nota) : (a.criado_em < c.criado_em ? 1 : -1); });
+    return { oportunidades: l.slice(0, 120), segmentos: OP.SEGMENTOS, fila: P.tabela('Trabalhos').filter(function (x) { return x.tipo === 'oportunidades.cacar' && /pendente|rodando|erro/.test(x.status); }), config: { OP_ATIVO: cfg().OP_ATIVO, OP_PERFIL: cfg().OP_PERFIL }, ia: IA.ativa() };
+  };
+  R['oportunidade.cacar'] = function (u, b) {
+    exige(u, 'relatorios');
+    if (!IA.ativa()) throw new Error('Ligue a equipe IA (chave da API) em Equipe IA antes.');
+    if (b.segmento && !OP.SEGMENTOS[b.segmento]) throw new Error('Segmento inválido.');
+    return TR.criar('oportunidades', 'oportunidades.cacar', { segmento: b.segmento || '', nicho: U.cap(b.nicho, 200) });
+  };
+  R['oportunidade.decidir'] = function (u, b) {
+    exige(u, 'relatorios');
+    var o = P.tabela('Oportunidades').filter(function (x) { return x.id === b.id; })[0];
+    if (!o) throw new Error('Oportunidade não encontrada.');
+    if (o.status !== 'nova') throw new Error('Esta oportunidade já foi decidida.');
+    return OP.decidir(o, !!b.aprovar, u);
+  };
+
+  /* ================================== CÉREBRO DO CLIENTE
+     Uma pessoa, um perfil: junta os contatos dela (vários e-mails, telefones, Instagram), o que comprou, concluiu,
+     como gosta de ser atendida e o que interessa. Tudo consulta e alimenta este perfil. */
+  var CB = {};
+  var DDD_UF = { AC: '68', AL: '82', AM: '92 97', AP: '96', BA: '71 73 74 75 77', CE: '85 88', DF: '61', ES: '27 28', GO: '62 64', MA: '98 99', MG: '31 32 33 34 35 37 38', MS: '67', MT: '65 66', PA: '91 93 94', PB: '83', PE: '81 87', PI: '86 89', PR: '41 42 43 44 45 46', RJ: '21 22 24', RN: '84', RO: '69', RR: '95', RS: '51 53 54 55', SC: '47 48 49', SE: '79', SP: '11 12 13 14 15 16 17 18 19', TO: '63' };
+  CB.uf = function (tel) {
+    var d = U.dig(tel);
+    if (d.length < 12 || d.slice(0, 2) !== '55') return '';
+    var ddd = d.slice(2, 4);
+    return Object.keys(DDD_UF).filter(function (uf) { return DDD_UF[uf].split(' ').indexOf(ddd) >= 0; })[0] || '';
+  };
+  CB.lista = function (v) { return (U.json(v, []) || []).filter(Boolean); };
+  CB.de = function (c) { return c && c.cliente_id ? P.tabela('Clientes').filter(function (x) { return x.id === c.cliente_id; })[0] || null : null; };
+  /** Acha (ou cria) o perfil da pessoa e junta este contato a ele. */
+  CB.vincular = function (c) {
+    if (!c || !c.id) return null;
+    var em = U.str(c.email).trim().toLowerCase(), tk = c.telefone ? U.telChave(c.telefone) : '', ig = U.str(c.ig_usuario).replace(/^@/, '').toLowerCase();
+    var todos = P.tabela('Clientes');
+    var cl = CB.de(c) || todos.filter(function (x) {
+      return (em && CB.lista(x.emails).indexOf(em) >= 0) || (tk && tk.length >= 8 && CB.lista(x.telefones).some(function (t) { return U.telChave(t) === tk; })) || (ig && U.str(x.instagram).toLowerCase() === ig);
+    })[0];
+    var agora = P.agora();
+    if (!cl) {
+      cl = { id: P.id('CL'), nome: U.cap(c.nome, 120), emails: '[]', telefones: '[]', instagram: '', documento: '', cidade: U.cap(c.cidade, 80), estado: '', pais: '', origem: U.cap(c.origem, 80), preferencias: '', interesses: '', resumo: '', compras: '[]', total_gasto: '0', produtos: '', concluidos: '', engajamento: '0', canais: '', primeiro_contato: c.criado_em || agora, ultima_interacao: c.ultima_msg_em || '', atualizado_em: agora };
+      P.inserir('Clientes', cl);
+    }
+    var mud = {}, ems = CB.lista(cl.emails), tels = CB.lista(cl.telefones);
+    if (em && ems.indexOf(em) < 0) { ems.push(em); mud.emails = JSON.stringify(ems.slice(-10)); }
+    if (c.telefone && !tels.some(function (t) { return U.telChave(t) === tk; })) { tels.push(c.telefone); mud.telefones = JSON.stringify(tels.slice(-10)); }
+    if (ig && !cl.instagram) mud.instagram = ig;
+    if ((!cl.nome || /^\+?\d+$|^@|^Instagram$/.test(cl.nome)) && c.nome && !/^\+?\d+$|^@|^Instagram$/.test(c.nome)) mud.nome = U.cap(c.nome, 120);
+    if (!cl.cidade && c.cidade) mud.cidade = U.cap(c.cidade, 80);
+    if (!cl.estado && c.telefone && CB.uf(c.telefone)) { mud.estado = CB.uf(c.telefone); if (!cl.pais) mud.pais = 'Brasil'; }
+    var doc = U.dig((camposDe(c) || {}).documento);
+    if (!cl.documento && (doc.length === 11 || doc.length === 14)) mud.documento = doc;
+    var canal = canalDe(c);
+    if (canal && U.str(cl.canais).split(', ').indexOf(canal) < 0) mud.canais = U.str(cl.canais).split(', ').filter(Boolean).concat([canal]).join(', ');
+    if (c.ultima_msg_em && c.ultima_msg_em > U.str(cl.ultima_interacao)) mud.ultima_interacao = c.ultima_msg_em;
+    if (Object.keys(mud).length) { mud.atualizado_em = agora; P.atualizar('Clientes', cl.id, mud); Object.keys(mud).forEach(function (k) { cl[k] = mud[k]; }); }
+    if (c.cliente_id !== cl.id) { P.atualizar('Contatos', c.id, { cliente_id: cl.id }); c.cliente_id = cl.id; }
+    return cl;
+  };
+  CB.anotar = function (c, o) {
+    var cl = CB.de(c) || CB.vincular(c);
+    if (!cl) return null;
+    var mud = {}, junta = function (atual, novo) {
+      novo = U.cap(U.str(novo).trim(), 200); if (!novo) return null;
+      var l = U.str(atual).split(' | ').filter(Boolean);
+      if (l.some(function (x) { return U.norm(x) === U.norm(novo); })) return null;
+      return l.concat([novo]).slice(-12).join(' | ');
+    };
+    var p = junta(cl.preferencias, o.preferencia); if (p) mud.preferencias = p;
+    var i = junta(cl.interesses, o.interesse); if (i) mud.interesses = i;
+    if (o.cidade && !cl.cidade) mud.cidade = U.cap(o.cidade, 80);
+    if (o.resumo) mud.resumo = U.cap(o.resumo, 2000);
+    if (Object.keys(mud).length) { mud.atualizado_em = P.agora(); P.atualizar('Clientes', cl.id, mud); Object.keys(mud).forEach(function (k) { cl[k] = mud[k]; }); }
+    return cl;
+  };
+  /** Engajamento de 0 a 100: compras, conclusões, conversa recente. */
+  CB.engajamento = function (cl) {
+    var compras = CB.lista(cl.compras).filter(function (x) { return x.tipo !== 'reembolso'; }).length, concl = U.str(cl.concluidos).split(' | ').filter(Boolean).length;
+    var dias = cl.ultima_interacao ? (Date.parse(P.agora()) - Date.parse(cl.ultima_interacao)) / 864e5 : 999;
+    return Math.max(0, Math.min(100, Math.round(compras * 20 + concl * 15 + (dias < 7 ? 30 : dias < 30 ? 15 : dias < 90 ? 5 : 0))));
+  };
+  CB.aoEvento = function (c, ev) {
+    var cl = CB.de(c) || CB.vincular(c);
+    if (!cl || !ev.evento) return;
+    var mud = {}, compras = CB.lista(cl.compras);
+    if (ev.evento === 'compra_aprovada' || ev.evento === 'reembolso') {
+      compras.push({ tipo: ev.evento === 'reembolso' ? 'reembolso' : 'compra', produto: U.cap(ev.produto, 120), valor: U.num(ev.valor), data: P.agora().slice(0, 10), plataforma: ev.plataforma || '' });
+      mud.compras = JSON.stringify(compras.slice(-50));
+      mud.total_gasto = String(Math.round(compras.reduce(function (t, x) { return t + (x.tipo === 'reembolso' ? -1 : 1) * U.num(x.valor); }, 0) * 100) / 100);
+      var prods = {}; compras.forEach(function (x) { if (x.produto) prods[x.produto] = x.tipo === 'compra' ? 1 : 0; });
+      mud.produtos = Object.keys(prods).filter(function (k) { return prods[k]; }).join(' | ');
+    }
+    if (ev.evento === 'curso_concluido' && ev.produto && U.str(cl.concluidos).split(' | ').indexOf(ev.produto) < 0) mud.concluidos = U.str(cl.concluidos).split(' | ').filter(Boolean).concat([U.cap(ev.produto, 120)]).join(' | ');
+    mud.ultima_interacao = P.agora();
+    Object.keys(mud).forEach(function (k) { cl[k] = mud[k]; });
+    mud.engajamento = String(CB.engajamento(cl)); mud.atualizado_em = P.agora();
+    P.atualizar('Clientes', cl.id, mud);
+  };
+  /** O que a IA lê antes de responder. */
+  CB.ficha = function (c) {
+    var cl = CB.de(c);
+    if (!cl) return '';
+    var compras = CB.lista(cl.compras), outros = P.tabela('Contatos').filter(function (x) { return x.cliente_id === cl.id && x.id !== c.id; });
+    return ['CÉREBRO DO CLIENTE (o que a BRASA sabe desta pessoa, de todos os canais)',
+      'Contatos: ' + CB.lista(cl.emails).concat(CB.lista(cl.telefones).map(function (t) { return '+' + U.dig(t); })).concat(cl.instagram ? ['@' + cl.instagram] : []).join(', ') + (outros.length ? ' (já falou com a gente por ' + outros.length + ' outro(s) canal(is))' : ''),
+      [cl.cidade, cl.estado, cl.pais].filter(Boolean).length ? 'Mora em: ' + [cl.cidade, cl.estado, cl.pais].filter(Boolean).join(', ') : '',
+      cl.produtos ? 'Já comprou: ' + cl.produtos + ' (total ' + brlIA(cl.total_gasto) + ')' : 'Ainda não comprou nada.',
+      cl.concluidos ? 'Concluiu: ' + cl.concluidos : '',
+      cl.preferencias ? 'Como gosta de ser atendida: ' + cl.preferencias : '',
+      cl.interesses ? 'Interesses: ' + cl.interesses : '',
+      cl.resumo ? 'Resumo: ' + cl.resumo : '',
+      'Cliente desde ' + U.str(cl.primeiro_contato).slice(0, 10).split('-').reverse().join('/') + '. Engajamento ' + U.num(cl.engajamento) + '/100.' + (compras.some(function (x) { return x.tipo === 'reembolso'; }) ? ' Já pediu reembolso.' : '')
+    ].filter(Boolean).join('\n');
+  };
+  /** Junta os contatos antigos aos perfis (roda aos poucos no gatilho). */
+  CB.indexar = function (max) {
+    var feitos = 0;
+    P.tabela('Contatos').filter(function (c) { return !c.cliente_id; }).slice(0, max || 300).forEach(function (c) { CB.vincular(c); feitos++; });
+    return feitos;
+  };
+  /** Une dois perfis da mesma pessoa (o segundo some e os contatos vão para o primeiro). */
+  CB.unir = function (a, b) {
+    var A = P.tabela('Clientes').filter(function (x) { return x.id === a; })[0], B = P.tabela('Clientes').filter(function (x) { return x.id === b; })[0];
+    if (!A || !B || A.id === B.id) throw new Error('Escolha dois perfis diferentes.');
+    var uni = function (x, y) { var l = CB.lista(x); CB.lista(y).forEach(function (v) { if (l.indexOf(v) < 0) l.push(v); }); return JSON.stringify(l); };
+    var txt = function (x, y) { return U.str(x).split(' | ').concat(U.str(y).split(' | ')).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; }).join(' | '); };
+    var compras = CB.lista(A.compras).concat(CB.lista(B.compras));
+    var mud = { emails: uni(A.emails, B.emails), telefones: uni(A.telefones, B.telefones), instagram: A.instagram || B.instagram, documento: A.documento || B.documento, cidade: A.cidade || B.cidade, estado: A.estado || B.estado, pais: A.pais || B.pais,
+      preferencias: txt(A.preferencias, B.preferencias), interesses: txt(A.interesses, B.interesses), resumo: U.cap([A.resumo, B.resumo].filter(Boolean).join('\n'), 2000), compras: JSON.stringify(compras.slice(-50)),
+      total_gasto: String(U.num(A.total_gasto) + U.num(B.total_gasto)), produtos: txt(A.produtos, B.produtos), concluidos: txt(A.concluidos, B.concluidos), canais: txt(A.canais, B.canais).replace(/ \| /g, ', '),
+      primeiro_contato: [A.primeiro_contato, B.primeiro_contato].filter(Boolean).sort()[0] || '', ultima_interacao: [A.ultima_interacao, B.ultima_interacao].sort().pop() || '', atualizado_em: P.agora() };
+    P.atualizar('Clientes', A.id, mud);
+    P.tabela('Contatos').filter(function (c) { return c.cliente_id === B.id; }).forEach(function (c) { P.atualizar('Contatos', c.id, { cliente_id: A.id }); });
+    P.excluir('Clientes', B.id);
+    return Object.assign(A, mud);
+  };
+  R['cliente.listar'] = function (u, b) {
+    exige(u, 'relatorios');
+    var q = U.norm(b.busca);
+    var l = P.tabela('Clientes').filter(function (x) { return !q || U.norm([x.nome, x.emails, x.telefones, x.instagram, x.cidade, x.estado, x.produtos, x.interesses].join(' ')).indexOf(q) >= 0; });
+    var ord = { gasto: function (a, c) { return U.num(c.total_gasto) - U.num(a.total_gasto); }, engajamento: function (a, c) { return U.num(c.engajamento) - U.num(a.engajamento); } }[b.ordem] || function (a, c) { return U.str(a.ultima_interacao) < U.str(c.ultima_interacao) ? 1 : -1; };
+    return { total: P.tabela('Clientes').length, sem_perfil: P.tabela('Contatos').filter(function (c) { return !c.cliente_id; }).length, clientes: l.sort(ord).slice(0, 200) };
+  };
+  R['cliente.ver'] = function (u, b) {
+    exige(u, 'relatorios');
+    var cl = P.tabela('Clientes').filter(function (x) { return x.id === b.id; })[0];
+    if (!cl) throw new Error('Perfil não encontrado.');
+    var cts = P.tabela('Contatos').filter(function (c) { return c.cliente_id === cl.id; });
+    var ids = {}; cts.forEach(function (c) { ids[c.id] = 1; });
+    return { cliente: cl, contatos: cts.map(contatoLeve), historico: P.tabela('Historico').filter(function (h) { return ids[h.contato_id]; }).slice(-40).reverse() };
+  };
+  R['cliente.salvar'] = function (u, b) {
+    exige(u, 'relatorios');
+    var cl = P.tabela('Clientes').filter(function (x) { return x.id === b.id; })[0];
+    if (!cl) throw new Error('Perfil não encontrado.');
+    var mud = {};
+    ['nome', 'cidade', 'estado', 'pais', 'preferencias', 'interesses', 'resumo'].forEach(function (k) { if (b[k] !== undefined) mud[k] = U.cap(b[k], k === 'resumo' ? 2000 : 600); });
+    mud.atualizado_em = P.agora();
+    P.atualizar('Clientes', cl.id, mud);
+    return Object.assign(cl, mud);
+  };
+  R['cliente.unir'] = function (u, b) { exige(u, 'ajustes'); return CB.unir(b.id, b.outro_id); };
+  R['cliente.indexar'] = function (u) { exige(u, 'relatorios'); return { feitos: CB.indexar(500) }; };
+
+  /* ================================== CÉREBRO DA BRASA
+     Tudo o que a empresa tem, cria, publica e vende: produtos de todos os segmentos, conteúdos, políticas, links,
+     valores e respostas. Os atendentes e o conteúdo consultam; o sistema e a equipe alimentam. */
+  var CE = {};
+  CE.TIPOS = { curso: 'Curso', sistema: 'Sistema / app', jogo: 'Jogo', musica: 'Música', livro: 'Livro', conteudo: 'Conteúdo publicado', politica: 'Política e regras', faq: 'Pergunta frequente', link: 'Link', valor: 'Valores e missão', campanha: 'Campanha', documento: 'Documento interno', outro: 'Outro' };
+  CE.salvar = function (o) {
+    var agora = P.agora(), ex = o.ref ? P.tabela('Cerebro').filter(function (x) { return x.fonte === o.fonte && x.ref === o.ref; })[0] : (o.id ? P.tabela('Cerebro').filter(function (x) { return x.id === o.id; })[0] : null);
+    var r = { tipo: CE.TIPOS[o.tipo] ? o.tipo : 'outro', titulo: U.cap(o.titulo, 160), texto: U.cap(o.texto, 8000), link: /^https:\/\//.test(U.str(o.link)) ? U.cap(o.link, 500) : '', tags: U.cap(o.tags, 300), atualizado_em: agora };
+    if (!r.titulo.trim()) throw new Error('Dê um título.');
+    if (ex) { var dif = Object.keys(r).some(function (k) { return k !== 'atualizado_em' && U.str(ex[k]) !== U.str(r[k]); }); if (dif) P.atualizar('Cerebro', ex.id, r); return Object.assign(ex, r); }
+    r.id = P.id('CE'); r.fonte = U.cap(o.fonte || 'manual', 30); r.ref = U.cap(o.ref, 80); r.criado_em = agora;
+    P.inserir('Cerebro', r);
+    return r;
+  };
+  CE.buscar = function (q, n) {
+    var ps = U.norm(q).split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2; });
+    if (!ps.length) return [];
+    return P.tabela('Cerebro').map(function (x) {
+      var t = U.norm(x.titulo), corpo = U.norm(x.texto + ' ' + x.tags), pts = 0;
+      ps.forEach(function (w) { if (t.indexOf(w) >= 0) pts += 3; if (corpo.indexOf(w) >= 0) pts += 1; });
+      return { x: x, pts: pts };
+    }).filter(function (o) { return o.pts > 0; }).sort(function (a, b) { return b.pts - a.pts; }).slice(0, n || 5)
+      .map(function (o) { return { tipo: CE.TIPOS[o.x.tipo] || o.x.tipo, titulo: o.x.titulo, texto: U.cap(o.x.texto, 1200), link: o.x.link }; });
+  };
+  /** Alimenta o cérebro com o que o sistema já sabe (produtos da BRASA, posts, documentos, materiais). */
+  CE.sincronizar = function (soCache) {
+    var n = 0, base = null;
+    try { base = soCache && !P.cache.get('ia_base_n') ? null : IA.base(); } catch (e) { base = null; }
+    ((base && base.courses) || []).forEach(function (c) {
+      CE.salvar({ tipo: c.kind === 'system' || /sistema/i.test(c.category) ? 'sistema' : 'curso', titulo: c.title, fonte: 'brasa', ref: c.slug, link: c.link_page,
+        texto: [c.promise, c.status ? 'Situação: ' + c.status : '', U.num(c.price) ? 'Preço: ' + brlIA(c.price) + (c.installments ? ' ou ' + c.installments : '') : 'Grátis', c.guarantee_days ? 'Garantia de ' + c.guarantee_days + ' dias' : '', c.link_checkout ? 'Comprar: ' + c.link_checkout : '',
+          (c.faq || []).map(function (f) { return 'P: ' + f.q + ' R: ' + f.a; }).join('\n')].filter(Boolean).join('\n'), tags: [c.category, c.level].filter(Boolean).join(', ') }); n++;
+    });
+    P.tabela('Posts').filter(function (p) { return p.status === 'publicado' || p.status === 'agendado_meta'; }).forEach(function (p) {
+      CE.salvar({ tipo: 'conteudo', titulo: (p.tipo || 'post') + ': ' + p.titulo, fonte: 'post', ref: p.id, link: p.permalink, texto: [p.legenda, p.hashtags, p.publicado_em ? 'Publicado em ' + p.publicado_em.slice(0, 10) : ''].filter(Boolean).join('\n'), tags: p.curso }); n++;
+    });
+    P.tabela('Documentos').filter(function (d) { return d.status !== 'descartado' && d.time !== 'diretoria'; }).forEach(function (d) {
+      CE.salvar({ tipo: d.time === 'juridico' ? 'politica' : /campanha/.test(d.tipo) ? 'campanha' : 'documento', titulo: d.titulo, fonte: 'documento', ref: d.id, texto: d.conteudo, tags: d.time }); n++;
+    });
+    salvarCfg({ CEREBRO_SYNC: P.agora() });
+    return n;
+  };
+  CE.rotina = function () {
+    var k = cfg();
+    if (k.CEREBRO_INDICE !== '1') { if (CB.indexar(300) < 300) salvarCfg({ CEREBRO_INDICE: '1' }); }
+    if (!k.CEREBRO_SYNC || k.CEREBRO_SYNC < U.somaTempo(P.agora(), -360)) CE.sincronizar(true);
+  };
+  R['cerebro.listar'] = function (u, b) {
+    exige(u, 'relatorios');
+    var q = U.str(b.busca).trim();
+    var l = q ? CE.buscar(q, 60).map(function (r) { return P.tabela('Cerebro').filter(function (x) { return x.titulo === r.titulo; })[0]; }).filter(Boolean) : P.tabela('Cerebro').slice().sort(function (a, c) { return a.atualizado_em < c.atualizado_em ? 1 : -1; });
+    if (b.tipo) l = l.filter(function (x) { return x.tipo === b.tipo; });
+    var cont = {}; P.tabela('Cerebro').forEach(function (x) { cont[x.tipo] = (cont[x.tipo] || 0) + 1; });
+    return { itens: l.slice(0, 200), contagem: cont, tipos: CE.TIPOS, sincronizado: cfg().CEREBRO_SYNC || '' };
+  };
+  R['cerebro.salvar'] = function (u, b) { exige(u, 'relatorios'); return CE.salvar({ id: b.id, tipo: b.tipo, titulo: b.titulo, texto: b.texto, link: b.link, tags: b.tags, fonte: 'manual' }); };
+  R['cerebro.excluir'] = function (u, b) { exige(u, 'relatorios'); P.excluir('Cerebro', b.id); return true; };
+  R['cerebro.sincronizar'] = function (u) { exige(u, 'relatorios'); return { itens: CE.sincronizar(), perfis: CB.indexar(500) }; };
 
   /* ================================== Pedidos de material para o humano
      Os times (Marketing, Produto e quem mais precisar) pedem ao dono o que só ele faz: vídeo, foto, gravação,
@@ -5437,12 +5749,12 @@ function PrumoLogica(P) {
   return {
     U: U, WA: WA, IG: IG, INT: INT, EM: EM, FIN: FIN, CHAT: CHAT, SUP: SUP, cfg: cfg, arquivar: arquivar, receberRastreio: receberRastreio, salvarCfg: salvarCfg, rotear: rotear, receberWebhook: receberWebhook, trabalhar: trabalhar,
     semear: semear, receber: receber, montarTexto: montarTexto, filtrarContatos: filtrarContatos, versao: PRUMO_VERSAO,
-    IA: IA, SUC: SUC, NF: NF, FIN2: FIN2, TR: TR, MKT: MKT, MI: MI, QT: QT, PD: PD,
+    IA: IA, SUC: SUC, NF: NF, FIN2: FIN2, TR: TR, MKT: MKT, MI: MI, QT: QT, PD: PD, CB: CB, CE: CE, OP: OP,
     trabalharIA: function (trava, max) {
       trava = trava || function (f) { return f(); };
       var inicio = Date.now();
       try { IA.resumoDiario(trava); } catch (e) { hist('', '', null, 'ia_erro', 'Resumo diário: ' + e.message); }
-      try { trava(function () { cfgMemo = null; SUC.processar(); TR.agendarSemanal(); MKT.agendarRotinas(); QT.agendarRotinas(); MI.vigiar(); }); } catch (e2) { hist('', '', null, 'ia_erro', 'Sucesso/Diretoria: ' + e2.message); }
+      try { trava(function () { cfgMemo = null; SUC.processar(); TR.agendarSemanal(); MKT.agendarRotinas(); QT.agendarRotinas(); MI.vigiar(); CE.rotina(); OP.agendar(); }); } catch (e2) { hist('', '', null, 'ia_erro', 'Sucesso/Diretoria: ' + e2.message); }
       try { trava(function () { MKT.publicarDevidos(); }); } catch (e4) { hist('', '', null, 'ia_erro', 'Publicação: ' + e4.message); }
       var r = IA.rodada(trava, max);
       if (Date.now() - inicio < 90000) { try { TR.processar(trava); } catch (e3) { hist('', '', null, 'ia_erro', 'Trabalho da equipe: ' + e3.message); } }
