@@ -7,7 +7,7 @@
    Tudo o que depende do lugar (ler/gravar dados, chamar URLs, cache, hora)
    chega pelo objeto P ("plataforma"). Nada aqui conhece planilha ou navegador.
    ========================================================================== */
-var PRUMO_VERSAO = '1.11.1';
+var PRUMO_VERSAO = '1.11.2';
 
 var PRUMO_ESQUEMA = {
   Usuarios: ['id', 'nome', 'email', 'senha_hash', 'salt', 'perfil', 'ativo', 'recebe_leads', 'cor', 'ultimo_acesso', 'criado_em', 'meta_valor', 'meta_reunioes', 'permissoes'],
@@ -4620,7 +4620,7 @@ function PrumoLogica(P) {
       P.atualizar('Missoes', m.id, U.num(m.tentativas) >= 2 ? { status: 'erro', erro: 'O executor parou no meio (o PC desligou ou o Claude Code travou).' } : { status: 'pronta' });
     });
   };
-  MI.online = function () { var v = cfg().MISSOES_VISTO; return !!v && v > U.somaTempo(P.agora(), -5); };
+  MI.online = function () { var v = cfg().MISSOES_VISTO, agora = P.agora(); return (!!v && v > U.somaTempo(agora, -5)) || P.tabela('Missoes').some(function (m) { return m.status === 'executando' && m.iniciada_em > U.somaTempo(agora, -95); }); };
 
   /* ======================================================= TI e Qualidade */
   var QT = {};
@@ -5114,9 +5114,9 @@ function PrumoLogica(P) {
     return MI.criar({ tipo: 'estudio.editar', titulo: 'Editar o reels: ' + post.titulo, dados: { post_id: post.id, titulo: post.titulo, arte_titulo: post.arte_titulo, roteiro: post.roteiro, video: v.url, ext: ext, cor: k.COR_PRIMARIA || '#E2A72E' }, origem: 'equipe' }, { nome: 'Estúdio' });
   };
   /** O que só o dono pode ligar (chaves e contas). Confere de verdade a cada abertura da mesa. */
-  PD.integracoes = function () {
-    var k = cfg(), b = null;
-    if (k.BRASA_URL && k.BRASA_CHAVE) { try { b = BR.chamar('bridgeStatus', {}); } catch (e) { b = null; } }
+  PD.integracoes = function (forcar) {
+    var k = cfg(), b = U.json(forcar ? '' : P.cache.get('brasa_status'), null);
+    if (!b && k.BRASA_URL && k.BRASA_CHAVE) { try { b = BR.chamar('bridgeStatus', {}); P.cache.put('brasa_status', JSON.stringify(b), 600); } catch (e) { b = null; } }
     var adm = b && b.admin ? b.admin : '';
     var L = [
       { id: 'mp', titulo: 'Mercado Pago na BRASA (sem isso ninguém compra)', feito: b ? b.mp && b.mp_public_key : null, prioridade: 1,
@@ -5148,7 +5148,7 @@ function PrumoLogica(P) {
   };
   R['mesa.marcar'] = function (u, b) { exige(u, 'ajustes'); if (b.id === 'pagamento_ads') salvarCfg({ ADS_PAGAMENTO_OK: b.feito ? 'SIM' : '' }); return true; };
   /** Tudo o que depende do dono num lugar só. */
-  PD.mesa = function (u) {
+  PD.mesa = function (u, conferir) {
     var agora = P.agora(), us = {};
     P.tabela('Usuarios').forEach(function (x) { us[x.id] = x.nome; });
     var pedidos = P.tabela('Pedidos').filter(function (x) { return x.status === 'aberto'; }).sort(function (a, b) { return (a.prazo || '9999') < (b.prazo || '9999') ? -1 : 1; });
@@ -5164,10 +5164,10 @@ function PrumoLogica(P) {
       posts_celular: P.tabela('Posts').filter(function (p) { return p.status === 'manual'; }).map(function (p) { return { id: p.id, titulo: p.titulo, tipo: p.tipo, agendar_em: p.agendar_em, material_url: p.material_url || '' }; }).slice(0, 20),
       ia_erro: cfg().IA_ERRO || '',
       estudio_auto: cfg().ESTUDIO_AUTO !== 'NAO',
-      integracoes: pode(u, 'ajustes') ? PD.integracoes() : []
+      integracoes: pode(u, 'ajustes') ? PD.integracoes(conferir) : []
     };
   };
-  R['mesa.resumo'] = function (u) { exige(u, 'relatorios'); return PD.mesa(u); };
+  R['mesa.resumo'] = function (u, b) { exige(u, 'relatorios'); return PD.mesa(u, !!(b && b.conferir)); };
   R['pedido.listar'] = function (u, b) {
     exige(u, 'relatorios');
     return P.tabela('Pedidos').filter(function (x) { return !b.status || b.status === 'todos' || x.status === b.status; }).sort(function (a, c) { return a.criado_em < c.criado_em ? 1 : -1; }).slice(0, 150);

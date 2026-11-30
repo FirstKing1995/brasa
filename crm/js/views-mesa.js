@@ -23,8 +23,8 @@
     }
   };
 
-  function carregar() {
-    return C.api('mesa.resumo', {}).then(function (d) {
+  function carregar(conferir) {
+    return C.api('mesa.resumo', { conferir: conferir === true }).then(function (d) {
       dados = d;
       S.pedidosAbertos = d.pedidos.length; S.aprovacoesPendentes = d.aprovacoes.length; C.renderNav();
       pintar();
@@ -69,7 +69,7 @@
     if (d.notas) h += bloco('Notas fiscais', 'nota', d.notas, vazio(d.notas + ' nota(s) para emitir ou cancelar no Emissor Nacional.'), '<button class="btn peq" data-ir="escritorio">Abrir o Financeiro</button>');
     if (d.entregues.length) h += bloco('Entregues recentemente', 'upload', 0, lista(d.entregues.map(function (p) { return [p.titulo, 'Entregue em ' + dataBr(p.entregue_em)]; })));
     r.innerHTML = h;
-    var mc = C.$('#ms-conferir', r); if (mc) mc.onclick = function () { C.comBotao(mc, carregar); };
+    var mc = C.$('#ms-conferir', r); if (mc) mc.onclick = function () { C.comBotao(mc, function () { return carregar(true); }); };
     C.$$('[data-marcar]', r).forEach(function (b) { b.onclick = function () { C.api('mesa.marcar', { id: b.dataset.marcar, feito: !!b.dataset.feito }).then(carregar); }; });
     var ce = C.$('#ms-estudio', r); if (ce) ce.onchange = function () { C.api('config.salvar', { config: { ESTUDIO_AUTO: ce.checked ? 'SIM' : 'NAO' } }).then(function () { C.toast('Salvo', 'ok'); }).catch(function (e) { C.toast(e.message, 'erro'); }); };
     C.$$('[data-ir]', r).forEach(function (b) { b.onclick = function () { C.ir(b.dataset.ir); }; });
