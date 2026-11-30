@@ -7,7 +7,7 @@
    Tudo o que depende do lugar (ler/gravar dados, chamar URLs, cache, hora)
    chega pelo objeto P ("plataforma"). Nada aqui conhece planilha ou navegador.
    ========================================================================== */
-var PRUMO_VERSAO = '1.11.0';
+var PRUMO_VERSAO = '1.11.1';
 
 var PRUMO_ESQUEMA = {
   Usuarios: ['id', 'nome', 'email', 'senha_hash', 'salt', 'perfil', 'ativo', 'recebe_leads', 'cor', 'ultimo_acesso', 'criado_em', 'meta_valor', 'meta_reunioes', 'permissoes'],
@@ -141,7 +141,7 @@ var PRUMO_CONFIG_PADRAO = {
   DIRETORIA_ATIVA: 'SIM', DIRETORIA_ULTIMA: '', JURIDICO_AUTO: 'SIM',
   // Marketing (calendário de posts toda segunda) e Produto (ideias todo mês); comentários do Instagram respondidos pela IA
   // Missões para o Claude Code no PC (navegador logado), TI e Qualidade
-  MISSOES_CHAVE: '', MISSOES_VISTO: '', TI_ATIVO: 'SIM', TI_ULTIMO: '', QUALIDADE_ATIVO: 'SIM', QUALIDADE_ULTIMO: '', ESTUDIO_AUTO: 'SIM', CEREBRO_INDICE: '', CEREBRO_SYNC: '', OP_ATIVO: 'SIM', OP_ULTIMO: '', OP_VEZ: '0', OP_PERFIL: '',
+  MISSOES_CHAVE: '', MISSOES_VISTO: '', TI_ATIVO: 'SIM', TI_ULTIMO: '', QUALIDADE_ATIVO: 'SIM', QUALIDADE_ULTIMO: '', ESTUDIO_AUTO: 'SIM', ADS_PAGAMENTO_OK: '', CEREBRO_INDICE: '', CEREBRO_SYNC: '', OP_ATIVO: 'SIM', OP_ULTIMO: '', OP_VEZ: '0', OP_PERFIL: '',
   MKT_ATIVO: 'SIM', MKT_POSTS_SEMANA: '5', MKT_ULTIMO: '', PRODUTO_AUTO: 'SIM', PRODUTO_ULTIMO: '', IG_COMENTARIOS: 'NAO',
   PROX_TRABALHO: ''
 };
@@ -5113,6 +5113,40 @@ function PrumoLogica(P) {
     var ext = (U.str(v.nome).match(/\.(mp4|mov|m4v|webm)$/i) || [0, 'mp4'])[1].toLowerCase();
     return MI.criar({ tipo: 'estudio.editar', titulo: 'Editar o reels: ' + post.titulo, dados: { post_id: post.id, titulo: post.titulo, arte_titulo: post.arte_titulo, roteiro: post.roteiro, video: v.url, ext: ext, cor: k.COR_PRIMARIA || '#E2A72E' }, origem: 'equipe' }, { nome: 'Estúdio' });
   };
+  /** O que só o dono pode ligar (chaves e contas). Confere de verdade a cada abertura da mesa. */
+  PD.integracoes = function () {
+    var k = cfg(), b = null;
+    if (k.BRASA_URL && k.BRASA_CHAVE) { try { b = BR.chamar('bridgeStatus', {}); } catch (e) { b = null; } }
+    var adm = b && b.admin ? b.admin : '';
+    var L = [
+      { id: 'mp', titulo: 'Mercado Pago na BRASA (sem isso ninguém compra)', feito: b ? b.mp && b.mp_public_key : null, prioridade: 1,
+        passos: 'No Mercado Pago: Suas integrações > Criar aplicação (pagamentos online, checkout próprio). Em Credenciais de produção, copie a Public Key e o Access Token. Cole os dois na BRASA em Configurações > Pagamentos.',
+        pegar: 'https://www.mercadopago.com.br/developers/panel/app', colar: adm },
+      { id: 'suporte', titulo: 'WhatsApp e e-mail de suporte da BRASA', feito: b ? b.support : null, prioridade: 2,
+        passos: 'Na BRASA, em Configurações > Marca e suporte, preencha o WhatsApp e o e-mail que aparecem para os alunos. Ou me diga quais são que eu preencho.', colar: adm },
+      { id: 'anthropic', titulo: 'Chave da Anthropic (liga a equipe IA, o caçador e o marketing)', feito: IA.ativa(), prioridade: 3,
+        passos: 'Em console.anthropic.com: Settings > API Keys > Create Key. Coloque um limite de gasto em Billing (ex.: US$ 20 por mês). No CRM, em Equipe IA, cole a chave e ligue a equipe. A equipe (Luna, Mel, Tati, Clara, Nina e Iara) já está montada esperando.',
+        pegar: 'https://console.anthropic.com/settings/keys', tela: 'vendedoras' },
+      { id: 'resumo', titulo: 'Seu WhatsApp e e-mail para o resumo diário e os pedidos', feito: !!(k.ASSIST_WHATS || k.ASSIST_EMAIL), prioridade: 4,
+        passos: 'No CRM, em Equipe IA > Assistente, coloque seu WhatsApp e seu e-mail. É por onde chegam o resumo do dia, os pedidos de material e os avisos.', tela: 'vendedoras' },
+      { id: 'executor', titulo: 'Executor do PC ligado (missões, YouTube, Estúdio)', feito: MI.online(), prioridade: 5,
+        passos: 'No PC, dê dois cliques em brasa\\ferramentas-pc\\iniciar-executor.cmd e deixe a janela aberta, com o Chrome logado. Dá para colocar na inicialização do Windows.' },
+      { id: 'capi', titulo: 'Token da API de Conversões da Meta (vendas mais baratas nos anúncios)', feito: b ? b.capi : null, prioridade: 6,
+        passos: 'No Gerenciador de Eventos da Meta, abra o conjunto de dados "BRASA - site" > Configurações > API de Conversões > Gerar token de acesso. Cole na BRASA em Configurações > Pixel (META_CAPI_TOKEN).',
+        pegar: 'https://business.facebook.com/events_manager2', colar: adm },
+      { id: 'ads', titulo: 'Token de leitura dos anúncios (ROI na página Anúncios)', feito: b ? b.ads && b.ads_account : null, prioridade: 7,
+        passos: 'No Business Manager: Configurações do negócio > Usuários do sistema > Adicionar (função funcionário) > Atribuir ativos: conta de anúncios BRASA (ver desempenho) > Gerar token com ads_read. Cole na BRASA em Configurações > Pixel (META_ADS_TOKEN).',
+        pegar: 'https://business.facebook.com/settings/system-users', colar: adm },
+      { id: 'pagamento_ads', titulo: 'Forma de pagamento na conta de anúncios', feito: k.ADS_PAGAMENTO_OK === 'SIM' ? true : null, prioridade: 8, manual: true,
+        passos: 'No Gerenciador de Anúncios, conta BRASA > Configurações de pagamento > Adicionar forma de pagamento (Pix ou cartão). Depois marque aqui como feito.', pegar: 'https://business.facebook.com/billing_hub/payment_settings' },
+      { id: 'instagram', titulo: 'Instagram ligado por API (publicar feed e responder Direct sozinho)', feito: !!k.IG_TOKEN, prioridade: 9,
+        passos: 'No CRM, em Integrações > Instagram, siga o passo a passo para gerar o token do app da Meta e colar. Até lá, os posts viram tarefa ou missão no PC.', tela: 'integracoes' },
+      { id: 'whatsapp', titulo: 'WhatsApp por API (a IA responde sozinha)', feito: WA.temApi(), prioridade: 10,
+        passos: 'Hoje o WhatsApp está no modo link (você envia). Para a IA responder sozinha, ligue um provedor em Integrações > WhatsApp. A API oficial da Meta cobra por conversa; avalie quando as vendas começarem.', tela: 'integracoes' }
+    ];
+    return L;
+  };
+  R['mesa.marcar'] = function (u, b) { exige(u, 'ajustes'); if (b.id === 'pagamento_ads') salvarCfg({ ADS_PAGAMENTO_OK: b.feito ? 'SIM' : '' }); return true; };
   /** Tudo o que depende do dono num lugar só. */
   PD.mesa = function (u) {
     var agora = P.agora(), us = {};
@@ -5129,7 +5163,8 @@ function PrumoLogica(P) {
       notas: pode(u, 'financeiro') ? P.tabela('Notas').filter(function (n) { return n.status === 'pendente' || n.status === 'cancelar'; }).length : 0,
       posts_celular: P.tabela('Posts').filter(function (p) { return p.status === 'manual'; }).map(function (p) { return { id: p.id, titulo: p.titulo, tipo: p.tipo, agendar_em: p.agendar_em, material_url: p.material_url || '' }; }).slice(0, 20),
       ia_erro: cfg().IA_ERRO || '',
-      estudio_auto: cfg().ESTUDIO_AUTO !== 'NAO'
+      estudio_auto: cfg().ESTUDIO_AUTO !== 'NAO',
+      integracoes: pode(u, 'ajustes') ? PD.integracoes() : []
     };
   };
   R['mesa.resumo'] = function (u) { exige(u, 'relatorios'); return PD.mesa(u); };

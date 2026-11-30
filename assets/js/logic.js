@@ -2946,6 +2946,14 @@ var BrasaLogic = (function () {
       memo = {};
       return { id: c.id, title: c.title, status: c.status, created: created, updated: upd, added: novas, admin_link: siteUrl() + 'admin.html#/curso/' + encodeURIComponent(c.id) };
     };
+    // o CRM confere o que falta ligar na BRASA (só diz sim ou não, nunca devolve chave)
+    A.bridgeStatus = function (req) {
+      bridgeAuth(req);
+      var c = cfg();
+      return { mp: !!env.secret('MP_ACCESS_TOKEN'), mp_public_key: !!trim(c.mp_public_key), ai: !!env.secret('AI_API_KEY'), capi: !!env.secret('META_CAPI_TOKEN'), ads: !!env.secret('META_ADS_TOKEN'),
+        ads_account: !!digits(c.meta_ad_account), pixel: !!c.pixel_id, support: !!(trim(c.support_whatsapp) || trim(c.support_email)), email_from: !!trim(c.email_from), admin: siteUrl() + 'admin.html#/config',
+        published: T('Courses').where(function (x) { return x.status === 'published'; }).length };
+    };
     // equipe de Produto do CRM: cria o rascunho de um curso novo (sempre como rascunho, o ADM revisa e publica)
     A.bridgeCourseDraft = function (req) {
       bridgeAuth(req);

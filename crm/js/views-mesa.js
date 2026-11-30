@@ -42,6 +42,19 @@
     var d = dados, h = '';
     var total = d.pedidos.length + d.aprovacoes.length + d.missoes.length + d.esperando.length + d.tarefas.length + d.posts_celular.length + (d.notas ? 1 : 0);
     h += '<label class="check" style="margin:0 0 14px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="ms-estudio"' + (d.estudio_auto ? ' checked' : '') + '> Estúdio: quando você entregar o vídeo de um reels, o Claude Code do PC edita sozinho (corte, 9:16, áudio, título) e devolve pronto</label>';
+    var falta = (d.integracoes || []).filter(function (x) { return x.feito !== true; });
+    if ((d.integracoes || []).length) h += '<section class="card card-pad" style="margin-bottom:16px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><h3 style="margin:0;display:flex;gap:8px;align-items:center">' + ic('raio') + 'Para ligar tudo' + (falta.length ? ' <span class="status st-aviso">' + falta.length + ' com você</span>' : ' <span class="status st-on">tudo ligado</span>') + '</h3><button class="btn peq" id="ms-conferir">' + ic('atualizar') + ' Já fiz, conferir</button></div>' +
+      '<p class="small muted" style="margin:0 0 10px">O que só você pode fazer (chaves e contas). Faça na ordem; quando terminar um, clique em conferir e o sistema segue sozinho a partir dali.</p>' +
+      d.integracoes.map(function (x) {
+        var st = x.feito === true ? '<span class="status st-on">feito</span>' : x.feito === false ? '<span class="status st-aviso">falta</span>' : '<span class="status st-off">' + (x.manual ? 'marque quando fizer' : 'não deu para conferir') + '</span>';
+        return '<details style="border:1px solid var(--borda);border-radius:8px;padding:8px 10px;margin-bottom:6px"' + (x.feito !== true && falta[0] === x ? ' open' : '') + '><summary style="cursor:pointer;display:flex;gap:8px;align-items:center;justify-content:space-between"><b>' + esc(x.titulo) + '</b>' + st + '</summary>' +
+          '<p class="small" style="margin:8px 0">' + esc(x.passos) + '</p><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          (x.pegar ? '<a class="btn peq" href="' + esc(x.pegar) + '" target="_blank" rel="noopener">' + ic('externo') + ' Onde pegar</a>' : '') +
+          (x.colar ? '<a class="btn peq" href="' + esc(x.colar) + '" target="_blank" rel="noopener">' + ic('externo') + ' Onde colar (BRASA)</a>' : '') +
+          (x.tela ? '<button class="btn peq" data-ir="' + esc(x.tela) + '">' + ic('dir') + ' Abrir no CRM</button>' : '') +
+          (x.manual ? '<button class="btn peq" data-marcar="' + esc(x.id) + '" data-feito="' + (x.feito === true ? '' : '1') + '">' + (x.feito === true ? 'Desmarcar' : ic('check') + ' Marcar como feito') + '</button>' : '') +
+          '</div></details>';
+      }).join('') + '</section>';
     if (d.ia_erro) h += '<div class="aviso" style="margin-bottom:16px">' + ic('alerta') + '<div><b>A IA parou com erro:</b> ' + esc(d.ia_erro) + '. Veja em Ajustes &gt; IA.</div></div>';
     if (!total) h += '<div class="card" style="text-align:center;padding:40px 20px;margin-bottom:16px">' + ic('check') + '<h3 style="margin:10px 0 4px">Mesa limpa</h3><p class="muted" style="margin:0">Nada esperando por você agora. A equipe avisa quando precisar.</p></div>';
 
@@ -56,6 +69,8 @@
     if (d.notas) h += bloco('Notas fiscais', 'nota', d.notas, vazio(d.notas + ' nota(s) para emitir ou cancelar no Emissor Nacional.'), '<button class="btn peq" data-ir="escritorio">Abrir o Financeiro</button>');
     if (d.entregues.length) h += bloco('Entregues recentemente', 'upload', 0, lista(d.entregues.map(function (p) { return [p.titulo, 'Entregue em ' + dataBr(p.entregue_em)]; })));
     r.innerHTML = h;
+    var mc = C.$('#ms-conferir', r); if (mc) mc.onclick = function () { C.comBotao(mc, carregar); };
+    C.$$('[data-marcar]', r).forEach(function (b) { b.onclick = function () { C.api('mesa.marcar', { id: b.dataset.marcar, feito: !!b.dataset.feito }).then(carregar); }; });
     var ce = C.$('#ms-estudio', r); if (ce) ce.onchange = function () { C.api('config.salvar', { config: { ESTUDIO_AUTO: ce.checked ? 'SIM' : 'NAO' } }).then(function () { C.toast('Salvo', 'ok'); }).catch(function (e) { C.toast(e.message, 'erro'); }); };
     C.$$('[data-ir]', r).forEach(function (b) { b.onclick = function () { C.ir(b.dataset.ir); }; });
     C.$$('[data-pd-entregar]', r).forEach(function (b) { b.onclick = function () { entregar(d.pedidos.filter(function (x) { return x.id === b.dataset.pdEntregar; })[0]); }; });
