@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRASA Lab · cursos, sistemas, jogos, músicas e livros</title>
+<meta name="description" content="BRASA Lab: o laboratório onde a gente forja cursos práticos, sistemas que são seus para sempre, jogos, músicas e livros.">
+<meta property="og:title" content="BRASA Lab">
+<meta property="og:description" content="Cursos, sistemas, jogos, músicas e livros feitos no Brasil.">
+<meta name="theme-color" content="#100b07">
+<link rel="icon" href="../assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Bebas+Neue&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #080605; --soot: #100b07; --umber: #18110b; --leather: #3a2817; --bronze: #6e4c27;
+    --mustard: #e2a72e; --mustard-hi: #f4c55a; --mustard-ink: #1a1206; --rust: #c9592f; --moss: #9aa84a; --sky: #86b7b2;
+    --bone: #f0e6d2; --dust: #bba98c; --ash: #84725c; --line: rgba(226, 167, 46, .14);
+    --f-display: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; --f-tag: 'Sedgwick Ave Display', cursive; --f-body: 'Barlow', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--soot); color: var(--bone); font-family: var(--f-body); font-size: 17px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { width: min(1120px, 100% - 32px); margin: 0 auto; }
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(16, 11, 7, .86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; gap: 16px; }
+  .logo { font-family: var(--f-display); font-size: 30px; letter-spacing: 1px; text-decoration: none; display: flex; align-items: baseline; gap: 8px; }
+  .logo span { font-family: var(--f-tag); color: var(--mustard); font-size: 22px; transform: rotate(-4deg); display: inline-block; }
+  nav.atalhos { display: flex; gap: 18px; font-weight: 600; font-size: 15px; }
+  nav.atalhos a { text-decoration: none; color: var(--dust); }
+  nav.atalhos a:hover { color: var(--mustard); }
+  @media (max-width: 760px) { nav.atalhos { display: none; } }
+
+  .hero { padding: 72px 0 56px; position: relative; overflow: hidden; }
+  .hero::before { content: ''; position: absolute; inset: -30% -10% auto auto; width: 620px; height: 620px; background: radial-gradient(circle, rgba(226, 167, 46, .22), transparent 62%); pointer-events: none; }
+  .hero .tag { font-family: var(--f-tag); color: var(--mustard); font-size: 26px; transform: rotate(-3deg); display: inline-block; margin-bottom: 6px; }
+  .hero h1 { font-family: var(--f-display); font-weight: 400; font-size: clamp(54px, 10vw, 112px); line-height: .9; margin: 0 0 18px; letter-spacing: .5px; max-width: 900px; }
+  .hero h1 em { font-style: normal; color: var(--mustard); }
+  .hero p { color: var(--dust); font-size: 20px; max-width: 640px; margin: 0 0 28px; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px; border-radius: 10px; font-weight: 700; text-decoration: none; border: 1px solid var(--leather); background: var(--umber); color: var(--bone); transition: transform .15s ease, border-color .15s ease; }
+  .btn:hover { transform: translateY(-2px); border-color: var(--bronze); }
+  .btn.pri { background: var(--mustard); color: var(--mustard-ink); border-color: var(--mustard); }
+  .btn.pri:hover { background: var(--mustard-hi); }
+  .btn svg { width: 18px; height: 18px; }
+
+  .portas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 8px 0 72px; }
+  @media (max-width: 960px) { .portas { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 460px) { .portas { grid-template-columns: 1fr; } }
+  .porta { background: linear-gradient(180deg, var(--umber), var(--soot)); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; text-decoration: none; display: flex; flex-direction: column; gap: 8px; transition: border-color .2s ease, transform .2s ease; }
+  .porta:hover { border-color: var(--bronze); transform: translateY(-3px); }
+  .porta .ic { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; background: rgba(226, 167, 46, .1); color: var(--mustard); }
+  .porta .ic svg { width: 22px; height: 22px; }
+  .porta b { font-family: var(--f-display); font-weight: 400; font-size: 28px; letter-spacing: .5px; line-height: 1; }
+  .porta small { color: var(--dust); font-size: 14px; }
+
+  section.frente { padding: 56px 0; border-top: 1px solid var(--line); scroll-margin-top: 62px; }
+  .frente-cab { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  .frente-cab h2 { font-family: var(--f-display); font-weight: 400; font-size: clamp(40px, 6vw, 64px); line-height: .95; margin: 0; }
+  .frente-cab p { color: var(--dust); margin: 6px 0 0; max-width: 560px; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .item { background: var(--umber); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .item .selo { align-self: flex-start; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; background: rgba(154, 168, 74, .14); color: var(--moss); }
+  .item .selo.breve { background: rgba(134, 183, 178, .12); color: var(--sky); }
+  .item h3 { margin: 0; font-size: 20px; }
+  .item p { margin: 0; color: var(--dust); font-size: 15px; flex: 1; }
+  .item a.link { color: var(--mustard); font-weight: 700; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; margin-top: 4px; }
+  .item a.link svg { width: 16px; height: 16px; }
+  .vazio { color: var(--ash); }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--ash); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#">BRASA <span>Lab</span></a>
+  <nav class="atalhos" id="atalhos"></nav>
+</div></header>
+
+<main>
+  <section class="hero"><div class="wrap">
+    <span class="tag">feito no Brasil, no fogo</span>
+    <h1>O laboratório onde a gente <em>forja</em> o que você usa, aprende e curte.</h1>
+    <p>Cursos práticos, sistemas que são seus para sempre, jogos, músicas e livros. Tudo saído da mesma oficina.</p>
+    <div class="btns">
+      <a class="btn pri" href="../">Ver os cursos</a>
+      <a class="btn" href="#sistemas">Conhecer os sistemas</a>
+    </div>
+  </div></section>
+
+  <div class="wrap"><div class="portas" id="portas"></div></div>
+  <div id="frentes"></div>
+</main>
+
+<footer><div class="wrap">
+  <span>BRASA Lab · cursos, sistemas, jogos, músicas e livros</span>
+  <span><a href="../">Área do aluno e vitrine</a></span>
+</div></footer>
+
+<script src="dados.js"></script>
+<script>
+(function () {
+  'use strict';
+  var IC = {
+    curso: '<path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/>',
+    sistema: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    jogo: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><rect x="2" y="6" width="20" height="12" rx="6"/>',
+    musica: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    livro: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+    seta: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+  };
+  var svg = function (n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>'; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var F = window.BRASA_LAB || [];
+  document.getElementById('atalhos').innerHTML = F.map(function (f) { return '<a href="#' + f.id + '">' + esc(f.nome) + '</a>'; }).join('');
+  document.getElementById('portas').innerHTML = F.map(function (f) {
+    return '<a class="porta" href="#' + f.id + '"><span class="ic">' + svg(f.icone) + '</span><b>' + esc(f.nome) + '</b><small>' + esc(f.chamada) + '</small></a>';
+  }).join('');
+  document.getElementById('frentes').innerHTML = F.map(function (f) {
+    var itens = f.itens || [];
+    return '<section class="frente" id="' + f.id + '"><div class="wrap"><div class="frente-cab"><div><h2>' + esc(f.titulo) + '</h2><p>' + esc(f.texto) + '</p></div>' +
+      (f.link ? '<a class="btn" href="' + esc(f.link) + '">' + esc(f.link_texto || 'Ver tudo') + svg('seta') + '</a>' : '') + '</div>' +
+      (itens.length ? '<div class="grade">' + itens.map(function (i) {
+        return '<article class="item"><span class="selo' + (i.breve ? ' breve' : '') + '">' + esc(i.selo || (i.breve ? 'Em breve' : 'Disponível')) + '</span><h3>' + esc(i.nome) + '</h3><p>' + esc(i.texto) + '</p>' +
+          (i.link ? '<a class="link" href="' + esc(i.link) + '"' + (/^https?:/.test(i.link) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(i.acao || 'Conhecer') + svg('seta') + '</a>' : '') + '</article>';
+      }).join('') + '</div>' : '<p class="vazio">Novidades chegando.</p>') + '</div></section>';
+  }).join('');
+})();
+</script>
+</body>
+</html>
