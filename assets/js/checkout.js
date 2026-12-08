@@ -161,7 +161,7 @@
       var cpf = conf.checkout_cpf;
       if (user) return '<div class="co-as">' + B.avatar(user, 34) + '<div class="min0"><div class="t-sm">Comprando como <strong>' + B.esc(user.name) + '</strong></div><div class="t-xs t-faint ellipsis">' + B.esc(user.email) + '</div></div></div>' +
         (cpf === 'required' ? field('coDoc', 'doc', 'CPF', 'text', maskDoc(S.f.doc), 'inputmode="numeric" autocomplete="off" placeholder="000.000.000-00"') : '');
-      var emailHint = mode === 'upsell' ? 'o mesmo da compra' : mode === 'offer' && o.offer.email_locked ? 'o que você passou para ' + (o.offer.seller || 'o vendedor') : 'o acesso chega nele';
+      var emailHint = mode === 'upsell' ? 'o mesmo da compra' : mode === 'offer' && o.offer.email_locked ? 'o que você passou para ' + (o.offer.seller || 'o vendedor') : course.kind === 'game' ? 'a compra fica nele' : 'o acesso chega nele';
       return '<div class="co-fields">' +
         field('coName', 'name', 'Nome completo', 'text', S.f.name, 'autocomplete="name" autocapitalize="words" required') +
         field('coEmail', 'email', 'E-mail', 'email', S.f.email, 'autocomplete="email" inputmode="email" required' + (mode === 'upsell' && S.f.email ? ' readonly' : ''), emailHint) +
@@ -226,7 +226,7 @@
     /* ---------- passo 1: dados, bump e forma de pagamento ---------- */
     function form(errMsg) {
       stopPoll(); stopPix(); dropBrick(); step('form');
-      title(mode === 'upsell' ? 'Oferta única' : total() > 0 ? 'Finalizar inscrição' : 'Garantir acesso');
+      title(mode === 'upsell' ? 'Oferta única' : total() > 0 ? (course.kind === 'game' ? 'Finalizar compra' : 'Finalizar inscrição') : (course.kind === 'game' ? 'Adicionar à biblioteca' : 'Garantir acesso'));
       root.innerHTML = progress(1) + head() + ribbon() + (errMsg ? errBox(errMsg) : '') +
         '<form class="co-form" id="coForm" novalidate>' + who() + bumpBox() + methodsBox() + couponBox() +
         '<div id="coLines">' + lines() + '</div>' +
@@ -634,7 +634,7 @@
     open: function (o) {
       o = o || {};
       var api = null;
-      var m = B.modal({ title: 'Finalizar inscrição', body: '<div class="co" id="co"></div>', onClose: function () { if (api) api.destroy(); } });
+      var m = B.modal({ title: o.course && o.course.kind === 'game' ? 'Finalizar compra' : 'Finalizar inscrição', body: '<div class="co" id="co"></div>', onClose: function () { if (api) api.destroy(); } });
       api = create(B.$('#co', m.el), o, {
         title: function (t) { var el = B.$('.modal__title', m.el); if (el) el.textContent = t; },
         close: function () { m.close(); }

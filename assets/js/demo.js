@@ -6,7 +6,7 @@
    ===================================================================== */
 (function (w) {
   'use strict';
-  var KEY = 'brasa:demo:db:v9';
+  var KEY = 'brasa:demo:db:v10';
   // ponte com a demo do BRASA CRM (mesma origem): eventos para lá, condições especiais para cá
   var PONTE_CRM = 'brasa_crm_ponte', PONTE_OFERTAS = 'brasa_ponte_ofertas', PONTE_CHAVE = 'demo-ponte-brasa-crm-2026-0000000000000000';
   var seeding = false;
@@ -147,6 +147,11 @@
       q.push(payload); if (q.length > 300) q = q.slice(-300);
       try { localStorage.setItem(PONTE_CRM, JSON.stringify(q)); } catch (e) {}
       return { code: 200, text: '{"ok":true}' };
+    },
+    // demo do acesso aos sistemas: o token "demo:<e-mail>:<qualquer coisa>" vale como login Google
+    googleEmail: function (token) {
+      var m = /^demo:([^:]+@[^:]+):/.exec(String(token));
+      return m ? { email: m[1], email_verified: true, aud: '761056263266-s6e4ec7sgauerp0t42f2l76d3hvf9tkp.apps.googleusercontent.com' } : null;
     },
     metaGet: function (ver, path, params) {
       if (/^https:/.test(path)) return { data: [] };
@@ -422,6 +427,33 @@
     S.Commissions.push({ id: id('m'), created_at: ago(40), updated_at: ago(40), order_id: ot.id, aff_id: luna.id, course_id: trafego.id, amount: 223.65, status: 'pending', release_at: ago(32), paid_at: 0, payout_id: '' });
     var od = order({ created_at: ago(12), paid_at: ago(12), status: 'approved', course_id: design.id, course_title: design.title, user_id: iara.id, name: iara.name, email: iara.email, price: 297, amount: 297, method: 'pix', fee: 2.94, net: 294.06, src: 'app' });
     enroll(iara, design, ago(12), 'purchase', od.id);
+
+    /* ----- jogos (loja de jogos e biblioteca) ----- */
+    var GIMG = 'assets/img/jogos/';
+    var carteado = course({
+      slug: 'carteado', kind: 'game', title: 'Carteado', subtitle: 'Roguelite de cartas', category: 'Jogos', tags: 'Roguelite, Cartas, Estratégia, Um jogador',
+      short_desc: 'Monte mãos de pôquer, junte curingas e faça a pontuação explodir. Cada partida é diferente e dura de 10 a 40 minutos.',
+      description: 'Carteado é um roguelite de cartas: você joga mãos de pôquer para bater a meta de cada rodada, ganha dinheiro e compra curingas que mudam as regras.\n\nCada mão vale pontos vezes multiplicador. Os curingas certos, na ordem certa, transformam um par em milhares de pontos. Os chefes aparecem antes da hora, com o jeito de vencer cada um, e a partida salva a cada ação.\n\nRoda no navegador do computador e do celular. Sem anúncios e sem compras dentro do jogo.',
+      banner: GIMG + 'carteado/banner.webp', poster: GIMG + 'carteado/poster.webp', show_title: false, color: 2,
+      gallery: [GIMG + 'carteado/tela1.webp', GIMG + 'carteado/tela2.webp', GIMG + 'carteado/tela3.webp'].join('\n'),
+      game_url: 'https://firstking1995.github.io/carteado/', demo_url: '', developer: 'BRASA Jogos', languages: 'Português',
+      price: 24.9, anchor_price: 0, max_installments: 3, guarantee_days: 7, featured: true, order: 1, created_at: ago(20), released_at: ago(5),
+      instructor_name: 'BRASA Jogos', level: ''
+    });
+    course({
+      slug: 'mutabeat', kind: 'game', status: 'coming_soon', title: 'Mutabeat', subtitle: 'Criaturas que viram música', category: 'Jogos', tags: 'Música, Casual, Criaturas',
+      short_desc: 'Cada criatura toca um instrumento. Junte, misture e veja a música mutar junto com elas.',
+      description: 'Mutabeat é um jogo musical: cada criatura carrega um instrumento no corpo, e combinar criaturas muda a música que está tocando.',
+      developer: 'BRASA Jogos', languages: 'Português', price: 19.9, color: 4, order: 2, created_at: ago(3), instructor_name: 'BRASA Jogos', level: ''
+    });
+    course({
+      slug: 'sete-vidas', kind: 'game', status: 'coming_soon', title: 'Sete Vidas', subtitle: 'Aventura de um gato com sete chances', category: 'Jogos', tags: 'Aventura, Plataforma, História',
+      short_desc: 'Um gato, sete vidas e um mundo pintado em aquarela. Cada vida perdida muda o caminho.',
+      description: 'Sete Vidas é uma aventura em 2D: cada vida do gato abre um caminho diferente pela história.',
+      developer: 'BRASA Jogos', languages: 'Português', price: 29.9, color: 1, order: 3, created_at: ago(2), instructor_name: 'BRASA Jogos', level: ''
+    });
+    var og = order({ created_at: ago(4), paid_at: ago(4), status: 'approved', course_id: carteado.id, course_title: carteado.title, user_id: iara.id, name: iara.name, email: iara.email, price: 24.9, amount: 24.9, method: 'pix', fee: 0.25, net: 24.65, src: 'app' });
+    enroll(iara, carteado, ago(4), 'purchase', og.id);
     function done(u, c, n, startAgo, partialPos) {
       var seqL = S.Lessons.filter(function (l) { return l.course_id === c.id; });
       seqL.sort(function (a, b) { var sa = S.Seasons.filter(function (s) { return s.id === a.season_id; })[0].order, sb = S.Seasons.filter(function (s) { return s.id === b.season_id; })[0].order; return sa - sb || a.order - b.order; });

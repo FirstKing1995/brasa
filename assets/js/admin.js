@@ -862,12 +862,12 @@
   }
 
   var COURSE_KEYS = ['slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'seo_title', 'seo_desc',
-    'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'kind', 'bump_support_months'];
+    'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages'];
   var COURSE_NUM = ['bump_support_months', 'price', 'anchor_price', 'max_installments', 'guarantee_days', 'access_days', 'aff_commission', 'aff_cookie_days', 'order', 'scarcity_until', 'bump_price', 'upsell_price', 'upsell_minutes'];
   function blankCourse() {
     var b = B.boot0 || {};
     return { slug: '', status: 'draft', order: '', featured: false, title: '', subtitle: '', category: '', tags: '', level: 'Iniciante', short_desc: '', description: '', banner: '', poster: '', logo: '', show_title: true, trailer: '', color: Math.floor(Math.random() * 6), instructor_name: '', instructor_bio: '', instructor_photo: '', price: '', anchor_price: '', max_installments: b.max_installments || 12, methods: ['pix', 'card'], checkout_url: '', guarantee_days: 7, access_days: 0, pixel_id: '', promise: '', audience: '', pains: '', benefits: '', bonuses: '', faq: [], testimonials: [], cta_text: '', scarcity_until: 0, support_url: '', aff_enabled: false, aff_commission: b.aff_default_commission || 40, aff_auto: false, aff_cookie_days: 60, aff_materials: '', seo_title: '', seo_desc: '',
-      bump_enabled: false, bump_type: 'course', bump_course_id: '', bump_title: '', bump_text: '', bump_price: '', bump_image: '', bump_delivery: '', upsell_enabled: false, upsell_course_id: '', upsell_price: '', upsell_title: '', upsell_text: '', upsell_minutes: 15, kind: '', bump_support_months: '' };
+      bump_enabled: false, bump_type: 'course', bump_course_id: '', bump_title: '', bump_text: '', bump_price: '', bump_image: '', bump_delivery: '', upsell_enabled: false, upsell_course_id: '', upsell_price: '', upsell_title: '', upsell_text: '', upsell_minutes: 15, kind: '', bump_support_months: '', game_url: '', demo_url: '', gallery: '', developer: '', languages: '' };
   }
   function toDraft(c) {
     var base = blankCourse(), d = {};
@@ -1017,11 +1017,22 @@
             ${fld({ l: 'Situação', t: 'select', f: 'status', v: draft.status, opts: [['draft', 'Rascunho'], ['published', 'Publicado'], ['coming_soon', 'Em breve'], ['archived', 'Arquivado']], hint: H`<span id="st-hint"></span>` })}
             ${fld({ l: 'Nível', f: 'level', v: draft.level, attrs: 'list="dl-level" autocomplete="off"', ph: 'Iniciante' })}
           </div>
-          ${fld({ l: 'Tipo de produto', t: 'select', f: 'kind', v: draft.kind || '', opts: [['', 'Curso'], ['system', 'Sistema (pagamento único, o cliente instala)']], hint: 'Em sistema, as aulas são os guias de instalação e o order bump pode vender suporte com validade.' })}
+          ${fld({ l: 'Tipo de produto', t: 'select', f: 'kind', v: draft.kind || '', opts: [['', 'Curso'], ['system', 'Sistema (pagamento único, o cliente instala)'], ['game', 'Jogo (aparece na loja de jogos e na biblioteca)']], hint: 'Em sistema, as aulas são os guias de instalação e o order bump pode vender suporte com validade. Jogo não usa temporadas nem aulas.' })}
           ${fld({ l: 'Categoria', f: 'category', v: draft.category, attrs: 'list="dl-cat" autocomplete="off"', ph: 'Ex.: Tráfego pago' })}
           ${fld({ l: 'Tags', f: 'tags', v: draft.tags, ph: 'meta ads, anúncios, captação', hint: 'Separe por vírgula.' })}
           <datalist id="dl-level">${levels.map(function (x) { return H`<option value="${x}"></option>`; })}</datalist>
           <datalist id="dl-cat">${catList.map(function (x) { return H`<option value="${x}"></option>`; })}</datalist>
+        </section>
+        <section class="panel stack" style="--gap:16px" data-game-box${raw(draft.kind === 'game' ? '' : ' hidden')}>
+          ${panelHead('Jogo')}
+          ${fld({ l: 'Endereço do jogo', f: 'game_url', v: draft.game_url, ph: 'https://carteado.obrasa.com.br/', attrs: 'autocomplete="off" spellcheck="false" inputmode="url"', hint: 'Onde o jogo completo roda. O botão Jogar da biblioteca abre esse endereço com o passe de acesso do cliente.' })}
+          ${fld({ l: 'Demo grátis (opcional)', f: 'demo_url', v: draft.demo_url, ph: 'https://...', attrs: 'autocomplete="off" spellcheck="false" inputmode="url"', hint: 'Se tiver, a página do jogo mostra o botão Jogar a demo.' })}
+          ${fld({ l: 'Imagens do jogo', t: 'textarea', f: 'gallery', v: draft.gallery, rows: 5, ph: 'Um endereço de imagem por linha', hint: 'Capturas de tela, de preferência 1920x1080. Até 12. A primeira aparece no destaque da loja.' })}
+          <div class="grid-2">
+            ${fld({ l: 'Desenvolvedora', f: 'developer', v: draft.developer, ph: 'BRASA Jogos', attrs: 'maxlength="80" autocomplete="off"' })}
+            ${fld({ l: 'Idiomas', f: 'languages', v: draft.languages, ph: 'Português, Inglês', attrs: 'maxlength="160" autocomplete="off"', hint: 'Separe por vírgula.' })}
+          </div>
+          <p class="hint">Na loja, as tags viram os gêneros, o banner vira a capa larga e o pôster vira a capa da biblioteca. O trailer entra pelo campo de vídeo de apresentação.</p>
         </section>
         <section class="panel stack" style="--gap:16px">
           ${panelHead('Descrição')}
@@ -1883,6 +1894,7 @@
 
     /* =================== eventos =================== */
     function afterDraft(path, t) {
+      if (path === 'kind') { var gb = $p('[data-game-box]'); if (gb) gb.hidden = draft.kind !== 'game'; }
       if (path === 'title') {
         if (!slugTouched) { draft.slug = B.slug(draft.title); var si = $p('[data-f="slug"]'); if (si) si.value = draft.slug; }
         markErr('title', ''); paintHead(); paintSlug(); paintVisual();

@@ -1141,6 +1141,7 @@
     var firstSlug = w.BrasaDemo && w.BrasaDemo.firstSlug ? w.BrasaDemo.firstSlug() : '';
     var items = [
       ['app', 'index.html', 'Aluno', 'Aluno', 'play'],
+      ['jogos', 'jogos.html', 'Loja de jogos', 'Jogos', 'store'],
       ['admin', 'admin.html', 'ADM', 'ADM', 'grid'],
       ['aff', 'afiliado.html', 'Afiliado', 'Afiliado', 'users'],
       ['crm', 'crm/?demo=1', 'BRASA CRM', 'CRM', 'target'],

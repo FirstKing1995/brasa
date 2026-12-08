@@ -25,7 +25,7 @@ var BrasaLogic = (function () {
   /* ---------------- esquema das abas ---------------- */
   var SCHEMA = {
     Users: ['id', 'created_at', 'updated_at', 'name', 'email', 'phone', 'pass_hash', 'salt', 'roles', 'status', 'avatar', 'avatar_color', 'aff_code', 'pix_key', 'instagram', 'xp', 'streak', 'streak_day', 'badges', 'my_list', 'last_seen', 'reset_code', 'reset_exp', 'first_token', 'notes', 'seller_commission', 'seller_max_discount'],
-    Courses: ['id', 'created_at', 'updated_at', 'slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'lp', 'lp_status', 'lp_updated_at', 'lp_static_url', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'released_at', 'ads', 'ads_updated_at', 'kind', 'bump_support_months'],
+    Courses: ['id', 'created_at', 'updated_at', 'slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'lp', 'lp_status', 'lp_updated_at', 'lp_static_url', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'released_at', 'ads', 'ads_updated_at', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages'],
     Seasons: ['id', 'created_at', 'course_id', 'order', 'title', 'description', 'release_mode', 'release_days', 'release_at'],
     Lessons: ['id', 'created_at', 'updated_at', 'course_id', 'season_id', 'order', 'title', 'description', 'video_url', 'duration_min', 'thumb', 'materials', 'free_preview', 'xp', 'content'],
     Enrollments: ['id', 'created_at', 'user_id', 'course_id', 'expires_at', 'source', 'order_id', 'status'],
@@ -408,8 +408,12 @@ var BrasaLogic = (function () {
         access_days: c.access_days, featured: c.featured, order: c.order, created_at: c.created_at, updated_at: c.updated_at,
         scarcity_until: c.scarcity_until, support_url: c.support_url,
         aff_enabled: c.aff_enabled, aff_commission: c.aff_commission,
-        stats: statsOf(c, I), bump: bumpOf(c, I)
+        stats: statsOf(c, I), bump: bumpOf(c, I), kind: c.kind || ''
       };
+      if (c.kind === 'game') {
+        o.gallery = lines(c.gallery); o.demo_url = c.demo_url || ''; o.developer = c.developer || ''; o.languages = splitList(c.languages);
+        o.released_at = c.released_at || 0; o.playable = !!c.game_url;
+      }
       if (opt.marketing) {
         o.promise = c.promise; o.audience = lines(c.audience); o.pains = lines(c.pains); o.benefits = lines(c.benefits);
         o.bonuses = parseBonuses(c.bonuses); o.faq = J(c.faq, []); o.testimonials = J(c.testimonials, []); o.cta_text = c.cta_text;
@@ -605,14 +609,16 @@ var BrasaLogic = (function () {
     function sendWelcome(u, course, order) {
       var site = siteUrl(), first = !u.pass_hash;
       if (first && !u.first_token) u = T('Users').update(u.id, { first_token: rand(32) });
-      var url = first ? site + 'index.html?primeiro=' + u.first_token : site + 'index.html#/curso/' + course.slug;
+      var game = course.kind === 'game';
+      var url = game ? (first ? site + 'jogos.html?primeiro=' + u.first_token : site + 'jogos.html#/biblioteca/' + course.slug)
+        : first ? site + 'index.html?primeiro=' + u.first_token : site + 'index.html#/curso/' + course.slug;
       var items = [course.title];
       if (order && order.bump_title) items.push(order.bump_title);
       sendTpl('welcome', u.email, {
         nome: u.name, primeiro_nome: firstName(u.name), email: u.email, curso: course.title,
         itens: items.map(function (t) { return '**' + t + '**'; }).join('\n'),
         instrucao_acesso: first ? 'No primeiro acesso você cria a sua senha. Leva menos de um minuto.' : 'Entre com o seu e-mail e a senha de sempre.',
-        cta_acesso: first ? 'Criar senha e assistir' : 'Assistir agora'
+        cta_acesso: game ? (first ? 'Criar senha e jogar' : 'Jogar agora') : first ? 'Criar senha e assistir' : 'Assistir agora'
       }, url, u.id);
     }
 
@@ -1038,7 +1044,7 @@ var BrasaLogic = (function () {
     A.catalog = function () {
       var I = idx();
       return {
-        courses: I.courses.filter(function (c) { return VISIBLE[c.status]; })
+        courses: I.courses.filter(function (c) { return VISIBLE[c.status] && c.kind !== 'game'; })
           .sort(function (a, b) { return (b.featured - a.featured) || byOrder(a, b); })
           .map(function (c) { return coursePub(c, I); })
       };
@@ -1226,7 +1232,7 @@ var BrasaLogic = (function () {
       var c = idx().byId[o.course_id];
       var out = {
         order: {
-          id: o.id, status: o.status, amount: o.amount, method: o.method, course_id: o.course_id, course_slug: c ? c.slug : '', course_title: o.course_title,
+          id: o.id, status: o.status, amount: o.amount, method: o.method, course_id: o.course_id, course_slug: c ? c.slug : '', course_kind: c ? c.kind || '' : '', course_title: o.course_title,
           email_masked: maskEmail(o.email), created_at: o.created_at, paid_at: o.paid_at, aff_code: o.aff_code, status_detail: o.status_detail,
           message: o.method === 'card' && (o.status === 'rejected' || o.status === 'pending') && o.status_detail ? cardMessage(o.status_detail) : '',
           bump: o.bump_type ? { type: o.bump_type, title: o.bump_title, amount: o.bump_amount, delivery: o.status === 'approved' && o.bump_type === 'product' ? o.bump_delivery : '' } : null,
@@ -1351,7 +1357,7 @@ var BrasaLogic = (function () {
 
     A.home = function (req) {
       var u = auth(req), I = idx(), ens = enrollMap(u.id), rows = progressRows(u.id), mine = list(u), t = now();
-      var courses = I.courses.filter(function (c) { return VISIBLE[c.status]; })
+      var courses = I.courses.filter(function (c) { return VISIBLE[c.status] && c.kind !== 'game'; })
         .sort(function (a, b) { return (b.featured - a.featured) || byOrder(a, b); })
         .map(function (c) {
           var o = coursePub(c, I);
@@ -1923,7 +1929,7 @@ var BrasaLogic = (function () {
       return { course: adminCourseView(c, I) };
     };
 
-    var COURSE_EDITABLE = ['slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'kind', 'bump_support_months'];
+    var COURSE_EDITABLE = ['slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages'];
     A.adminCourseSave = function (req) {
       auth(req, 'admin');
       var d = req.course || {}, conf = cfg(), cur = d.id ? T('Courses').get(d.id) : null;
@@ -1943,7 +1949,15 @@ var BrasaLogic = (function () {
       if (patch.max_installments !== undefined) patch.max_installments = clamp(patch.max_installments, 1, 12);
       if (patch.guarantee_days !== undefined) patch.guarantee_days = clamp(patch.guarantee_days, 0, 60);
       if (patch.access_days !== undefined) patch.access_days = clamp(patch.access_days, 0, 3650);
-      if (patch.kind !== undefined) patch.kind = patch.kind === 'system' ? 'system' : '';
+      if (patch.kind !== undefined) patch.kind = patch.kind === 'system' || patch.kind === 'game' ? patch.kind : '';
+      ['game_url', 'demo_url'].forEach(function (k) {
+        if (patch[k] === undefined) return;
+        patch[k] = trim(patch[k]);
+        need(!patch[k] || /^https:\/\/[^\s"'<>]+$/i.test(patch[k]), (k === 'game_url' ? 'O endereço do jogo' : 'O endereço da demo') + ' precisa começar com https://.');
+      });
+      if (patch.gallery !== undefined) patch.gallery = (Array.isArray(patch.gallery) ? patch.gallery : String(patch.gallery || '').split(/\r?\n/)).map(trim).filter(function (x) { return /^https?:\/\/|^assets\//i.test(x); }).slice(0, 12).join('\n');
+      if (patch.developer !== undefined) patch.developer = trim(patch.developer).slice(0, 80);
+      if (patch.languages !== undefined) patch.languages = trim(patch.languages).slice(0, 160);
       if (patch.bump_support_months !== undefined) patch.bump_support_months = clamp(patch.bump_support_months, 0, 36);
       if (patch.pixel_id !== undefined) patch.pixel_id = digits(patch.pixel_id);
       if (patch.status !== undefined && !{ draft: 1, published: 1, coming_soon: 1, archived: 1 }[patch.status]) patch.status = 'draft';
@@ -2945,6 +2959,82 @@ var BrasaLogic = (function () {
       });
       memo = {};
       return { id: c.id, title: c.title, status: c.status, created: created, updated: upd, added: novas, admin_link: siteUrl() + 'admin.html#/curso/' + encodeURIComponent(c.id) };
+    };
+    /* ---------- acesso aos sistemas (apps como o Firmo) ----------
+       O app manda o token do login Google do cliente. A BRASA pergunta ao próprio Google de quem é
+       o token (e para qual app foi emitido) e só então responde se AQUELE e-mail comprou o sistema.
+       Sem token válido não há resposta: ninguém consegue consultar o e-mail de outra pessoa.
+       Devolve apenas: tem acesso (sim/não), até quando vai o suporte e o link de compra. */
+    var SYSTEM_CLIENT_IDS = ['761056263266-s6e4ec7sgauerp0t42f2l76d3hvf9tkp.apps.googleusercontent.com'];
+    A.systemAccess = function (req) {
+      var slug = String(req.product || '').trim();
+      need(slug && String(req.google_token || '').length > 20, 'Faça login com o Google para continuar.', 'AUTH');
+      var I = idx(), c = I.bySlug[slug];
+      need(c && c.kind === 'system', 'Sistema não encontrado.', 'NOT_FOUND');
+      var info = env.googleEmail ? env.googleEmail(String(req.google_token)) : null;
+      var ids = SYSTEM_CLIENT_IDS.concat(splitList(cfg().system_client_ids || ''));
+      need(info && info.email && info.email_verified && ids.indexOf(info.aud) >= 0, 'Login do Google inválido ou vencido. Entre de novo.', 'AUTH');
+      var email = normEmail(info.email), u = findUserByEmail(email);
+      var buy = siteUrl() + 'checkout.html?c=' + encodeURIComponent(c.slug);
+      var orders = T('Orders').where(function (o) { return o.status === 'approved' && o.course_id === c.id && normEmail(o.email) === email; });
+      var acesso = !!(u && u.status !== 'blocked' && (owns(u.id, c.id) || hasRole(u, 'admin'))) || orders.length > 0;
+      var sup = 0; orders.forEach(function (o) { if ((o.support_until || 0) > sup) sup = o.support_until; });
+      return {
+        access: acesso, email: email, product: c.slug, title: c.title,
+        support_until: sup ? new Date(sup).toISOString().slice(0, 10) : '', support_active: sup > now(),
+        buy_url: buy, page_url: siteUrl() + 'lp.html?c=' + encodeURIComponent(c.slug)
+      };
+    };
+    /* ---------- jogos: loja, biblioteca e passe de acesso ----------
+       A loja (jogos.html) é pública. "Jogar" pede um passe: um texto assinado com o segredo da BRASA
+       que diz "este cliente tem este jogo até tal dia". O jogo (em outro endereço) manda o passe para
+       gameAccess e só abre se a BRASA confirmar. Trocar a senha, bloquear o cliente ou reembolsar
+       a compra derruba o passe na próxima conferência. */
+    var GAME_PASS_DAYS = 90;
+    function gameStoreUrl(slug) { return siteUrl() + 'jogos.html' + (slug ? '#/jogo/' + encodeURIComponent(slug) : ''); }
+    function makeGamePass(u, c) {
+      var b = env.b64enc(JSON.stringify({ u: u.id, g: c.id, k: tokenKey(u), e: now() + GAME_PASS_DAYS * DAY }));
+      return b + '.' + env.hmac('game:' + b, pepper()).slice(0, 40);
+    }
+    function readGamePass(t) {
+      var p = String(t || '').split('.');
+      if (p.length !== 2 || p[0].length > 400 || env.hmac('game:' + p[0], pepper()).slice(0, 40) !== p[1]) return null;
+      var o = J(env.b64dec(p[0]), null);
+      return o && o.u && o.g && o.e > now() ? o : null;
+    }
+    function canPlay(u, c) { return !!(u && u.status !== 'blocked' && (owns(u.id, c.id) || hasRole(u, 'admin'))); }
+    function gameOut(c, I, u, ens, t) {
+      var o = coursePub(c, I, { marketing: true, seasons: false });
+      o.owned = !!(u && ens[c.id]);
+      o.can_play = o.owned || !!(u && hasRole(u, 'admin'));
+      o.in_list = !!(u && list(u).indexOf(c.id) > -1);
+      o.is_new = t - (c.released_at || c.created_at) < 30 * DAY;
+      return o;
+    }
+    A.games = function (req) {
+      var I = idx(), u = userFromToken(req.token), ens = u ? enrollMap(u.id) : {}, t = now();
+      var preview = !!(u && hasRole(u, 'admin') && req.preview);
+      var games = I.courses.filter(function (c) { return c.kind === 'game' && (VISIBLE[c.status] || (preview && c.status === 'draft')); })
+        .sort(function (a, b) { return (b.featured - a.featured) || byOrder(a, b); })
+        .map(function (c) { return gameOut(c, I, u, ens, t); });
+      return { games: games, user: u ? publicUser(u) : null };
+    };
+    A.gamePlay = function (req) {
+      var u = auth(req), I = idx(), c = I.bySlug[trim(req.slug)] || I.byId[trim(req.id)];
+      need(c && c.kind === 'game', 'Jogo não encontrado.', 'NOT_FOUND');
+      need(canPlay(u, c), 'Você ainda não tem este jogo.', 'NOT_OWNED');
+      need(c.game_url, 'Este jogo ainda não está disponível para jogar.', 'NOT_READY');
+      var pass = makeGamePass(u, c), url = c.game_url;
+      return { url: url + (url.indexOf('#') < 0 ? '#' : '&') + 'brasa=' + encodeURIComponent(pass), title: c.title };
+    };
+    A.gameAccess = function (req) {
+      var I = idx(), slug = trim(req.product), c = I.bySlug[slug];
+      need(c && c.kind === 'game', 'Jogo não encontrado.', 'NOT_FOUND');
+      var base = { product: c.slug, title: c.title, store_url: gameStoreUrl(c.slug), library_url: siteUrl() + 'jogos.html#/biblioteca', demo_url: c.demo_url || '' };
+      var p = readGamePass(req.pass);
+      var u = p && p.g === c.id ? T('Users').get(p.u) : null;
+      if (!u || tokenKey(u) !== p.k || !canPlay(u, c)) return Object.assign(base, { access: false });
+      return Object.assign(base, { access: true, name: firstName(u.name), expires_at: p.e });
     };
     // o CRM confere o que falta ligar na BRASA (só diz sim ou não, nunca devolve chave)
     A.bridgeStatus = function (req) {
