@@ -436,7 +436,7 @@
       description: 'Carteado é um roguelite de cartas: você joga mãos de pôquer para bater a meta de cada rodada, ganha dinheiro e compra curingas que mudam as regras.\n\nCada mão vale pontos vezes multiplicador. Os curingas certos, na ordem certa, transformam um par em milhares de pontos. Os chefes aparecem antes da hora, com o jeito de vencer cada um, e a partida salva a cada ação.\n\nRoda no navegador do computador e do celular. Sem anúncios e sem compras dentro do jogo.',
       banner: GIMG + 'carteado/banner.webp', poster: GIMG + 'carteado/poster.webp', show_title: false, color: 2,
       gallery: [GIMG + 'carteado/tela1.webp', GIMG + 'carteado/tela2.webp', GIMG + 'carteado/tela3.webp'].join('\n'),
-      game_url: 'https://firstking1995.github.io/carteado/', demo_url: '', developer: 'BRASA Jogos', languages: 'Português',
+      game_url: 'https://carteado.obrasa.com.br/', demo_url: '', developer: 'BRASA Jogos', languages: 'Português',
       price: 24.9, anchor_price: 0, max_installments: 3, guarantee_days: 7, featured: true, order: 1, created_at: ago(20), released_at: ago(5),
       instructor_name: 'BRASA Jogos', level: ''
     });

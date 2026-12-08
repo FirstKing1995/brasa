@@ -12,9 +12,9 @@ window.BRASA_LAB = [
     id: 'sistemas', nome: 'Sistemas', icone: 'sistema', chamada: 'Pague uma vez, é seu',
     titulo: 'Sistemas', texto: 'Sistemas completos para o seu negócio, sem mensalidade: você paga uma vez, instala na sua conta Google em 3 passos e usa para sempre.',
     itens: [
-      { nome: 'Prumo CRM', texto: 'CRM com WhatsApp, funil de vendas, robôs de atendimento e disparos para pequenas empresas.', link: 'https://firstking1995.github.io/prumo-crm/', acao: 'Ver a demonstração' },
-      { nome: 'Agenda Barbearia', texto: 'Agendamento online para barbearias: o cliente marca pelo link e você controla tudo pelo painel.', link: 'https://firstking1995.github.io/agenda-barbearia/', acao: 'Ver a demonstração' },
-      { nome: 'Agenda Studio', texto: 'Agenda para studios de beleza com reserva em 4 passos, sinal por Pix e aviso no WhatsApp.', link: 'https://firstking1995.github.io/agenda-studio/', acao: 'Ver a demonstração' },
+      { nome: 'Prumo CRM', texto: 'CRM com WhatsApp, funil de vendas, robôs de atendimento e disparos para pequenas empresas.', link: 'https://prumo.obrasa.com.br/', acao: 'Ver a demonstração' },
+      { nome: 'Agenda Barbearia', texto: 'Agendamento online para barbearias: o cliente marca pelo link e você controla tudo pelo painel.', link: 'https://barbearia.obrasa.com.br/', acao: 'Ver a demonstração' },
+      { nome: 'Agenda Studio', texto: 'Agenda para studios de beleza com reserva em 4 passos, sinal por Pix e aviso no WhatsApp.', link: 'https://studio.obrasa.com.br/', acao: 'Ver a demonstração' },
       { nome: 'Páreo', texto: 'Teste A/B de páginas de captura: divide o tráfego e mostra qual página converte mais.', breve: true }
     ]
   },

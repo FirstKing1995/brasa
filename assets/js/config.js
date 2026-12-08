@@ -10,7 +10,7 @@ window.BRASA_CONFIG = {
 
   // Endereço público do site no GitHub Pages, com barra no final
   // ex.: 'https://seuusuario.github.io/brasa/'
-  SITE_URL: 'https://firstking1995.github.io/brasa/',
+  SITE_URL: 'https://obrasa.com.br/',
 
   // Nome provisório. O nome oficial vem da aba Config da planilha (brand_name).
   BRAND: 'BRASA',
