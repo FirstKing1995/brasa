@@ -441,6 +441,11 @@
     if (g.owned) return '';
     var free = !(g.price > 0);
     var n = g.max_installments || 1;
+    // jogo grátis com endereço aberto: joga na hora, sem conta (a biblioteca fica como opção)
+    if (free && g.demo_url) return '<div class="sx-buy"><h2>Jogar ' + B.esc(g.title) + '</h2>' +
+      '<p class="sx-buy__note">Grátis. Abre no navegador do computador ou do celular, sem cadastro.</p>' +
+      '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--green" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + 'Jogar agora</button></div>' +
+      '<div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue" data-buy="' + B.esc(g.slug) + '">Adicionar à biblioteca</button></div></div>';
     return '<div class="sx-buy"><h2>' + (free ? 'Jogar ' : 'Comprar ') + B.esc(g.title) + '</h2>' +
       '<p class="sx-buy__note">' + (free ? 'Grátis para sempre na sua conta.' : 'Pagamento único: o jogo fica na sua biblioteca para sempre.' + (n > 1 ? ' Pix ou cartão em até ' + n + 'x.' : ' Pix ou cartão.')) + '</p>' +
       '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--green" data-buy="' + B.esc(g.slug) + '">' + (free ? 'Adicionar à biblioteca' : 'Comprar') + '</button></div></div>' +
