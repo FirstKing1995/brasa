@@ -13,7 +13,7 @@
   var S = { id: '', pay: '', t0: 0, timer: 0, embers: null, view: '', busy: false, order: null, last: null, upTimer: 0 };
 
   function qp(k) { var v = B.qs(k); return v && v !== 'null' && v !== 'undefined' ? String(v).trim() : ''; }
-  function home() { return B.base + 'index.html'; }
+  function home() { return /^(jogos|apps|livros|cursos)\./.test(location.hostname) ? '/' : B.base + 'index.html'; }
   function lpUrl(slug, checkout) { return B.base + 'lp.html?c=' + encodeURIComponent(slug) + (checkout ? '&checkout=1' : ''); }
 
   function help() {
@@ -136,10 +136,10 @@
     stopUp();
     var o = r.order, tok = r.first_token;
     d.title = 'Pagamento confirmado | ' + B.brand.name;
-    var game = o.course_kind === 'game';
-    var href = game ? (tok ? B.base + 'jogos.html?primeiro=' + encodeURIComponent(tok) : B.base + 'jogos.html#/biblioteca/' + encodeURIComponent(o.course_slug || ''))
-      : tok ? B.base + 'index.html?primeiro=' + encodeURIComponent(tok)
-      : B.base + 'index.html#/curso/' + encodeURIComponent(o.course_slug || '');
+    // cada área tem a sua página: jogos, sistemas e apps ou cursos
+    var k = o.course_kind, game = k === 'game', page = game ? 'jogos.html' : (k === 'system' || k === 'app') ? 'apps.html' : 'index.html', store = page !== 'index.html';
+    var href = tok ? B.base + page + '?primeiro=' + encodeURIComponent(tok)
+      : B.base + page + (store ? '#/biblioteca/' : '#/curso/') + encodeURIComponent(o.course_slug || '');
     paint('approved',
       '<div class="ty-rune" aria-hidden="true">ᚠ</div>' +
       '<h1 class="t-hero ty-title">Pagamento confirmado</h1>' +

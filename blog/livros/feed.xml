@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Blog BRASA Livros</title>
+<link>https://livros.obrasa.com.br/blog/</link>
+<description>Lançamentos, bastidores e trechos dos livros da BRASA.</description>
+<language>pt-BR</language>
+<atom:link href="https://livros.obrasa.com.br/blog/feed.xml" rel="self" type="application/rss+xml"/>
+<item><title>Votos de Silêncio: romance de suspense sobre um casamento por contrato em Nova York</title><link>https://livros.obrasa.com.br/blog/votos-de-silencio-romance-de-suspense/</link><guid>https://livros.obrasa.com.br/blog/votos-de-silencio-romance-de-suspense/</guid><pubDate>Thu, 10 Dec 2026 15:00:00 GMT</pubDate><description>Uma noiva encontrada no lago, uma irmã que quer a verdade e um contrato de um ano. Conheça Votos de Silêncio, primeiro livro da série Os Castellano.</description></item>
+</channel>
+</rss>

@@ -24,7 +24,7 @@ var BrasaLogic = (function () {
 
   /* ---------------- esquema das abas ---------------- */
   var SCHEMA = {
-    Users: ['id', 'created_at', 'updated_at', 'name', 'email', 'phone', 'pass_hash', 'salt', 'roles', 'status', 'avatar', 'avatar_color', 'aff_code', 'pix_key', 'instagram', 'xp', 'streak', 'streak_day', 'badges', 'my_list', 'last_seen', 'reset_code', 'reset_exp', 'first_token', 'notes', 'seller_commission', 'seller_max_discount'],
+    Users: ['id', 'created_at', 'updated_at', 'name', 'email', 'phone', 'pass_hash', 'salt', 'roles', 'status', 'avatar', 'avatar_color', 'aff_code', 'pix_key', 'instagram', 'xp', 'streak', 'streak_day', 'badges', 'my_list', 'last_seen', 'reset_code', 'reset_exp', 'first_token', 'notes', 'seller_commission', 'seller_max_discount', 'areas'],
     Courses: ['id', 'created_at', 'updated_at', 'slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'lp', 'lp_status', 'lp_updated_at', 'lp_static_url', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'released_at', 'ads', 'ads_updated_at', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages'],
     Seasons: ['id', 'created_at', 'course_id', 'order', 'title', 'description', 'release_mode', 'release_days', 'release_at'],
     Lessons: ['id', 'created_at', 'updated_at', 'course_id', 'season_id', 'order', 'title', 'description', 'video_url', 'duration_min', 'thumb', 'materials', 'free_preview', 'xp', 'content'],
@@ -292,6 +292,30 @@ var BrasaLogic = (function () {
       var s = cfg().site_url || (env.siteUrl ? env.siteUrl() : '');
       return s ? s.replace(/\/?$/, '/') : '';
     }
+    /* ---------- áreas: Jogos, Cursos, Sistemas e Apps, Livros ----------
+       Cada área tem a sua cara e o seu endereço; por trás é a mesma conta e o mesmo cadastro. */
+    var AREAS = { cursos: 'BRASA Cursos', jogos: 'BRASA Jogos', apps: 'BRASA Sistemas e Apps', livros: 'BRASA Livros' };
+    var AREA_PAGE = { cursos: 'index.html', jogos: 'jogos.html', apps: 'apps.html', livros: 'livros.html' };
+    var curArea = '';
+    function areaKey(a) { a = String(a || '').toLowerCase(); return Object.prototype.hasOwnProperty.call(AREAS, a) ? a : ''; }
+    function areaOfCourse(c) { var k = c && c.kind; return k === 'game' ? 'jogos' : (k === 'system' || k === 'app') ? 'apps' : k === 'book' ? 'livros' : 'cursos'; }
+    function areaBrand(a) { return AREAS[areaKey(a)] || cfg().brand_name; }
+    // com domínio próprio cada área vira subdomínio (jogos.dominio); sem ele, a página da área
+    function areaUrl(a) {
+      a = areaKey(a) || 'cursos';
+      var s = siteUrl(), m = s.match(/^https:\/\/(?:www\.)?([^\/]+)\/$/);
+      if (m && m[1].indexOf('.') > 0 && !/localhost|github\.io|pages\.dev|workers\.dev/.test(m[1])) return 'https://' + a + '.' + m[1] + '/';
+      return s + AREA_PAGE[a];
+    }
+    function withArea(a, fn) { var old = curArea; curArea = areaKey(a); try { return fn(); } finally { curArea = old; } }
+    // anota a área na conta; devolve true quando a pessoa já tinha conta em outra área
+    function markArea(u, a) {
+      a = areaKey(a); if (!u || !a) return false;
+      var cur = splitList(u.areas), prev = cur.length ? cur : ['cursos'];
+      if (prev.indexOf(a) > -1) { if (!cur.length) T('Users').update(u.id, { areas: prev.join(',') }); return false; }
+      T('Users').update(u.id, { areas: prev.concat(a).join(',') });
+      return true;
+    }
     function apiUrl() { return cfg().api_url || (env.apiUrl ? env.apiUrl() : ''); }
     function webhookUrl() { var a = apiUrl(); return a ? a + (a.indexOf('?') > -1 ? '&' : '?') + 'hook=mp' : ''; }
 
@@ -410,7 +434,7 @@ var BrasaLogic = (function () {
         aff_enabled: c.aff_enabled, aff_commission: c.aff_commission,
         stats: statsOf(c, I), bump: bumpOf(c, I), kind: c.kind || ''
       };
-      if (c.kind === 'game') {
+      if (c.kind === 'game' || c.kind === 'system' || c.kind === 'app') {
         o.gallery = lines(c.gallery); o.demo_url = c.demo_url || ''; o.developer = c.developer || ''; o.languages = splitList(c.languages);
         o.released_at = c.released_at || 0; o.playable = !!c.game_url;
       }
@@ -483,7 +507,7 @@ var BrasaLogic = (function () {
         roles: splitList(u.roles), status: u.status, xp: u.xp || 0, level: lv, rank: rankOf(lv),
         level_floor: xpFor(lv), next_xp: xpFor(lv + 1), streak: u.streak || 0, streak_day: u.streak_day,
         badges: badgesOf(u), my_list: list(u), aff_code: u.aff_code, pix_key: u.pix_key, instagram: u.instagram,
-        created_at: u.created_at, has_password: !!u.pass_hash
+        created_at: u.created_at, has_password: !!u.pass_hash, areas: splitList(u.areas)
       };
     }
     function findUserByEmail(email) { email = normEmail(email); return T('Users').find(function (u) { return u.email === email; }); }
@@ -579,7 +603,7 @@ var BrasaLogic = (function () {
 
     /* ---------- e-mails ---------- */
     function mailLayout(title, body, cta) {
-      var c = cfg(), brand = esc(c.brand_name);
+      var c = cfg(), brand = esc(curArea ? areaBrand(curArea) : c.brand_name);
       return '<div style="background:#100b07;padding:32px 14px;font-family:Arial,Helvetica,sans-serif;color:#f0e6d2">' +
         '<div style="max-width:540px;margin:0 auto;background:#18110b;border:1px solid #3a2817;border-radius:8px;padding:28px 26px">' +
         '<div style="font-family:Impact,\'Arial Narrow\',Arial,sans-serif;font-size:30px;letter-spacing:4px;color:#e2a72e">' + brand + '</div>' +
@@ -594,7 +618,7 @@ var BrasaLogic = (function () {
       if (!to) return false;
       meta = meta || {};
       var status = 'sent', error = '';
-      try { env.mail(to, subject, html); }
+      try { env.mail(to, subject, html, curArea ? areaBrand(curArea) : ''); }
       catch (e) { status = 'failed'; error = String((e && e.message) || e).slice(0, 300); env.log('error', 'email', error, { to: to, key: meta.key || '' }); }
       safe(function () { T('Emails').insert({ to: to, user_id: meta.user_id || '', key: meta.key || '', subject: String(subject).slice(0, 200), status: status, error: error }); }, 'email-log');
       return status === 'sent';
@@ -607,19 +631,20 @@ var BrasaLogic = (function () {
       return a ? a.email : '';
     }
     function sendWelcome(u, course, order) {
-      var site = siteUrl(), first = !u.pass_hash;
+      var first = !u.pass_hash, area = areaOfCourse(course), home = areaUrl(area);
       if (first && !u.first_token) u = T('Users').update(u.id, { first_token: rand(32) });
-      var game = course.kind === 'game';
-      var url = game ? (first ? site + 'jogos.html?primeiro=' + u.first_token : site + 'jogos.html#/biblioteca/' + course.slug)
-        : first ? site + 'index.html?primeiro=' + u.first_token : site + 'index.html#/curso/' + course.slug;
+      var game = area === 'jogos', app = area === 'apps';
+      var url = first ? home + '?primeiro=' + u.first_token : home + (game || app ? '#/biblioteca/' : '#/curso/') + course.slug;
+      return withArea(area, function () {
       var items = [course.title];
       if (order && order.bump_title) items.push(order.bump_title);
       sendTpl('welcome', u.email, {
         nome: u.name, primeiro_nome: firstName(u.name), email: u.email, curso: course.title,
         itens: items.map(function (t) { return '**' + t + '**'; }).join('\n'),
         instrucao_acesso: first ? 'No primeiro acesso você cria a sua senha. Leva menos de um minuto.' : 'Entre com o seu e-mail e a senha de sempre.',
-        cta_acesso: game ? (first ? 'Criar senha e jogar' : 'Jogar agora') : first ? 'Criar senha e assistir' : 'Assistir agora'
+        cta_acesso: game ? (first ? 'Criar senha e jogar' : 'Jogar agora') : app ? (first ? 'Criar senha e ver o acesso' : 'Ver o acesso') : first ? 'Criar senha e assistir' : 'Assistir agora'
       }, url, u.id);
+      });
     }
 
     /* ---------- landing page: modelo e IA ---------- */
@@ -889,6 +914,7 @@ var BrasaLogic = (function () {
         var fee = 0; (p.fee_details || []).forEach(function (f) { fee += Number(f.amount) || 0; });
         var net = p.net_received_amount != null ? Number(p.net_received_amount) : (p.transaction_details && p.transaction_details.net_received_amount != null ? Number(p.transaction_details.net_received_amount) : cur.amount - fee);
         var r = ensureUser(cur);
+        if (course) safe(function () { if (r.created) T('Users').update(r.user.id, { areas: areaOfCourse(course) }); else markArea(T('Users').get(r.user.id), areaOfCourse(course)); }, 'area');
         if (course) grant(r.user, course, cur.amount > 0 ? (cur.parent_order_id ? 'upsell' : 'purchase') : 'free', cur.id);
         var bc = cur.bump_type === 'course' ? I.byId[cur.bump_ref] : null;
         if (bc) grant(r.user, bc, 'bump', cur.id);
@@ -1044,7 +1070,7 @@ var BrasaLogic = (function () {
     A.catalog = function () {
       var I = idx();
       return {
-        courses: I.courses.filter(function (c) { return VISIBLE[c.status] && c.kind !== 'game'; })
+        courses: I.courses.filter(function (c) { return VISIBLE[c.status] && areaOfCourse(c) === 'cursos'; })
           .sort(function (a, b) { return (b.featured - a.featured) || byOrder(a, b); })
           .map(function (c) { return coursePub(c, I); })
       };
@@ -1258,12 +1284,14 @@ var BrasaLogic = (function () {
       need(pw.length >= 6, 'A senha precisa ter pelo menos 6 caracteres.');
       rateLimit('reg:' + email, 5, 900);
       var ex = findUserByEmail(email);
-      if (ex) throw err(ex.pass_hash ? 'Já existe uma conta com este e-mail. Entre com sua senha.' : 'Este e-mail já tem compras. Use "Esqueci minha senha" para criar sua senha.', 'EXISTS');
+      // a conta é uma só para todas as áreas; a mensagem não diz em qual área ela nasceu
+      if (ex) throw err(ex.pass_hash ? 'Este e-mail já tem uma conta BRASA. Entre com a mesma senha.' : 'Este e-mail já tem uma conta BRASA, ainda sem senha. Use "Esqueci minha senha" para criar a sua.', 'EXISTS');
       var asAff = req.as === 'affiliate' && conf.affiliate_program;
       var salt = rand(16);
       var u = T('Users').insert({
         name: name.slice(0, 120), email: email, phone: digits(req.phone), salt: salt, pass_hash: hashPw(pw, salt),
         roles: asAff ? 'student,affiliate' : 'student', status: 'active', xp: 0, last_seen: now(),
+        areas: areaKey(req.area) || 'cursos',
         aff_code: asAff ? uniqueAffCode(name) : '', pix_key: asAff ? trim(req.pix_key).slice(0, 120) : '', instagram: asAff ? trim(req.instagram).slice(0, 60) : ''
       });
       return { token: makeToken(u), user: publicUser(u) };
@@ -1280,8 +1308,11 @@ var BrasaLogic = (function () {
       if (req.as === 'admin') need(hasRole(u, 'admin'), 'Esta conta não é de administrador.', 'FORBIDDEN');
       if (req.as === 'seller') need(isSeller(u) || hasRole(u, 'admin'), 'Esta conta não faz parte do time comercial.', 'FORBIDDEN');
       if (env.cache) safe(function () { env.cache.del('rl:' + email); });
+      var joined = !req.as && markArea(u, req.area);
       u = T('Users').update(u.id, { last_seen: now() });
-      return { token: makeToken(u, req.as === 'admin' ? 7 : 30), user: publicUser(u) };
+      var out = { token: makeToken(u, req.as === 'admin' ? 7 : 30), user: publicUser(u) };
+      if (joined) out.joined_area = areaBrand(req.area);
+      return out;
     };
 
     A.forgot = function (req) {
@@ -1318,6 +1349,7 @@ var BrasaLogic = (function () {
       var salt = rand(16), patch = { salt: salt, pass_hash: hashPw(pw, salt), first_token: '', last_seen: now() };
       if (trim(req.name).length >= 2) patch.name = trim(req.name).slice(0, 120);
       u = T('Users').update(u.id, patch);
+      markArea(u, req.area);
       return { token: makeToken(u), user: publicUser(u) };
     };
 
@@ -1357,7 +1389,7 @@ var BrasaLogic = (function () {
 
     A.home = function (req) {
       var u = auth(req), I = idx(), ens = enrollMap(u.id), rows = progressRows(u.id), mine = list(u), t = now();
-      var courses = I.courses.filter(function (c) { return VISIBLE[c.status] && c.kind !== 'game'; })
+      var courses = I.courses.filter(function (c) { return VISIBLE[c.status] && areaOfCourse(c) === 'cursos'; })
         .sort(function (a, b) { return (b.featured - a.featured) || byOrder(a, b); })
         .map(function (c) {
           var o = coursePub(c, I);
@@ -1704,7 +1736,7 @@ var BrasaLogic = (function () {
         return Object.assign({ n: si + 1 }, s, { lessons: (I.lessonsOf[s.id] || []).map(function (l) { return Object.assign({}, l, { materials: J(l.materials, []) }); }) });
       });
       var site = siteUrl();
-      o.links = { lp: site + 'lp.html?c=' + encodeURIComponent(c.slug), checkout: site + 'checkout.html?c=' + encodeURIComponent(c.slug), app: site + 'index.html#/curso/' + encodeURIComponent(c.slug), static: c.lp_static_url };
+      o.links = { lp: site + 'lp.html?c=' + encodeURIComponent(c.slug), checkout: site + 'checkout.html?c=' + encodeURIComponent(c.slug), app: areaUrl(areaOfCourse(c)) + (areaOfCourse(c) === 'cursos' ? '#/curso/' : '#/jogo/') + encodeURIComponent(c.slug), static: c.lp_static_url };
       return o;
     }
 
@@ -1949,7 +1981,7 @@ var BrasaLogic = (function () {
       if (patch.max_installments !== undefined) patch.max_installments = clamp(patch.max_installments, 1, 12);
       if (patch.guarantee_days !== undefined) patch.guarantee_days = clamp(patch.guarantee_days, 0, 60);
       if (patch.access_days !== undefined) patch.access_days = clamp(patch.access_days, 0, 3650);
-      if (patch.kind !== undefined) patch.kind = patch.kind === 'system' || patch.kind === 'game' ? patch.kind : '';
+      if (patch.kind !== undefined) patch.kind = /^(system|game|app|book)$/.test(patch.kind) ? patch.kind : '';
       ['game_url', 'demo_url'].forEach(function (k) {
         if (patch[k] === undefined) return;
         patch[k] = trim(patch[k]);
@@ -2559,7 +2591,7 @@ var BrasaLogic = (function () {
     }
     function baseVars() {
       var c = cfg(), site = siteUrl();
-      return { marca: c.brand_name, suporte_whatsapp: c.support_whatsapp, suporte_email: c.support_email, link_app: site + 'index.html', link_afiliacao: site + 'afiliado.html' };
+      return { marca: curArea ? areaBrand(curArea) : c.brand_name, suporte_whatsapp: c.support_whatsapp, suporte_email: c.support_email, link_app: areaUrl(curArea || 'cursos'), link_afiliacao: site + 'afiliado.html' };
     }
     function sendTpl(key, to, vars, ctaUrl, userId) {
       var t = tplGet('email', key);
@@ -2572,9 +2604,9 @@ var BrasaLogic = (function () {
       var site = siteUrl();
       if (!u.pass_hash) {
         if (!u.first_token) u = T('Users').update(u.id, { first_token: rand(32) });
-        return site + 'index.html?primeiro=' + u.first_token;
+        return areaUrl('cursos') + '?primeiro=' + u.first_token;
       }
-      return site + 'index.html';
+      return areaUrl('cursos');
     }
     function ctxStudent(u) {
       var I = idx(), rows = progressRows(u.id), ens = enrollMap(u.id), v = baseVars();
@@ -2589,7 +2621,7 @@ var BrasaLogic = (function () {
       if (best) {
         var nl = I.lessonById[best.p.next_lesson_id];
         v.curso_atual = best.c.title; v.episodio_atual = nl ? nl.label + ' · ' + nl.title : 'o primeiro episódio';
-        v.progresso = best.p.pct + '%'; v.link_curso_atual = siteUrl() + 'index.html#/curso/' + best.c.slug;
+        v.progresso = best.p.pct + '%'; v.link_curso_atual = areaUrl('cursos') + '#/curso/' + best.c.slug;
       } else { v.curso_atual = ''; v.episodio_atual = ''; v.progresso = '0%'; v.link_curso_atual = v.link_app; }
       var away = u.last_seen ? Math.max(0, Math.floor((now() - u.last_seen) / DAY)) : 0;
       v.dias_sem_acessar = String(away); v.ultimo_acesso = u.last_seen ? fmtDate(u.last_seen) : 'ainda não acessou';
@@ -2626,7 +2658,7 @@ var BrasaLogic = (function () {
       v.curso = o.course_title; v.valor = money(o.amount);
       v.metodo = o.method === 'pix' ? 'Pix' : o.method === 'card' ? 'cartão' : o.method === 'free' ? 'acesso grátis' : o.method;
       v.link_recuperacao = recoveryLink(o);
-      v.link_acesso = u ? linkAccess(u) : siteUrl() + 'index.html';
+      v.link_acesso = u ? linkAccess(u) : areaUrl('cursos');
       return v;
     }
     function ctxLead(l, seller) {
@@ -2642,7 +2674,7 @@ var BrasaLogic = (function () {
       v.valor_oferta = of ? money(of.price) : v.valor;
       v.link_oferta = of && oc ? offerLink(of, oc) : v.link_checkout;
       v.validade = of ? fmtDateTime(of.expires_at) : '';
-      v.curso_concluido = ''; v.episodio_atual = ''; v.curso_atual = ''; v.dias_sem_acessar = ''; v.link_acesso = siteUrl() + 'index.html';
+      v.curso_concluido = ''; v.episodio_atual = ''; v.curso_atual = ''; v.dias_sem_acessar = ''; v.link_acesso = areaUrl('cursos');
       var u = l.user_id ? T('Users').get(l.user_id) : (l.email ? findUserByEmail(l.email) : null);
       if (u) {
         var sv = ctxStudent(u);
@@ -2823,7 +2855,7 @@ var BrasaLogic = (function () {
             faq: (lp.faq && lp.faq.length ? lp.faq : J(c.faq, [])).slice(0, 8),
             testimonials: J(c.testimonials, []).filter(function (t) { return t && t.text; }).slice(0, 3).map(function (t) { return (t.name ? t.name + ': ' : '') + t.text; }),
             link_page: siteUrl() + 'lp.html?c=' + encodeURIComponent(c.slug), link_checkout: c.status === 'published' && c.price > 0 ? siteUrl() + 'checkout.html?c=' + encodeURIComponent(c.slug) : '',
-            link_app: siteUrl() + 'index.html#/curso/' + encodeURIComponent(c.slug)
+            link_app: areaUrl('cursos') + '#/curso/' + encodeURIComponent(c.slug)
           };
         })
       };
@@ -2923,7 +2955,7 @@ var BrasaLogic = (function () {
       return { results: achados.slice(0, 5).map(function (x) {
         var corpo = String(x.l.content || x.l.description || ''), i = norm(corpo).indexOf(termos[0]);
         var trecho = corpo.length > 1500 ? corpo.slice(Math.max(0, i - 400), Math.max(0, i - 400) + 1500) : corpo;
-        return { course: x.c.title, lesson: x.l.label + ' ' + x.l.title, text: trecho, link: siteUrl() + 'index.html#/aula/' + encodeURIComponent(x.l.id) };
+        return { course: x.c.title, lesson: x.l.label + ' ' + x.l.title, text: trecho, link: areaUrl('cursos') + '#/aula/' + encodeURIComponent(x.l.id) };
       }) };
     };
     /** Só aceita vídeo do YouTube (as aulas sobem como não listadas). */
@@ -2991,7 +3023,7 @@ var BrasaLogic = (function () {
        gameAccess e só abre se a BRASA confirmar. Trocar a senha, bloquear o cliente ou reembolsar
        a compra derruba o passe na próxima conferência. */
     var GAME_PASS_DAYS = 90;
-    function gameStoreUrl(slug) { return siteUrl() + 'jogos.html' + (slug ? '#/jogo/' + encodeURIComponent(slug) : ''); }
+    function gameStoreUrl(slug) { return areaUrl('jogos') + (slug ? '#/jogo/' + encodeURIComponent(slug) : ''); }
     function makeGamePass(u, c) {
       var b = env.b64enc(JSON.stringify({ u: u.id, g: c.id, k: tokenKey(u), e: now() + GAME_PASS_DAYS * DAY }));
       return b + '.' + env.hmac('game:' + b, pepper()).slice(0, 40);
@@ -3014,7 +3046,8 @@ var BrasaLogic = (function () {
     A.games = function (req) {
       var I = idx(), u = userFromToken(req.token), ens = u ? enrollMap(u.id) : {}, t = now();
       var preview = !!(u && hasRole(u, 'admin') && req.preview);
-      var games = I.courses.filter(function (c) { return c.kind === 'game' && (VISIBLE[c.status] || (preview && c.status === 'draft')); })
+      var area = areaKey(req.area) === 'apps' ? 'apps' : 'jogos';
+      var games = I.courses.filter(function (c) { return areaOfCourse(c) === area && (VISIBLE[c.status] || (preview && c.status === 'draft')); })
         .sort(function (a, b) { return (b.featured - a.featured) || byOrder(a, b); })
         .map(function (c) { return gameOut(c, I, u, ens, t); });
       return { games: games, user: u ? publicUser(u) : null };
@@ -3030,7 +3063,7 @@ var BrasaLogic = (function () {
     A.gameAccess = function (req) {
       var I = idx(), slug = trim(req.product), c = I.bySlug[slug];
       need(c && c.kind === 'game', 'Jogo não encontrado.', 'NOT_FOUND');
-      var base = { product: c.slug, title: c.title, store_url: gameStoreUrl(c.slug), library_url: siteUrl() + 'jogos.html#/biblioteca', demo_url: c.demo_url || '' };
+      var base = { product: c.slug, title: c.title, store_url: gameStoreUrl(c.slug), library_url: areaUrl('jogos') + '#/biblioteca', demo_url: c.demo_url || '' };
       var p = readGamePass(req.pass);
       var u = p && p.g === c.id ? T('Users').get(p.u) : null;
       if (!u || tokenKey(u) !== p.k || !canPlay(u, c)) return Object.assign(base, { access: false });
@@ -3211,7 +3244,7 @@ var BrasaLogic = (function () {
           if (sentLaunch >= 40 || byRef['wait:' + u.id + ':' + c.id] || owns(u.id, c.id)) return;
           upsert('wait:' + u.id + ':' + c.id, { user_id: u.id, name: u.name, email: u.email, phone: u.phone, source: 'waitlist', course_id: c.id, value: c.price, note: 'Pediu para ser avisado da estreia' });
           sentLaunch++;
-          safe(function () { sendTpl('launch', u.email, { primeiro_nome: firstName(u.name), nome: u.name, curso: c.title, valor: money(c.price) }, siteUrl() + 'index.html#/curso/' + c.slug, u.id); }, 'launch mail');
+          safe(function () { sendTpl('launch', u.email, { primeiro_nome: firstName(u.name), nome: u.name, curso: c.title, valor: money(c.price) }, areaUrl(areaOfCourse(c)) + (areaOfCourse(c) === 'cursos' ? '#/curso/' : '#/jogo/') + c.slug, u.id); }, 'launch mail');
         });
       });
       // 4. fecha o que já se resolveu sozinho
@@ -3438,6 +3471,7 @@ var BrasaLogic = (function () {
     function handleRun(req) {
       req = req || {};
       var name = String(req.action || ''), fn = A[name];
+      curArea = areaKey(req.area);
       if (!fn || !Object.prototype.hasOwnProperty.call(A, name)) return { ok: false, error: 'Ação desconhecida.', code: 'NOT_FOUND' };
       try { return { ok: true, data: fn(req) }; }
       catch (e) {

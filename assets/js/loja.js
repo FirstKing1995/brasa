@@ -11,6 +11,19 @@
   'use strict';
 
   B.session.use('app');
+  // a mesma loja serve à BRASA Jogos e à BRASA Sistemas e Apps; cada uma com os seus textos
+  var AREA = B.area === 'apps' ? 'apps' : 'jogos';
+  var X = AREA === 'apps' ? {
+    tag: 'APPS', name: 'BRASA Sistemas e Apps', title: 'Sistemas e apps', item: 'sistema', items: 'sistemas', all: 'Todos os sistemas', lib: 'MEUS SISTEMAS', libName: 'Meus sistemas',
+    foot: 'Sistemas e apps prontos para o seu negócio. Você paga uma vez e o sistema é seu.', soonTxt: 'Os primeiros sistemas estão sendo preparados.',
+    about: 'Sobre este sistema', how: 'Como funciona', play: 'Abrir', playNow: 'Abrir agora', search: 'Buscar sistemas', lists: 'Categorias'
+  } : {
+    tag: 'JOGOS', name: 'BRASA Jogos', title: 'Loja de jogos', item: 'jogo', items: 'jogos', all: 'Todos os jogos', lib: 'BIBLIOTECA', libName: 'Minha biblioteca',
+    foot: 'Os jogos rodam no navegador do computador e do celular, sem instalar nada.', soonTxt: 'Os primeiros jogos da BRASA estão sendo preparados.',
+    about: 'Sobre este jogo', how: 'Como você joga', play: 'Jogar', playNow: 'Jogar agora', search: 'Buscar jogos', lists: 'Gêneros'
+  };
+  // blog da área: no subdomínio da área é /blog/; fora dele, a pasta da área
+  var BLOG = /^(jogos|apps)\./.test(location.hostname) ? '/blog/' : B.base + 'blog/' + AREA + '/';
   var S = { games: null, user: null, pending: null };
   var root = null, main = null, slideTimer = null;
 
@@ -22,7 +35,7 @@
   function load(force) {
     if (S.games && !force) return Promise.resolve(S.games);
     if (S.pending && !force) return S.pending;
-    S.pending = B.api('games').then(function (r) {
+    S.pending = B.api('games', { area: AREA }).then(function (r) {
       S.games = r.games || [];
       S.user = r.user || null;
       if (S.user) B.session.setUser(S.user); else if (B.session.token()) B.session.clear();
@@ -79,26 +92,26 @@
   function mountShell() {
     root.innerHTML =
       '<header class="sx-top"><div class="sx-wrap sx-top__in">' +
-      '<a class="sx-logo brand" href="#/" aria-label="Loja de jogos da BRASA">' + B.brandMark() + '<span class="sx-logo__tag">JOGOS</span></a>' +
+      '<a class="sx-logo brand" href="#/" aria-label="' + X.name + '">' + B.brandMark() + '<span class="sx-logo__tag">' + X.tag + '</span></a>' +
       '<nav class="sx-top__nav" aria-label="Principal">' +
-      '<a href="#/" data-nav="store">LOJA</a><a href="#/biblioteca" data-nav="library">BIBLIOTECA</a><a href="index.html" class="hide-sm">CURSOS</a>' +
+      '<a href="#/" data-nav="store">LOJA</a><a href="#/biblioteca" data-nav="library">' + X.lib + '</a><a href="' + BLOG + '" class="hide-sm">BLOG</a>' +
       '</nav><span class="grow"></span><div class="sx-top__me" id="sxMe"></div></div></header>' +
       '<div class="sx-sub" id="sxSub"><div class="sx-wrap sx-sub__in">' +
       '<a href="#/" class="sx-sub__link">Sua loja</a>' +
-      '<div class="sx-drop"><button type="button" class="sx-sub__link" id="sxGenBtn" aria-haspopup="true" aria-expanded="false">Gêneros ' + B.icon('down') + '</button><div class="sx-drop__menu" id="sxGenMenu" hidden></div></div>' +
+      '<div class="sx-drop"><button type="button" class="sx-sub__link" id="sxGenBtn" aria-haspopup="true" aria-expanded="false">' + X.lists + ' ' + B.icon('down') + '</button><div class="sx-drop__menu" id="sxGenMenu" hidden></div></div>' +
       '<a href="#/em-breve" class="sx-sub__link">Em breve</a>' +
       '<span class="grow"></span>' +
-      '<form class="sx-search" id="sxSearch" role="search"><input type="search" name="q" placeholder="buscar" aria-label="Buscar jogos" autocomplete="off"><button type="submit" aria-label="Buscar">' + B.icon('search') + '</button></form>' +
+      '<form class="sx-search" id="sxSearch" role="search"><input type="search" name="q" placeholder="buscar" aria-label="' + X.search + '" autocomplete="off"><button type="submit" aria-label="Buscar">' + B.icon('search') + '</button></form>' +
       '</div></div>' +
       '<main id="sxMain" class="sx-main" tabindex="-1"></main>' +
       '<footer class="sx-foot"><div class="sx-wrap sx-foot__in">' +
       '<a class="brand" href="#/">' + B.brandMark() + '</a>' +
-      '<p>Os jogos rodam no navegador do computador e do celular. Você compra uma vez e joga quando quiser, com a mesma conta dos cursos.</p>' +
-      '<div class="sx-foot__links">' +
+      '<p>' + X.foot + '</p>' +
+      '<div class="sx-foot__links"><a href="' + BLOG + '">Blog</a>' +
       (B.brand.support_email ? '<span>' + B.icon('mail') + B.esc(B.brand.support_email) + '</span>' : '') +
       (B.brand.terms_url ? '<a href="' + B.esc(B.safeUrl(B.brand.terms_url)) + '" target="_blank" rel="noopener">Termos de uso</a>' : '') +
       (B.brand.privacy_url ? '<a href="' + B.esc(B.safeUrl(B.brand.privacy_url)) + '" target="_blank" rel="noopener">Privacidade</a>' : '') +
-      '</div><p class="sx-foot__copy">© ' + new Date().getFullYear() + ' ' + B.esc(B.brand.name || 'BRASA') + '</p></div></footer>';
+      '</div><p class="sx-foot__copy">© ' + new Date().getFullYear() + ' ' + X.name + '</p></div></footer>';
     main = B.$('#sxMain');
     paintUser();
     B.$('#sxSearch').addEventListener('submit', function (e) {
@@ -129,7 +142,7 @@
     if (!u) { el.innerHTML = '<button type="button" class="sx-login" data-login>' + B.icon('user') + 'Entrar</button>'; return; }
     el.innerHTML = '<div class="sx-drop"><button type="button" class="sx-user" data-usermenu aria-haspopup="true" aria-expanded="false">' + B.avatar(u, 30) + '<span class="hide-sm">' + B.esc(String(u.name || '').split(' ')[0]) + '</span>' + B.icon('down') + '</button>' +
       '<div class="sx-drop__menu sx-drop__menu--end" id="sxUserMenu" hidden>' +
-      '<a href="#/biblioteca">' + GAMEPAD + 'Minha biblioteca</a><a href="index.html">' + B.icon('play') + 'Meus cursos</a>' +
+      '<a href="#/biblioteca">' + GAMEPAD + X.libName + '</a>' +
       '<button type="button" data-logout>' + B.icon('logout') + 'Sair</button></div></div>';
   }
   function setNav(key) {
@@ -146,7 +159,7 @@
     return function (params, q) {
       setNav(key);
       if (!S.games) loading();
-      load().then(function () { d.title = 'Loja de jogos · BRASA'; fn(params, q); }, fail);
+      load().then(function () { d.title = X.title + ' · ' + X.name; fn(params, q); }, fail);
     };
   }
 
@@ -172,10 +185,12 @@
   function openLogin(after, mode) {
     mode = mode || 'login';
     var body = B.el('div', { class: 'sx-auth' });
-    var m = B.modal({ title: mode === 'login' ? 'Entrar na BRASA' : 'Criar conta', body: body });
+    var m = B.modal({ title: mode === 'login' ? 'Entrar' : 'Criar conta', body: body });
+    var mail0 = '';
     function paint() {
       var reg = mode === 'register';
-      body.innerHTML = '<p class="t-sm t-muted">' + (reg ? 'A mesma conta vale para os jogos e os cursos.' : 'Use a conta da BRASA. É a mesma dos cursos.') + '</p>' +
+      if (mode === 'forgot' || mode === 'reset') return paintForgot();
+      body.innerHTML = '<p class="t-sm t-muted">' + (reg ? 'Crie sua conta para guardar seus ' + X.items + '.' : 'Entre com o seu e-mail e a sua senha.') + '</p>' +
         (B.demo && !reg ? '<p class="t-sm sx-auth__hint">' + B.icon('info') + 'Demonstração: <strong>aluno@brasa.demo</strong>, senha <strong>brasa123</strong></p>' : '') +
         '<form class="stack" style="--gap:12px" novalidate>' +
         (reg ? '<div class="field"><label for="sxName">Nome</label><input class="input" id="sxName" name="name" autocomplete="name" required></div>' : '') +
@@ -184,8 +199,8 @@
         '<button class="sx-btn sx-btn--green sx-btn--block" type="submit">' + (reg ? 'Criar conta' : 'Entrar') + '</button></form>' +
         '<div class="sx-auth__links">' + (reg
           ? '<span>Já tem conta?</span><button type="button" class="btn btn--link" data-mode="login">Entrar</button>'
-          : '<a class="btn btn--link" href="index.html">Esqueci minha senha</a><button type="button" class="btn btn--link" data-mode="register">Criar conta</button>') + '</div>';
-      B.$$('[data-mode]', body).forEach(function (b) { b.addEventListener('click', function () { mode = b.dataset.mode; paint(); }); });
+          : '<button type="button" class="btn btn--link" data-mode="forgot">Esqueci minha senha</button><button type="button" class="btn btn--link" data-mode="register">Criar conta</button>') + '</div>';
+      bindModes();
       var form = B.$('form', body);
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -205,9 +220,41 @@
           }, function (err) {
             btn.classList.remove('is-loading');
             if (err.code === 'EXISTS') { mode = 'login'; paint(); B.toast(err.message, 'info', 5000); return; }
-            if (err.code === 'NO_PASSWORD') { B.toast('Seu acesso já existe. Crie a senha em Esqueci minha senha.', 'info', 6000); return; }
+            if (err.code === 'NO_PASSWORD') { B.toast('Seu acesso já existe. Crie a senha com o código que mandamos por e-mail.', 'info', 6000); mail0 = f.email; mode = 'forgot'; paint(); return; }
             B.fail(err);
           });
+      });
+      var first = form.querySelector('input'); if (first && !('ontouchstart' in w)) setTimeout(function () { first.focus(); }, 30);
+    }
+    function bindModes() {
+      B.$$('[data-mode]', body).forEach(function (b) { b.addEventListener('click', function () { var em = B.$('[name="email"]', body); if (em && em.value) mail0 = em.value; mode = b.dataset.mode; paint(); }); });
+    }
+    function paintForgot() {
+      var rs = mode === 'reset';
+      body.innerHTML = '<p class="t-sm t-muted">' + (rs ? 'Digite o código que chegou em <strong>' + B.esc(mail0) + '</strong> e escolha a nova senha.' : 'Mandamos um código de 6 números para o seu e-mail. Serve também para quem comprou e ainda não criou a senha.') + '</p>' +
+        '<form class="stack" style="--gap:12px" novalidate>' +
+        (rs ? '<div class="field"><label for="sxCode">Código</label><input class="input" id="sxCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>' +
+          '<div class="field"><label for="sxNew">Nova senha</label><input class="input" id="sxNew" name="password" type="password" autocomplete="new-password" minlength="6" required></div>'
+          : '<div class="field"><label for="sxEmail">E-mail</label><input class="input" id="sxEmail" name="email" type="email" inputmode="email" autocomplete="email" required value="' + B.esc(mail0) + '"></div>') +
+        '<button class="sx-btn sx-btn--green sx-btn--block" type="submit">' + (rs ? 'Salvar senha e entrar' : 'Enviar código') + '</button></form>' +
+        '<div class="sx-auth__links"><button type="button" class="btn btn--link" data-mode="' + (rs ? 'forgot' : 'login') + '">' + (rs ? 'Mandar outro código' : 'Voltar para entrar') + '</button></div>';
+      bindModes();
+      var form = B.$('form', body);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var f = B.formData(form), btn = form.querySelector('[type="submit"]');
+        if (!rs && !B.validEmail(f.email)) return B.toast('Confira o e-mail.', 'bad');
+        if (rs && String(f.password || '').length < 6) return B.toast('A senha precisa de 6 caracteres ou mais.', 'bad');
+        btn.classList.add('is-loading');
+        (rs ? B.api('reset', { email: mail0, code: f.code, password: f.password }) : B.api('forgot', { email: f.email })).then(function (r) {
+          if (!rs) {
+            mail0 = f.email;
+            B.toast(r.demo_code ? 'Demonstração: seu código é ' + r.demo_code : 'Se o e-mail tiver cadastro, o código chega em instantes.', r.demo_code ? 'info' : 'ok', 7000);
+            mode = 'reset'; paint(); return;
+          }
+          B.loginDone(r); m.close(); S.games = null;
+          return load(true).then(function () { B.toast('Senha salva.', 'ok', 2200); if (after) after(); else B.router.reload(); });
+        }, function (e) { btn.classList.remove('is-loading'); B.fail(e); });
       });
       var first = form.querySelector('input'); if (first && !('ontouchstart' in w)) setTimeout(function () { first.focus(); }, 30);
     }
@@ -220,7 +267,7 @@
     if (g.owned) { B.router.go('/biblioteca/' + g.slug); return; }
     var conf = B.boot0 || {};
     B.checkout.open({
-      course: g, user: S.user, src: 'jogos', owned: owned().map(function (x) { return x.id; }),
+      course: g, user: S.user, src: AREA, owned: owned().map(function (x) { return x.id; }),
       checkout: { installment_rate: conf.installment_rate || 0.0299, checkout_cpf: conf.checkout_cpf || 'optional' },
       onPaid: function (orderId) {
         if (!S.user) { location.href = B.base + 'obrigado.html?o=' + encodeURIComponent(orderId); return false; }
@@ -235,6 +282,11 @@
   }
   function play(g, btn) {
     if (!g) return;
+    // sistemas: o acesso vai por e-mail na compra; aqui abre a demonstração quando houver
+    if (AREA === 'apps') {
+      if (g.demo_url && !g.owned) { w.open(g.demo_url, '_blank', 'noopener'); return; }
+      B.toast('O acesso a ' + g.title + ' foi para o seu e-mail na compra. Não achou? Fale com o suporte.', 'info', 7000); return;
+    }
     if (!S.user) { openLogin(function () { var g2 = bySlug(g.slug); if (g2 && g2.can_play) play(g2); else B.router.go('/jogo/' + g.slug); }); return; }
     if (!g.can_play) { B.router.go('/jogo/' + g.slug); return; }
     if (btn) btn.classList.add('is-loading');
@@ -260,7 +312,7 @@
   function pageHome() {
     var games = S.games || [];
     if (!games.length) {
-      main.innerHTML = '<div class="sx-wrap sx-empty"><h2>A loja abre em breve</h2><p>Os primeiros jogos da BRASA estão sendo preparados.</p></div>';
+      main.innerHTML = '<div class="sx-wrap sx-empty"><h2>A loja abre em breve</h2><p>' + X.soonTxt + '</p></div>';
       return;
     }
     var feat = games.filter(live).sort(function (a, b) { return (b.featured - a.featured); });
@@ -274,8 +326,8 @@
     main.innerHTML =
       '<div class="sx-hero-bg" aria-hidden="true"></div>' +
       '<div class="sx-wrap sx-home">' +
-      (mine.length ? '<section class="sx-sec sx-mine"><div class="sx-sec__head"><h2>Continue jogando</h2><a href="#/biblioteca" class="sx-more">Biblioteca ' + B.icon('right') + '</a></div><div class="sx-mine__row">' +
-        mine.slice(0, 4).map(function (g) { return '<a class="sx-mine__item" href="#/biblioteca/' + B.esc(g.slug) + '">' + capsule(g) + '<span class="sx-mine__name">' + B.esc(g.title) + '</span><span class="sx-mine__play">' + B.icon('play') + 'Jogar</span></a>'; }).join('') + '</div></section>' : '') +
+      (mine.length ? '<section class="sx-sec sx-mine"><div class="sx-sec__head"><h2>' + (AREA === 'apps' ? 'Seus sistemas' : 'Continue jogando') + '</h2><a href="#/biblioteca" class="sx-more">Biblioteca ' + B.icon('right') + '</a></div><div class="sx-mine__row">' +
+        mine.slice(0, 4).map(function (g) { return '<a class="sx-mine__item" href="#/biblioteca/' + B.esc(g.slug) + '">' + capsule(g) + '<span class="sx-mine__name">' + B.esc(g.title) + '</span><span class="sx-mine__play">' + B.icon('play') + X.play + '</span></a>'; }).join('') + '</div></section>' : '') +
       '<section class="sx-sec"><div class="sx-sec__head"><h2>Em destaque e recomendados</h2></div>' +
       '<div class="sx-car" id="sxCar"><div class="sx-car__track">' + feat.map(slide).join('') + '</div>' +
       (feat.length > 1 ? '<button type="button" class="sx-car__arrow sx-car__arrow--prev" data-car="-1" aria-label="Anterior">' + B.icon('left') + '</button><button type="button" class="sx-car__arrow sx-car__arrow--next" data-car="1" aria-label="Próximo">' + B.icon('right') + '</button>' : '') +
@@ -284,7 +336,7 @@
       '<section class="sx-sec sx-tabs" id="sxTabs"><div class="sx-tabs__bar" role="tablist">' +
       '<button type="button" role="tab" class="is-on" data-tab="fresh">Novidades e em alta</button>' +
       (soon.length ? '<button type="button" role="tab" data-tab="soon">Em breve</button>' : '') +
-      '<button type="button" role="tab" data-tab="all">Todos os jogos</button></div>' +
+      '<button type="button" role="tab" data-tab="all">' + X.all + '</button></div>' +
       '<div class="sx-tabs__body"><div class="sx-list" id="sxList"></div><aside class="sx-peek" id="sxPeek" aria-hidden="true"></aside></div></section>' +
       '</div>';
 
@@ -385,13 +437,13 @@
       main.innerHTML = '<div class="sx-wrap sx-empty"><h2>Jogo não encontrado</h2><p>Ele pode ter saído da loja ou o endereço está errado.</p><a class="sx-btn sx-btn--blue" href="#/">Voltar para a loja</a></div>';
       return;
     }
-    d.title = g.title + ' · Loja de jogos BRASA';
+    d.title = g.title + ' · ' + X.name;
     var items = media(g), first = (tagList(g)[0] || '');
     var bg = pics(g)[0] || cover(g);
     main.innerHTML =
       '<div class="sx-app-bg" aria-hidden="true">' + (bg ? img(bg, '') : '') + '</div>' +
       '<div class="sx-wrap sx-app">' +
-      '<nav class="sx-crumbs" aria-label="Caminho"><a href="#/">Todos os jogos</a>' + (first ? ' &gt; <a href="#/genero/' + encodeURIComponent(B.slug(first)) + '">' + B.esc(first) + '</a>' : '') + ' &gt; <span>' + B.esc(g.title) + '</span></nav>' +
+      '<nav class="sx-crumbs" aria-label="Caminho"><a href="#/">' + X.all + '</a>' + (first ? ' &gt; <a href="#/genero/' + encodeURIComponent(B.slug(first)) + '">' + B.esc(first) + '</a>' : '') + ' &gt; <span>' + B.esc(g.title) + '</span></nav>' +
       '<h1 class="sx-app__title">' + B.esc(g.title) + '</h1>' +
       '<div class="sx-glance">' +
       '<div class="sx-media"><div class="sx-media__stage" id="sxStage">' + stage(items[0], g) + '</div>' +
@@ -404,21 +456,21 @@
       '<p class="sx-side__desc">' + B.esc(g.short_desc || '') + '</p>' +
       '<dl class="sx-facts">' +
       '<div><dt>Data de lançamento</dt><dd>' + (live(g) ? B.esc(dateLabel(g.released_at || g.created_at)) : 'Em breve') + '</dd></div>' +
-      (g.developer ? '<div><dt>Desenvolvedora</dt><dd><span class="sx-link">' + B.esc(g.developer) + '</span></dd></div>' : '') +
+      (g.developer ? '<div><dt>' + (AREA === 'apps' ? 'Feito por' : 'Desenvolvedora') + '</dt><dd><span class="sx-link">' + B.esc(g.developer) + '</span></dd></div>' : '') +
       '<div><dt>Plataforma</dt><dd>Navegador (computador e celular)</dd></div>' +
       '</dl>' +
-      (tagList(g).length ? '<div class="sx-side__tagsl">Marcadores populares deste jogo:</div><div class="sx-tags sx-tags--link">' + tagList(g, 6).map(function (t) { return '<a href="#/genero/' + encodeURIComponent(B.slug(t)) + '">' + B.esc(t) + '</a>'; }).join('') + '</div>' : '') +
+      (tagList(g).length ? '<div class="sx-side__tagsl">Marcadores populares deste ' + X.item + ':</div><div class="sx-tags sx-tags--link">' + tagList(g, 6).map(function (t) { return '<a href="#/genero/' + encodeURIComponent(B.slug(t)) + '">' + B.esc(t) + '</a>'; }).join('') + '</div>' : '') +
       '</aside></div>' +
       '<div class="sx-cols"><div class="sx-cols__main">' +
-      (g.owned || g.can_play ? '<div class="sx-owned">' + GAMEPAD + '<span><strong>' + B.esc(g.title) + '</strong> ' + (g.owned ? 'já está na sua biblioteca.' : 'está liberado para você (administrador).') + '</span><button type="button" class="sx-btn sx-btn--green" data-play="' + B.esc(g.slug) + '">' + B.icon('play') + 'Jogar agora</button></div>' : '') +
+      (g.owned || g.can_play ? '<div class="sx-owned">' + GAMEPAD + '<span><strong>' + B.esc(g.title) + '</strong> ' + (g.owned ? 'já está na sua conta.' : 'está liberado para você (administrador).') + '</span><button type="button" class="sx-btn sx-btn--green" data-play="' + B.esc(g.slug) + '">' + B.icon('play') + X.playNow + '</button></div>' : '') +
       purchase(g) +
-      '<section class="sx-about"><h2>Sobre este jogo</h2>' + B.nl2br(g.description || g.short_desc || '') + '</section>' +
+      '<section class="sx-about"><h2>' + X.about + '</h2>' + B.nl2br(g.description || g.short_desc || '') + '</section>' +
       '</div><aside class="sx-cols__side">' +
-      '<div class="sx-box"><h3>Como você joga</h3><ul class="sx-feat">' +
+      '<div class="sx-box"><h3>' + X.how + '</h3><ul class="sx-feat">' +
       '<li>' + MONITOR + 'Roda no navegador, sem instalar nada</li>' +
       '<li>' + B.icon('phone') + 'Funciona no computador e no celular</li>' +
-      '<li>' + B.icon('user') + 'Um jogador</li>' +
-      '<li>' + B.icon('shield') + 'Sem anúncios e sem compras dentro do jogo</li>' +
+      (AREA === 'apps' ? '<li>' + B.icon('shield') + (g.price > 0 ? 'Pagamento único: o sistema fica com você' : 'Grátis para usar') + '</li>'
+        : '<li>' + B.icon('user') + 'Um jogador</li><li>' + B.icon('shield') + (g.price > 0 ? 'Compra única, sem assinatura' : 'Grátis para jogar') + '</li>') +
       '</ul></div>' +
       (g.languages && g.languages.length ? '<div class="sx-box"><h3>Idiomas</h3><table class="sx-langs"><thead><tr><th></th><th>Interface</th><th>Legendas</th></tr></thead><tbody>' +
         g.languages.map(function (l) { return '<tr><td>' + B.esc(l) + '</td><td>' + B.icon('check') + '</td><td>' + B.icon('check') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
@@ -442,14 +494,14 @@
     var free = !(g.price > 0);
     var n = g.max_installments || 1;
     // jogo grátis com endereço aberto: joga na hora, sem conta (a biblioteca fica como opção)
-    if (free && g.demo_url) return '<div class="sx-buy"><h2>Jogar ' + B.esc(g.title) + '</h2>' +
+    if (free && g.demo_url) return '<div class="sx-buy"><h2>' + (AREA === 'apps' ? 'Usar ' : 'Jogar ') + B.esc(g.title) + '</h2>' +
       '<p class="sx-buy__note">Grátis. Abre no navegador do computador ou do celular, sem cadastro.</p>' +
       '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--blue" data-buy="' + B.esc(g.slug) + '">Adicionar à biblioteca</button>' +
-      '<button type="button" class="sx-btn sx-btn--green" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + 'Jogar agora</button></div></div>';
-    return '<div class="sx-buy"><h2>' + (free ? 'Jogar ' : 'Comprar ') + B.esc(g.title) + '</h2>' +
-      '<p class="sx-buy__note">' + (free ? 'Grátis para sempre na sua conta.' : 'Pagamento único: o jogo fica na sua biblioteca para sempre.' + (n > 1 ? ' Pix ou cartão em até ' + n + 'x.' : ' Pix ou cartão.')) + '</p>' +
+      '<button type="button" class="sx-btn sx-btn--green" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + X.playNow + '</button></div></div>';
+    return '<div class="sx-buy"><h2>' + (free ? (AREA === 'apps' ? 'Usar ' : 'Jogar ') : 'Comprar ') + B.esc(g.title) + '</h2>' +
+      '<p class="sx-buy__note">' + (free ? 'Grátis para sempre na sua conta.' : 'Pagamento único: o ' + X.item + ' fica na sua conta para sempre.' + (n > 1 ? ' Pix ou cartão em até ' + n + 'x.' : ' Pix ou cartão.')) + '</p>' +
       '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--green" data-buy="' + B.esc(g.slug) + '">' + (free ? 'Adicionar à biblioteca' : 'Comprar') + '</button></div></div>' +
-      (g.demo_url ? '<div class="sx-buy sx-buy--demo"><h2>Jogar a demo de ' + B.esc(g.title) + '</h2><div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + 'Jogar a demo</button></div></div>' : '');
+      (g.demo_url ? '<div class="sx-buy sx-buy--demo"><h2>' + (AREA === 'apps' ? 'Ver a demonstração de ' : 'Jogar a demo de ') + B.esc(g.title) + '</h2><div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + (AREA === 'apps' ? 'Abrir a demonstração' : 'Jogar a demo') + '</button></div></div>' : '');
   }
 
   /* =================================================================
@@ -457,14 +509,14 @@
      ================================================================= */
   function pageList(title, list, sub) {
     main.innerHTML = '<div class="sx-hero-bg" aria-hidden="true"></div><div class="sx-wrap sx-results">' +
-      '<nav class="sx-crumbs"><a href="#/">Todos os jogos</a> &gt; <span>' + B.esc(title) + '</span></nav>' +
+      '<nav class="sx-crumbs"><a href="#/">' + X.all + '</a> &gt; <span>' + B.esc(title) + '</span></nav>' +
       '<h1 class="sx-results__title">' + B.esc(title) + '</h1>' + (sub ? '<p class="sx-results__sub">' + sub + '</p>' : '') +
-      (list.length ? '<div class="sx-list sx-list--full">' + list.map(row).join('') + '</div>' : '<div class="sx-empty sx-empty--in"><p>Nenhum jogo encontrado.</p><a class="sx-btn sx-btn--blue" href="#/">Ver todos os jogos</a></div>') +
+      (list.length ? '<div class="sx-list sx-list--full">' + list.map(row).join('') + '</div>' : '<div class="sx-empty sx-empty--in"><p>Nada encontrado.</p><a class="sx-btn sx-btn--blue" href="#/">' + X.all + '</a></div>') +
       '</div>';
   }
   function pageGenre(params) {
     var tag = allTags().filter(function (t) { return B.slug(t) === params.tag; })[0] || params.tag;
-    d.title = tag + ' · Loja de jogos BRASA';
+    d.title = tag + ' · ' + X.name;
     pageList(tag, (S.games || []).filter(function (g) { return hasTag(g, tag); }));
   }
   function pageSearch(params, q) {
@@ -474,40 +526,40 @@
       if (!k) return true;
       return B.slug([g.title, g.subtitle, g.short_desc, tagList(g).join(' '), g.developer].join(' ')).indexOf(k) > -1;
     });
-    pageList(term ? 'Resultados para "' + term + '"' : 'Todos os jogos', list, list.length ? B.fmt.plural(list.length, 'jogo', 'jogos') : '');
+    pageList(term ? 'Resultados para "' + term + '"' : X.all, list, list.length ? B.fmt.plural(list.length, X.item, X.items) : '');
   }
-  function pageSoon() { pageList('Em breve', (S.games || []).filter(function (g) { return g.status === 'coming_soon'; }), 'Entre na lista de um jogo e avisamos você no lançamento.'); }
+  function pageSoon() { pageList('Em breve', (S.games || []).filter(function (g) { return g.status === 'coming_soon'; }), 'Entre na lista e avisamos você no lançamento.'); }
 
   /* =================================================================
      BIBLIOTECA
      ================================================================= */
   function pageLibrary(params) {
-    d.title = 'Biblioteca · BRASA';
+    d.title = X.libName + ' · ' + X.name;
     if (!S.user) {
-      main.innerHTML = '<div class="sx-lib sx-lib--out"><div class="sx-empty">' + GAMEPAD + '<h2>Sua biblioteca de jogos</h2><p>Entre com a conta da BRASA para ver e jogar os jogos que você tem.</p><button type="button" class="sx-btn sx-btn--green" data-login>Entrar</button><a class="btn btn--link" href="#/">Ver a loja</a></div></div>';
+      main.innerHTML = '<div class="sx-lib sx-lib--out"><div class="sx-empty">' + GAMEPAD + '<h2>' + X.libName + '</h2><p>Entre na sua conta para ver os ' + X.items + ' que você tem.</p><button type="button" class="sx-btn sx-btn--green" data-login>Entrar</button><a class="btn btn--link" href="#/">Ver a loja</a></div></div>';
       return;
     }
     var mine = owned().sort(function (a, b) { return a.title.localeCompare(b.title); });
     if (!mine.length) {
-      main.innerHTML = '<div class="sx-lib sx-lib--out"><div class="sx-empty">' + GAMEPAD + '<h2>Sua biblioteca está vazia</h2><p>Os jogos que você comprar aparecem aqui, prontos para jogar.</p><a class="sx-btn sx-btn--green" href="#/">Ir para a loja</a></div></div>';
+      main.innerHTML = '<div class="sx-lib sx-lib--out"><div class="sx-empty">' + GAMEPAD + '<h2>Nada por aqui ainda</h2><p>Os ' + X.items + ' que você pegar na loja aparecem aqui.</p><a class="sx-btn sx-btn--green" href="#/">Ir para a loja</a></div></div>';
       return;
     }
     var cur = (params && params.slug && mine.filter(function (g) { return g.slug === params.slug; })[0]) || mine[0];
     var hero = pics(cur)[0] || cover(cur);
     main.innerHTML = '<div class="sx-lib">' +
-      '<aside class="sx-lib__side"><div class="sx-lib__head">' + GAMEPAD + '<span>JOGOS</span><span class="sx-lib__count">(' + mine.length + ')</span></div>' +
+      '<aside class="sx-lib__side"><div class="sx-lib__head">' + GAMEPAD + '<span>' + X.tag + '</span><span class="sx-lib__count">(' + mine.length + ')</span></div>' +
       '<nav class="sx-lib__list">' + mine.map(function (g) {
         return '<a href="#/biblioteca/' + B.esc(g.slug) + '" class="' + (g.slug === cur.slug ? 'is-on' : '') + '"><span class="sx-lib__ico">' + (g.poster || g.banner ? img(g.poster || g.banner, '') : '') + '</span>' + B.esc(g.title) + '</a>';
       }).join('') + '</nav></aside>' +
       '<section class="sx-lib__main">' +
       '<div class="sx-lib__hero">' + (hero ? img(hero, '') : B.art(cur)) + '<div class="sx-lib__shade"></div>' +
       '<div class="sx-lib__logo">' + B.esc(cur.title) + '</div></div>' +
-      '<div class="sx-lib__bar"><button type="button" class="sx-btn sx-btn--green sx-btn--play" data-play="' + B.esc(cur.slug) + '">' + B.icon('play') + 'JOGAR</button>' +
+      '<div class="sx-lib__bar"><button type="button" class="sx-btn sx-btn--green sx-btn--play" data-play="' + B.esc(cur.slug) + '">' + B.icon('play') + X.play.toUpperCase() + '</button>' +
       '<div class="sx-lib__stat"><span>PLATAFORMA</span><strong>Navegador</strong></div>' +
-      (cur.owned ? '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>Comprado</strong></div>' : '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>Liberado (ADM)</strong></div>') +
+      (cur.owned ? '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>' + (cur.price > 0 ? 'Comprado' : 'Na conta') + '</strong></div>' : '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>Liberado (ADM)</strong></div>') +
       '<span class="grow"></span><a class="sx-lib__store" href="#/jogo/' + B.esc(cur.slug) + '">Página na loja ' + B.icon('right') + '</a></div>' +
       '<div class="sx-lib__body"><div class="sx-box"><h3>Sobre</h3><p>' + B.esc(cur.short_desc || '') + '</p></div>' +
-      '<div class="sx-box"><h3>Dica</h3><p>O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.</p></div></div>' +
+      '<div class="sx-box"><h3>Dica</h3><p>' + (AREA === 'apps' ? 'O acesso e o passo a passo de instalação foram para o seu e-mail na compra. Guarde aquele e-mail.' : 'O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.') + '</p></div></div>' +
       '</section></div>';
   }
 
@@ -515,14 +567,14 @@
   function firstAccess(first) {
     var body = B.el('div', { class: 'sx-auth' });
     var m = B.modal({ title: 'Crie sua senha', body: body });
-    body.innerHTML = '<p class="t-sm t-muted" id="sxFirstTxt">Sua compra está liberada. Crie a senha da conta BRASA e o jogo abre na sua biblioteca.</p>' +
+    body.innerHTML = '<p class="t-sm t-muted" id="sxFirstTxt">Sua compra está liberada. Crie a senha da sua conta e o ' + X.item + ' aparece em ' + X.libName.toLowerCase() + '.</p>' +
       '<form class="stack" style="--gap:12px" novalidate>' +
       '<div class="field"><label for="sxP1">Crie sua senha</label><input class="input" id="sxP1" name="password" type="password" autocomplete="new-password" minlength="6" required><p class="hint">Mínimo de 6 caracteres.</p></div>' +
       '<div class="field"><label for="sxP2">Repita a senha</label><input class="input" id="sxP2" name="password2" type="password" autocomplete="new-password" minlength="6" required></div>' +
       '<button class="sx-btn sx-btn--green sx-btn--block" type="submit">Criar senha e abrir a biblioteca</button></form>';
     B.api('firstInfo', { first: first }).then(function (r) {
       var t = B.$('#sxFirstTxt', body);
-      if (t && r.email_masked) t.innerHTML = (r.name ? 'Olá, ' + B.esc(String(r.name).split(' ')[0]) + '. ' : '') + 'Sua compra está liberada para <strong>' + B.esc(r.email_masked) + '</strong>. Crie a senha e o jogo abre na sua biblioteca.';
+      if (t && r.email_masked) t.innerHTML = (r.name ? 'Olá, ' + B.esc(String(r.name).split(' ')[0]) + '. ' : '') + 'Sua compra está liberada para <strong>' + B.esc(r.email_masked) + '</strong>. Crie a senha e o ' + X.item + ' aparece em ' + X.libName.toLowerCase() + '.';
     }, function (e) { m.close(); B.toast(e.message, 'bad', 7000); openLogin(); });
     var form = B.$('form', body);
     form.addEventListener('submit', function (ev) {
@@ -535,7 +587,7 @@
         B.loginDone(r); m.close();
         try { history.replaceState(null, '', location.pathname + '#/biblioteca'); } catch (x) {}
         S.games = null;
-        return load(true).then(function () { B.toast('Senha criada. Bom jogo.', 'ok', 2600); B.router.go('/biblioteca', { replace: true }); });
+        return load(true).then(function () { B.toast(AREA === 'apps' ? 'Senha criada.' : 'Senha criada. Bom jogo.', 'ok', 2600); B.router.go('/biblioteca', { replace: true }); });
       }, function (e) { btn.classList.remove('is-loading'); B.fail(e); });
     });
   }
@@ -545,7 +597,7 @@
      ================================================================= */
   B.boot(function () {
     root = B.$('#loja');
-    B.demoBar('jogos');
+    B.demoBar(AREA === 'apps' ? '' : 'jogos');
     var first = B.qs('primeiro');
     if (first) { B.session.clear(); setTimeout(function () { firstAccess(first); }, 400); }
     return (first ? Promise.resolve() : B.ensureDemoLogin()).then(B.loadBrand).then(function (boot) {

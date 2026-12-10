@@ -188,6 +188,8 @@
   B.loginDone = function (r) {
     B.session.set(r.token, r.user);
     if (B.demo) B.store.del('demo:out:' + B.session.scope);
+    // a pessoa já tinha conta BRASA em outra área: a mesma conta passa a valer aqui
+    if (r && r.joined_area) setTimeout(function () { B.toast('Sua conta BRASA agora vale também na ' + r.joined_area + '. A senha é a mesma em todas as áreas.', 'ok', 8000); }, 700);
   };
 
   /* ---------- eventos ---------- */
@@ -223,8 +225,11 @@
     if (e.code === 'AUTH') { B.session.clear(); B.emit('auth:expired', e); }
     throw e;
   }
+  // área da página (cursos, jogos, apps, livros): o servidor anota na conta e assina os e-mails com ela
+  B.area = w.BRASA_AREA || '';
   B.api = function (action, payload) {
     var body = Object.assign({}, payload || {}, { action: action });
+    if (B.area && !body.area) body.area = B.area;
     var tok = B.session.token();
     if (tok && !body.token) body.token = tok;
     if (B.demo) {

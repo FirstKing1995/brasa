@@ -79,7 +79,7 @@
   function errBox(html) { return '<div class="co-err" role="alert">' + B.icon('alert') + '<div>' + html + '</div></div>'; }
   function errText(e) {
     var msg = B.esc((e && e.message) || 'Algo deu errado. Tente de novo.');
-    if (e && e.code === 'OWNED') msg += ' <a href="' + B.base + 'index.html">Entrar na plataforma</a>';
+    if (e && e.code === 'OWNED') msg += ' <a href="' + (/^(jogos|apps|livros|cursos)\./.test(location.hostname) ? '/' : B.base + 'index.html') + '">Entrar na sua conta</a>';
     return msg;
   }
 

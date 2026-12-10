@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Blog BRASA Sistemas e Apps</title>
+<link>https://apps.obrasa.com.br/blog/</link>
+<description>Sistemas e apps prontos para pequenos negócios: agenda, CRM, orçamento, estoque e mais, sem mensalidade.</description>
+<language>pt-BR</language>
+<atom:link href="https://apps.obrasa.com.br/blog/feed.xml" rel="self" type="application/rss+xml"/>
+<item><title>Agenda Barbearia: agendamento online com a cara da sua barbearia e sem mensalidade</title><link>https://apps.obrasa.com.br/blog/agenda-barbearia-agendamento-online/</link><guid>https://apps.obrasa.com.br/blog/agenda-barbearia-agendamento-online/</guid><pubDate>Thu, 10 Dec 2026 15:00:00 GMT</pubDate><description>Seus clientes marcam pelo celular, você organiza a equipe num painel e não paga por mês. Conheça a Agenda Barbearia, sistema de pagamento único.</description></item>
+<item><title>Agenda Studio: agenda online para studio de unhas, cílios, sobrancelha e estética</title><link>https://apps.obrasa.com.br/blog/agenda-studio-agenda-para-studio-de-beleza/</link><guid>https://apps.obrasa.com.br/blog/agenda-studio-agenda-para-studio-de-beleza/</guid><pubDate>Thu, 10 Dec 2026 15:00:00 GMT</pubDate><description>Reserva em 4 passos, sinal por Pix, painel da semana e área de parceiras. Conheça a Agenda Studio, sistema de pagamento único para studios de beleza.</description></item>
+<item><title>Firmo: orçamento, ordem de serviço e recibo em PDF para o pequeno negócio</title><link>https://apps.obrasa.com.br/blog/firmo-orcamento-os-e-recibo/</link><guid>https://apps.obrasa.com.br/blog/firmo-orcamento-os-e-recibo/</guid><pubDate>Thu, 10 Dec 2026 15:00:00 GMT</pubDate><description>Faça orçamento, OS, venda e recibo em PDF pelo celular, controle fiado, contas a receber e estoque. Conheça o Firmo, sistema sem mensalidade.</description></item>
+<item><title>Prumo CRM: atendimento e vendas no WhatsApp organizados, sem mensalidade</title><link>https://apps.obrasa.com.br/blog/prumo-crm-funil-de-vendas/</link><guid>https://apps.obrasa.com.br/blog/prumo-crm-funil-de-vendas/</guid><pubDate>Thu, 10 Dec 2026 15:00:00 GMT</pubDate><description>WhatsApp, Instagram e chat do site numa caixa de entrada só, robô que qualifica o cliente e funil de vendas. Conheça o Prumo CRM, de pagamento único.</description></item>
+</channel>
+</rss>

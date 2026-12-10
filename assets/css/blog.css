@@ -1,0 +1,103 @@
+/* =====================================================================
+   BRASA · blog das áreas (gerado por blog/gerar.js)
+   Mesma paleta da BRASA em todas as áreas; cada área muda a voz visual:
+   Jogos = HUD (Chakra Petch), Cursos = cartaz (Bebas Neue),
+   Sistemas e Apps = limpo (Barlow), Livros = editorial (Lora).
+   ===================================================================== */
+:root {
+  --ink: #080605; --soot: #100b07; --umber: #18110b; --umber-2: #21170e; --leather: #3a2817;
+  --mustard: #e2a72e; --mustard-hi: #f4c55a; --mustard-ink: #1a1206; --rust: #c9592f;
+  --bone: #f0e6d2; --dust: #bba98c; --ash: #84725c;
+  --line: rgba(226, 167, 46, .14); --line-2: rgba(226, 167, 46, .3);
+  --f-head: 'Chakra Petch', 'Arial Narrow', system-ui, sans-serif;
+  --f-body: 'Barlow', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --f-prose: var(--f-body);
+  --head-case: none; --head-track: 0;
+  --radius: 4px;
+  --accent: var(--mustard);
+}
+.bl--cursos { --f-head: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; --head-track: .02em; --accent: var(--mustard-hi); }
+.bl--apps { --f-head: 'Barlow', 'Segoe UI', system-ui, sans-serif; --radius: 10px; }
+.bl--livros { --f-head: 'Lora', Georgia, 'Times New Roman', serif; --f-prose: 'Lora', Georgia, serif; --accent: var(--rust); --radius: 2px; }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--soot); color: var(--bone); font: 400 1.05rem/1.7 var(--f-body); }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent); }
+a:hover { color: var(--mustard-hi); }
+:focus-visible { outline: 2px solid var(--mustard-hi); outline-offset: 3px; }
+.bl-wrap { width: min(100% - 32px, 1080px); margin-inline: auto; }
+
+/* topo */
+.bl-top { background: var(--ink); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.bl-top__in { display: flex; align-items: center; gap: 24px; min-height: 60px; }
+.bl-logo { display: inline-flex; align-items: baseline; gap: 8px; text-decoration: none; color: var(--bone); }
+.bl-logo__name { font: 400 1.9rem/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .08em; color: var(--mustard); }
+.bl-logo__tag { font: 600 .78rem/1 'Chakra Petch', system-ui, sans-serif; letter-spacing: .22em; color: var(--dust); }
+.bl-nav { margin-left: auto; display: flex; gap: 22px; }
+.bl-nav a { color: var(--dust); text-decoration: none; font: 600 .9rem/1 var(--f-body); letter-spacing: .06em; text-transform: uppercase; padding: 8px 0; border-bottom: 2px solid transparent; }
+.bl-nav a:hover, .bl-nav a[aria-current] { color: var(--bone); border-color: var(--accent); }
+
+/* textos */
+.bl-kicker { margin: 0 0 8px; font: 600 .78rem/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+.bl-meta { color: var(--ash); font-size: .88rem; margin: 0; }
+.bl-head { padding: 56px 0 28px; }
+.bl-head h1, .bl-post__title { font: 600 clamp(2rem, 4.6vw, 3.2rem)/1.08 var(--f-head); letter-spacing: var(--head-track); margin: 0 0 14px; text-wrap: balance; }
+.bl--cursos .bl-head h1, .bl--cursos .bl-post__title { font-weight: 400; font-size: clamp(2.6rem, 6vw, 4.2rem); line-height: 1; }
+.bl-post__lead { color: var(--dust); font-size: 1.15rem; max-width: 62ch; margin: 0 0 14px; }
+
+/* lista */
+.bl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 22px; padding-bottom: 56px; }
+.bl-card { background: var(--umber); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: border-color .2s, transform .2s; }
+.bl-card:hover { border-color: var(--line-2); transform: translateY(-2px); }
+.bl-card__link { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; }
+.bl-card__img { aspect-ratio: 920 / 430; background: var(--umber-2); overflow: hidden; }
+.bl-card__img img { width: 100%; height: 100%; object-fit: cover; }
+.bl-card__body { display: flex; flex-direction: column; gap: 8px; padding: 18px 18px 20px; flex: 1; }
+.bl-card__title { font: 600 1.25rem/1.25 var(--f-head); color: var(--bone); }
+.bl--cursos .bl-card__title { font-weight: 400; font-size: 1.6rem; line-height: 1.05; }
+.bl-card__desc { color: var(--dust); font-size: .95rem; line-height: 1.55; flex: 1; }
+
+/* publicação */
+.bl-post { max-width: 760px; padding: 36px 0 24px; }
+.bl-crumbs { font-size: .85rem; color: var(--ash); margin-bottom: 26px; }
+.bl-crumbs a { color: var(--dust); text-decoration: none; }
+.bl-post__cover { margin: 26px 0 8px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.bl-prose { font-family: var(--f-prose); font-size: 1.08rem; }
+.bl--livros .bl-prose { font-size: 1.12rem; line-height: 1.8; }
+.bl-prose h2 { font: 600 1.6rem/1.2 var(--f-head); margin: 2.2em 0 .5em; color: var(--bone); }
+.bl--cursos .bl-prose h2 { font-weight: 400; font-size: 2.1rem; }
+.bl-prose h3 { font: 600 1.2rem/1.3 var(--f-head); margin: 1.8em 0 .4em; }
+.bl-prose p, .bl-prose ul { margin: 0 0 1.1em; }
+.bl-prose ul { padding-left: 1.2em; }
+.bl-prose li { margin-bottom: .45em; }
+.bl-prose li::marker { color: var(--accent); }
+.bl-prose strong { color: var(--bone); }
+.bl-prose blockquote { margin: 1.6em 0; padding: 4px 0 4px 20px; border-left: 3px solid var(--accent); color: var(--dust); font-style: italic; }
+.bl-cta { margin: 34px 0; padding: 22px; background: var(--umber); border: 1px solid var(--line-2); border-radius: var(--radius); }
+.bl-btn { display: inline-block; background: var(--mustard); color: var(--mustard-ink); text-decoration: none; font: 700 .95rem/1 var(--f-body); letter-spacing: .06em; text-transform: uppercase; padding: 15px 24px; border-radius: 3px; }
+.bl-btn:hover { background: var(--mustard-hi); color: var(--mustard-ink); }
+.bl--livros .bl-btn { background: var(--rust); color: var(--bone); }
+.bl-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.bl-tags span { font-size: .8rem; color: var(--dust); border: 1px solid var(--line-2); border-radius: 999px; padding: 4px 12px; }
+.bl-more { border-top: 1px solid var(--line); padding-top: 34px; }
+.bl-more h2 { font: 600 1.4rem/1.2 var(--f-head); margin: 0 0 20px; }
+
+/* rodapé */
+.bl-foot { background: var(--ink); border-top: 1px solid var(--line); padding: 34px 0 40px; color: var(--ash); font-size: .9rem; }
+.bl-foot p { margin: 0 0 10px; max-width: 60ch; }
+.bl-foot__brand { font: 600 1rem/1 'Chakra Petch', system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+.bl-foot__links { display: flex; flex-wrap: wrap; gap: 18px; }
+.bl-foot__links a { color: var(--dust); }
+
+@media (max-width: 560px) {
+  .bl-logo__name { font-size: 1.6rem; }
+  .bl-nav { gap: 16px; }
+  .bl-head { padding-top: 36px; }
+}
+@media (prefers-reduced-motion: reduce) { .bl-card { transition: none; } .bl-card:hover { transform: none; } }
+
+/* livros: capa em pé */
+.bl--livros .bl-post__cover { max-width: 300px; }
+.bl--livros .bl-card__img img { object-position: center 20%; }
