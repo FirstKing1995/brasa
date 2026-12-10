@@ -79,6 +79,7 @@
   function priceBox(g, opts) {
     opts = opts || {};
     if (!live(g)) return '<div class="sx-price sx-price--soon">Em breve</div>';
+    if (g.billing === 'subscription') { var p0 = (g.plans || [])[0]; return '<div class="sx-price"><span class="sx-price__now">' + (p0 ? 'A partir de ' + B.fmt.money(p0.monthly) + '/mês' : 'Assinatura') + '</span></div>'; }
     if (g.owned) return '<div class="sx-price sx-price--own">' + B.icon('check') + 'Na biblioteca</div>';
     if (!(g.price > 0)) return '<div class="sx-price"><span class="sx-price__now">Grátis</span></div>';
     var off = g.anchor_price > g.price ? Math.round((1 - g.price / g.anchor_price) * 100) : 0;
@@ -158,6 +159,7 @@
   function page(key, fn) {
     return function (params, q) {
       setNav(key);
+      main.onclick = null;
       if (!S.games) loading();
       load().then(function () { d.title = X.title + ' · ' + X.name; fn(params, q); }, fail);
     };
@@ -178,6 +180,7 @@
     if ((t = e.target.closest('[data-buy]'))) { e.preventDefault(); buy(bySlug(t.dataset.buy)); return; }
     if ((t = e.target.closest('[data-play]'))) { e.preventDefault(); play(bySlug(t.dataset.play), t); return; }
     if ((t = e.target.closest('[data-wish]'))) { e.preventDefault(); wish(bySlug(t.dataset.wish), t); return; }
+    if ((t = e.target.closest('[data-trial]'))) { e.preventDefault(); trial(bySlug(t.dataset.trial), t); return; }
     if ((t = e.target.closest('[data-demo]'))) { e.preventDefault(); var g = bySlug(t.dataset.demo); if (g && g.demo_url) w.open(g.demo_url, '_blank', 'noopener'); return; }
   }
 
@@ -284,6 +287,7 @@
     if (!g) return;
     // sistemas: o acesso vai por e-mail na compra; aqui abre a demonstração quando houver
     if (AREA === 'apps') {
+      if (g.billing === 'subscription' && g.sub) { if (g.sub.access && g.game_url) location.href = g.game_url; else B.router.go('/assinatura/' + g.slug); return; }
       if (g.demo_url && !g.owned) { w.open(g.demo_url, '_blank', 'noopener'); return; }
       B.toast('O acesso a ' + g.title + ' foi para o seu e-mail na compra. Não achou? Fale com o suporte.', 'info', 7000); return;
     }
@@ -469,7 +473,7 @@
       '<div class="sx-box"><h3>' + X.how + '</h3><ul class="sx-feat">' +
       '<li>' + MONITOR + 'Roda no navegador, sem instalar nada</li>' +
       '<li>' + B.icon('phone') + 'Funciona no computador e no celular</li>' +
-      (AREA === 'apps' ? '<li>' + B.icon('shield') + (g.price > 0 ? 'Pagamento único: o sistema fica com você' : 'Grátis para usar') + '</li>'
+      (AREA === 'apps' ? '<li>' + B.icon('shield') + (g.billing === 'subscription' ? 'Mensalidade sem fidelidade: cancele quando quiser' : g.price > 0 ? 'Pagamento único: o sistema fica com você' : 'Grátis para usar') + '</li>' + (g.billing === 'subscription' ? '<li>' + B.icon('check') + 'Teste grátis de ' + (g.trial_days || 14) + ' dias, sem cartão</li><li>' + B.icon('user') + 'Entra com a sua conta BRASA</li>' : '')
         : '<li>' + B.icon('user') + 'Um jogador</li><li>' + B.icon('shield') + (g.price > 0 ? 'Compra única, sem assinatura' : 'Grátis para jogar') + '</li>') +
       '</ul></div>' +
       (g.languages && g.languages.length ? '<div class="sx-box"><h3>Idiomas</h3><table class="sx-langs"><thead><tr><th></th><th>Interface</th><th>Legendas</th></tr></thead><tbody>' +
@@ -490,6 +494,7 @@
       return '<div class="sx-buy"><h2>' + B.esc(g.title) + ' ainda não saiu</h2><p class="sx-buy__note">Entre na lista e avisamos você no lançamento.</p>' +
         '<div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue' + (g.in_list ? ' is-on' : '') + '" data-wish="' + B.esc(g.slug) + '">' + wishLabel(g) + '</button></div></div>';
     }
+    if (g.billing === 'subscription') return subBlock(g);
     if (g.owned) return '';
     var free = !(g.price > 0);
     var n = g.max_installments || 1;
@@ -502,6 +507,101 @@
       '<p class="sx-buy__note">' + (free ? 'Grátis para sempre na sua conta.' : 'Pagamento único: o ' + X.item + ' fica na sua conta para sempre.' + (n > 1 ? ' Pix ou cartão em até ' + n + 'x.' : ' Pix ou cartão.')) + '</p>' +
       '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--green" data-buy="' + B.esc(g.slug) + '">' + (free ? 'Adicionar à biblioteca' : 'Comprar') + '</button></div></div>' +
       (g.demo_url ? '<div class="sx-buy sx-buy--demo"><h2>' + (AREA === 'apps' ? 'Ver a demonstração de ' : 'Jogar a demo de ') + B.esc(g.title) + '</h2><div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + (AREA === 'apps' ? 'Abrir a demonstração' : 'Jogar a demo') + '</button></div></div>' : '');
+  }
+
+  /* =================================================================
+     ASSINATURA (sistemas por mensalidade)
+     ================================================================= */
+  var SUB_ST = { trial: 'Teste grátis', trial_over: 'Teste encerrado', active: 'Ativa', past_due: 'Vencida', suspended: 'Pausada', canceled: 'Cancelada', ended: 'Encerrada', none: 'Sem assinatura' };
+  function planCards(g, sel, cycle, pick) {
+    return '<div class="sx-plans">' + (g.plans || []).map(function (p) {
+      var on = sel === p.id, val = cycle === 'yearly' ? p.yearly_month : p.monthly;
+      return '<' + (pick ? 'button type="button" data-plan="' + B.esc(p.id) + '"' : 'div') + ' class="sx-plan' + (on ? ' is-on' : '') + '">' +
+        '<strong class="sx-plan__name">' + B.esc(p.name) + '</strong>' + (p.desc ? '<span class="sx-plan__desc">' + B.esc(p.desc) + '</span>' : '') +
+        '<span class="sx-plan__price">' + B.fmt.money(val) + '<small>/mês</small></span>' +
+        '<span class="sx-plan__foot">' + (cycle === 'yearly' ? B.fmt.money(p.yearly) + ' por ano' : 'ou ' + B.fmt.money(p.yearly_month) + '/mês no anual') + '</span></' + (pick ? 'button' : 'div') + '>';
+    }).join('') + '</div>';
+  }
+  function subBlock(g) {
+    if (g.sub) return '<div class="sx-buy"><h2>Sua assinatura de ' + B.esc(g.title) + '</h2><p class="sx-buy__note">' + SUB_ST[g.sub.status] + ' · plano ' + B.esc(g.sub.plan_name) + '</p>' +
+      '<div class="sx-buy__act"><a class="sx-btn sx-btn--green" href="#/assinatura/' + B.esc(g.slug) + '">Ver minha assinatura</a></div></div>';
+    return '<div class="sx-buy sx-buy--sub"><h2>Planos do ' + B.esc(g.title) + '</h2>' +
+      '<p class="sx-buy__note">Teste grátis por ' + (g.trial_days || 14) + ' dias, sem cartão. Depois, escolha o plano. Sem fidelidade.</p>' +
+      planCards(g, '', 'monthly', false) +
+      '<div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--green" data-trial="' + B.esc(g.slug) + '">Começar o teste grátis</button></div></div>' +
+      (g.demo_url ? '<div class="sx-buy sx-buy--demo"><h2>Ver a demonstração de ' + B.esc(g.title) + '</h2><div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + 'Abrir a demonstração</button></div></div>' : '');
+  }
+  function trial(g, btn) {
+    if (!g) return;
+    if (!S.user) { openLogin(function () { load(true).then(function () { trial(bySlug(g.slug)); }); }, 'register'); return; }
+    if (btn) btn.classList.add('is-loading');
+    B.api('subStart', { slug: g.slug }).then(function () {
+      S.games = null;
+      return load(true).then(function () { B.toast('Teste grátis ativado. Aproveite.', 'ok', 3200); B.router.go('/assinatura/' + g.slug); });
+    }, function (e) { if (btn) btn.classList.remove('is-loading'); B.fail(e); });
+  }
+  function pageSub(params) {
+    var g = bySlug(params.slug);
+    if (!g || g.billing !== 'subscription') { B.router.go('/', { replace: true }); return; }
+    d.title = 'Assinatura · ' + g.title + ' · ' + X.name;
+    if (!S.user) {
+      main.innerHTML = '<div class="sx-lib sx-lib--out"><div class="sx-empty">' + GAMEPAD + '<h2>Sua assinatura</h2><p>Entre com a sua conta BRASA para ver e pagar a assinatura do ' + B.esc(g.title) + '.</p><button type="button" class="sx-btn sx-btn--green" data-login>Entrar</button></div></div>';
+      return;
+    }
+    loading();
+    B.api('subPlans', { slug: g.slug }).then(function (r) {
+      var s = r.mine, cycle = s && s.cycle === 'yearly' ? 'yearly' : 'monthly', sel = (s && s.plan) || ((r.plans[0] || {}).id);
+      function paint() {
+        var p = (r.plans.filter(function (x) { return x.id === sel; })[0]) || r.plans[0] || {};
+        var val = cycle === 'yearly' ? p.yearly : p.monthly;
+        var head = !s ? '<p>Você ainda não começou. O teste grátis dura ' + r.trial_days + ' dias e não pede cartão.</p><button type="button" class="sx-btn sx-btn--green" data-trial="' + B.esc(g.slug) + '">Começar o teste grátis</button>'
+          : '<dl class="sx-facts"><div><dt>Situação</dt><dd>' + SUB_ST[s.status] + (s.founder ? ' · preço de fundador' : '') + '</dd></div><div><dt>Plano</dt><dd>' + B.esc(s.plan_name) + (s.price ? ' · ' + B.fmt.money(s.price) + (s.cycle === 'yearly' ? '/ano' : '/mês') : '') + '</dd></div>' +
+            '<div><dt>' + (s.status === 'trial' ? 'Teste até' : s.status === 'past_due' ? 'Usa até' : 'Pago até') + '</dt><dd>' + (s.until ? B.esc(new Date(s.until).toLocaleDateString('pt-BR')) : '-') + '</dd></div>' +
+            '<div><dt>Pagamento</dt><dd>' + (s.card_auto ? 'Cartão automático' : s.method === 'pix' ? 'Pix' : 'Ainda não escolhido') + '</dd></div></dl>' +
+            (s.access && g.game_url ? '<a class="sx-btn sx-btn--green" href="' + B.esc(g.game_url) + '">' + B.icon('play') + 'Abrir o ' + B.esc(g.title) + '</a>' : '');
+        main.innerHTML = '<div class="sx-wrap sx-app sx-subpage"><nav class="sx-crumbs"><a href="#/">' + X.all + '</a> &gt; <a href="#/jogo/' + B.esc(g.slug) + '">' + B.esc(g.title) + '</a> &gt; <span>Assinatura</span></nav>' +
+          '<h1 class="sx-app__title">Assinatura do ' + B.esc(g.title) + '</h1>' +
+          '<div class="sx-box">' + head + '</div>' +
+          (r.plans.length ? '<div class="sx-box"><h3>' + (s && s.status !== 'trial' && s.status !== 'trial_over' ? 'Pagar ou trocar de plano' : 'Escolha o seu plano') + '</h3>' +
+            '<div class="sx-cycle" role="group" aria-label="Ciclo"><button type="button" data-cycle="monthly" class="' + (cycle === 'monthly' ? 'is-on' : '') + '">Mensal</button><button type="button" data-cycle="yearly" class="' + (cycle === 'yearly' ? 'is-on' : '') + '">Anual (2 meses grátis)</button></div>' +
+            planCards(r, sel, cycle, true) +
+            '<p class="sx-buy__note">Total: <strong>' + B.fmt.money(val) + (cycle === 'yearly' ? ' por ano' : ' por mês') + '</strong>. Sem fidelidade: cancele quando quiser.</p>' +
+            '<div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--green" data-pay="card">' + B.icon('shield') + 'Cartão automático</button><button type="button" class="sx-btn sx-btn--blue" data-pay="pix">Pagar com Pix</button></div>' +
+            (s && s.status === 'trial' ? '<p class="sx-buy__note">Pagando agora, o período pago começa quando o teste acabar.</p>' : '') + '</div>' : '') +
+          (s && s.status !== 'canceled' && s.status !== 'ended' ? '<p class="sx-subpage__cancel"><button type="button" class="btn btn--link" data-cancel>Cancelar assinatura</button></p>' : '') +
+          '</div>';
+      }
+      function reload() { S.games = null; load(true).then(function () { B.router.reload(); }); }
+      paint();
+      main.onclick = function (e) {
+        var t;
+        if ((t = e.target.closest('[data-plan]'))) { sel = t.dataset.plan; paint(); return; }
+        if ((t = e.target.closest('[data-cycle]'))) { cycle = t.dataset.cycle; paint(); return; }
+        if ((t = e.target.closest('[data-cancel]'))) {
+          B.modal({ title: 'Cancelar assinatura', body: '<p>Você continua usando até o fim do período já pago. Seus dados ficam guardados por 90 dias, caso queira voltar.</p>',
+            actions: [{ label: 'Manter' }, { label: 'Cancelar assinatura', kind: 'danger', onClick: function () { B.api('subCancel', { sub_id: s.id }).then(function () { B.toast('Assinatura cancelada.', 'ok', 2600); reload(); }, B.fail); } }] });
+          return;
+        }
+        if ((t = e.target.closest('[data-pay]'))) {
+          t.classList.add('is-loading');
+          var method = t.dataset.pay;
+          B.api('subPay', { slug: g.slug, plan: sel, cycle: cycle, method: method }).then(function (x) {
+            t.classList.remove('is-loading');
+            if (x.method === 'card') {
+              if (/^demo:/.test(x.url) && w.BrasaDemo) { w.BrasaDemo.subCharge(x.sub.id); B.toast('Demonstração: cartão cobrado.', 'ok', 2600); reload(); return; }
+              location.href = x.url; return;
+            }
+            var body = '<div class="sx-pix">' + (x.pix.qr_base64 ? '<img alt="QR Code do Pix" src="data:' + (/^PHN2Zy|^PD94/.test(x.pix.qr_base64) ? 'image/svg+xml' : 'image/png') + ';base64,' + x.pix.qr_base64 + '">' : '') +
+              '<p>Valor: <strong>' + B.fmt.money(x.amount) + '</strong></p><textarea class="textarea" readonly onclick="this.select()">' + B.esc(x.pix.qr_code || '') + '</textarea>' +
+              '<p class="hint">Abra o app do banco, escolha Pix copia e cola e cole o código. A confirmação chega por e-mail.</p></div>';
+            B.modal({ title: 'Pagar com Pix', body: body, actions: [{ label: 'Copiar código', onClick: function () { B.copy ? B.copy(x.pix.qr_code) : navigator.clipboard.writeText(x.pix.qr_code); return false; } }, { label: 'Já paguei', kind: 'primary', onClick: function () {
+              if (w.BrasaDemo && B.demo) w.BrasaDemo.pay(x.order_id, 'approved');
+              reload();
+            } }] });
+          }, function (e2) { t.classList.remove('is-loading'); B.fail(e2); });
+        }
+      };
+    }, fail);
   }
 
   /* =================================================================
@@ -556,10 +656,10 @@
       '<div class="sx-lib__logo">' + B.esc(cur.title) + '</div></div>' +
       '<div class="sx-lib__bar"><button type="button" class="sx-btn sx-btn--green sx-btn--play" data-play="' + B.esc(cur.slug) + '">' + B.icon('play') + X.play.toUpperCase() + '</button>' +
       '<div class="sx-lib__stat"><span>PLATAFORMA</span><strong>Navegador</strong></div>' +
-      (cur.owned ? '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>' + (cur.price > 0 ? 'Comprado' : 'Na conta') + '</strong></div>' : '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>Liberado (ADM)</strong></div>') +
+      (cur.sub ? '<div class="sx-lib__stat"><span>ASSINATURA</span><strong>' + SUB_ST[cur.sub.status] + '</strong></div><a class="sx-lib__store" href="#/assinatura/' + B.esc(cur.slug) + '">Gerenciar</a>' : cur.owned ? '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>' + (cur.price > 0 ? 'Comprado' : 'Na conta') + '</strong></div>' : '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>Liberado (ADM)</strong></div>') +
       '<span class="grow"></span><a class="sx-lib__store" href="#/jogo/' + B.esc(cur.slug) + '">Página na loja ' + B.icon('right') + '</a></div>' +
       '<div class="sx-lib__body"><div class="sx-box"><h3>Sobre</h3><p>' + B.esc(cur.short_desc || '') + '</p></div>' +
-      '<div class="sx-box"><h3>Dica</h3><p>' + (AREA === 'apps' ? 'O acesso e o passo a passo de instalação foram para o seu e-mail na compra. Guarde aquele e-mail.' : 'O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.') + '</p></div></div>' +
+      '<div class="sx-box"><h3>Dica</h3><p>' + (AREA === 'apps' ? (cur.sub ? 'Você entra no sistema com o mesmo e-mail e senha da sua conta BRASA. Nada para instalar.' : 'O acesso e o passo a passo de instalação foram para o seu e-mail na compra. Guarde aquele e-mail.') : 'O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.') + '</p></div></div>' +
       '</section></div>';
   }
 
@@ -610,6 +710,7 @@
         .on('/genero/:tag', page('store', pageGenre))
         .on('/buscar', page('store', pageSearch))
         .on('/em-breve', page('store', pageSoon))
+        .on('/assinatura/:slug', page('library', pageSub))
         .on('/biblioteca', page('library', function () { pageLibrary({}); }))
         .on('/biblioteca/:slug', page('library', pageLibrary))
         .otherwise(function () { B.router.go('/', { replace: true }); });

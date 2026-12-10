@@ -25,12 +25,12 @@ var BrasaLogic = (function () {
   /* ---------------- esquema das abas ---------------- */
   var SCHEMA = {
     Users: ['id', 'created_at', 'updated_at', 'name', 'email', 'phone', 'pass_hash', 'salt', 'roles', 'status', 'avatar', 'avatar_color', 'aff_code', 'pix_key', 'instagram', 'xp', 'streak', 'streak_day', 'badges', 'my_list', 'last_seen', 'reset_code', 'reset_exp', 'first_token', 'notes', 'seller_commission', 'seller_max_discount', 'areas'],
-    Courses: ['id', 'created_at', 'updated_at', 'slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'lp', 'lp_status', 'lp_updated_at', 'lp_static_url', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'released_at', 'ads', 'ads_updated_at', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages'],
+    Courses: ['id', 'created_at', 'updated_at', 'slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'lp', 'lp_status', 'lp_updated_at', 'lp_static_url', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'released_at', 'ads', 'ads_updated_at', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages', 'billing', 'plans', 'trial_days'],
     Seasons: ['id', 'created_at', 'course_id', 'order', 'title', 'description', 'release_mode', 'release_days', 'release_at'],
     Lessons: ['id', 'created_at', 'updated_at', 'course_id', 'season_id', 'order', 'title', 'description', 'video_url', 'duration_min', 'thumb', 'materials', 'free_preview', 'xp', 'content'],
     Enrollments: ['id', 'created_at', 'user_id', 'course_id', 'expires_at', 'source', 'order_id', 'status'],
     Progress: ['id', 'created_at', 'updated_at', 'user_id', 'course_id', 'lesson_id', 'status', 'position', 'completed_at', 'note', 'liked'],
-    Orders: ['id', 'created_at', 'updated_at', 'paid_at', 'data_br', 'status', 'course_id', 'course_title', 'user_id', 'name', 'email', 'phone', 'doc', 'price', 'discount', 'coupon', 'amount', 'method', 'installments', 'mp_payment_id', 'mp_preference_id', 'status_detail', 'fee', 'net', 'aff_id', 'aff_code', 'commission', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'src', 'fbp', 'fbc', 'ua', 'recovery_sent', 'capi_sent', 'checked_at', 'bump_type', 'bump_ref', 'bump_title', 'bump_amount', 'bump_delivery', 'parent_order_id', 'offer_id', 'seller_id', 'seller_commission', 'banner_id', 'card_brand', 'support_until'],
+    Orders: ['id', 'created_at', 'updated_at', 'paid_at', 'data_br', 'status', 'course_id', 'course_title', 'user_id', 'name', 'email', 'phone', 'doc', 'price', 'discount', 'coupon', 'amount', 'method', 'installments', 'mp_payment_id', 'mp_preference_id', 'status_detail', 'fee', 'net', 'aff_id', 'aff_code', 'commission', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'src', 'fbp', 'fbc', 'ua', 'recovery_sent', 'capi_sent', 'checked_at', 'bump_type', 'bump_ref', 'bump_title', 'bump_amount', 'bump_delivery', 'parent_order_id', 'offer_id', 'seller_id', 'seller_commission', 'banner_id', 'card_brand', 'support_until', 'sub_id'],
     Affiliations: ['id', 'created_at', 'updated_at', 'user_id', 'course_id', 'status', 'commission', 'pixel_id', 'note'],
     Clicks: ['id', 'ts', 'course_id', 'aff_code', 'type', 'sid', 'utm_source', 'utm_campaign', 'ref_url'],
     Commissions: ['id', 'created_at', 'updated_at', 'order_id', 'aff_id', 'course_id', 'amount', 'status', 'release_at', 'paid_at', 'payout_id', 'kind'],
@@ -47,16 +47,17 @@ var BrasaLogic = (function () {
     Activities: ['id', 'ts', 'lead_id', 'user_id', 'actor_id', 'type', 'text', 'data'],
     Offers: ['id', 'created_at', 'code', 'seller_id', 'lead_id', 'course_id', 'email', 'price', 'expires_at', 'max_uses', 'uses', 'order_id', 'note'],
     Intents: ['id', 'ts', 'course_id', 'name', 'email', 'phone', 'aff_code', 'src', 'done'],
-    CrmOutbox: ['id', 'ts', 'event', 'payload', 'tries', 'last_error', 'sent_at']
+    CrmOutbox: ['id', 'ts', 'event', 'payload', 'tries', 'last_error', 'sent_at'],
+    Subscriptions: ['id', 'created_at', 'updated_at', 'user_id', 'email', 'name', 'course_id', 'plan', 'cycle', 'price', 'status', 'trial_ends', 'period_end', 'method', 'mp_preapproval_id', 'last_paid_at', 'canceled_at', 'founder', 'notified', 'addons', 'tenant']
   };
   var NUM = {};
-  ['created_at', 'updated_at', 'paid_at', 'order', 'price', 'anchor_price', 'max_installments', 'guarantee_days', 'access_days',
+  ['created_at', 'updated_at', 'paid_at', 'order', 'trial_days', 'trial_ends', 'period_end', 'last_paid_at', 'canceled_at', 'price', 'anchor_price', 'max_installments', 'guarantee_days', 'access_days',
     'aff_commission', 'aff_cookie_days', 'lp_updated_at', 'ads_updated_at', 'scarcity_until', 'release_days', 'release_at', 'duration_min', 'xp',
     'expires_at', 'position', 'completed_at', 'discount', 'amount', 'installments', 'fee', 'net', 'commission', 'ts', 'value',
     'max_uses', 'uses', 'hours', 'streak', 'last_seen', 'reset_exp', 'count', 'checked_at', 'seller_commission', 'seller_max_discount', 'bump_price', 'upsell_price', 'upsell_minutes', 'bump_amount', 'starts_at', 'ends_at', 'priority', 'clicks', 'next_at', 'last_at', 'released_at', 'tries', 'sent_at', 'spend', 'impressions', 'reach', 'link_clicks', 'lp_views', 'checkouts', 'purchases', 'purchase_value', 'bump_support_months', 'support_until'].forEach(function (k) { NUM[k] = 1; });
   var BOOL = {};
-  ['featured', 'show_title', 'free_preview', 'aff_enabled', 'aff_auto', 'active', 'liked', 'read_admin', 'read_user', 'recovery_sent', 'capi_sent', 'bump_enabled', 'upsell_enabled', 'done'].forEach(function (k) { BOOL[k] = 1; });
-  var ID_PREFIX = { Users: 'u', Courses: 'c', Seasons: 's', Lessons: 'l', Enrollments: 'e', Progress: 'p', Orders: 'o', Affiliations: 'a', Clicks: 'k', Commissions: 'm', Payouts: 'y', Coupons: 'q', Messages: 'g', Certificates: 'x', Logs: 'z', Templates: 't', Emails: 'w', Banners: 'b', Leads: 'd', Activities: 'v', Offers: 'f', Intents: 'i', AdStats: 'n' };
+  ['featured', 'show_title', 'free_preview', 'aff_enabled', 'aff_auto', 'active', 'liked', 'read_admin', 'read_user', 'recovery_sent', 'capi_sent', 'bump_enabled', 'upsell_enabled', 'done', 'founder'].forEach(function (k) { BOOL[k] = 1; });
+  var ID_PREFIX = { Users: 'u', Courses: 'c', Seasons: 's', Lessons: 'l', Enrollments: 'e', Progress: 'p', Orders: 'o', Affiliations: 'a', Clicks: 'k', Commissions: 'm', Payouts: 'y', Coupons: 'q', Messages: 'g', Certificates: 'x', Logs: 'z', Templates: 't', Emails: 'w', Banners: 'b', Leads: 'd', Activities: 'v', Offers: 'f', Intents: 'i', AdStats: 'n', Subscriptions: 'r' };
 
   var DEFAULT_CONFIG = {
     brand_name: 'BRASA',
@@ -128,7 +129,9 @@ var BrasaLogic = (function () {
     recovery: 'Recuperação de carrinho', inactive: 'Lembrete para quem parou de assistir', bump_delivery: 'Entrega do produto do order bump',
     aff_sale: 'Afiliado: venda confirmada', aff_approved: 'Afiliado: afiliação aprovada', aff_rejected: 'Afiliado: afiliação recusada',
     payout: 'Comissão paga', support_reply: 'Resposta do suporte',
-    seller_sale: 'Vendedor: venda fechada', offer: 'Condição especial enviada pelo vendedor', launch: 'Estreia de curso (lista de espera)'
+    seller_sale: 'Vendedor: venda fechada', offer: 'Condição especial enviada pelo vendedor', launch: 'Estreia de curso (lista de espera)',
+    sub_trial: 'Assinatura: teste grátis começou', sub_trial_end: 'Assinatura: fim do teste grátis', sub_paid: 'Assinatura: pagamento confirmado',
+    sub_due: 'Assinatura: mensalidade vencendo ou vencida', sub_suspended: 'Assinatura: acesso suspenso', sub_canceled: 'Assinatura: cancelada'
   };
   var EMAIL_VARS = {
     welcome: ['primeiro_nome', 'nome', 'curso', 'itens', 'instrucao_acesso', 'cta_acesso', 'marca'],
@@ -144,7 +147,10 @@ var BrasaLogic = (function () {
     support_reply: ['primeiro_nome', 'mensagem', 'marca'],
     seller_sale: ['primeiro_nome', 'curso', 'valor', 'comissao_frase', 'marca'],
     offer: ['primeiro_nome', 'curso', 'valor', 'valor_oferta', 'validade', 'vendedor', 'marca'],
-    launch: ['primeiro_nome', 'nome', 'curso', 'valor', 'marca']
+    launch: ['primeiro_nome', 'nome', 'curso', 'valor', 'marca'],
+    sub_trial: ['primeiro_nome', 'produto', 'plano', 'dias', 'data_limite', 'marca'], sub_trial_end: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'],
+    sub_paid: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'], sub_due: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'],
+    sub_suspended: ['primeiro_nome', 'produto', 'plano', 'valor', 'marca'], sub_canceled: ['primeiro_nome', 'produto', 'data_limite', 'marca']
   };
   var AUDIENCE_VARS = {
     student: ['primeiro_nome', 'nome', 'email', 'link_acesso', 'instrucao_senha', 'cursos', 'curso_atual', 'episodio_atual', 'progresso', 'dias_sem_acessar', 'ultimo_acesso', 'link_app', 'link_afiliacao', 'marca'],
@@ -166,7 +172,7 @@ var BrasaLogic = (function () {
     link_checkout: 'Link do checkout', link_curso: 'Link da página de vendas', curso_concluido: 'Último curso concluído',
     vendedor: 'Primeiro nome de quem vende', origem: 'Origem do lead', metodo: 'Forma de pagamento', link_recuperacao: 'Link para concluir o pagamento',
     itens: 'Itens liberados na compra', instrucao_acesso: 'Instrução de acesso conforme o caso', cta_acesso: 'Texto do botão de acesso',
-    codigo_html: 'Código em destaque', motivo: 'Motivo do pagamento não concluído', produto: 'Produto do order bump', comissao: 'Valor da comissão',
+    codigo_html: 'Código em destaque', plano: 'Plano da assinatura', data_limite: 'Data limite (fim do teste ou do período pago)', dias: 'Dias de teste grátis', motivo: 'Motivo do pagamento não concluído', produto: 'Produto do order bump', comissao: 'Valor da comissão',
     quantidade: 'Quantidade de vendas', mensagem: 'Texto da resposta', comissao_info: 'Frase sobre a comissão do vendedor', comissao_frase: 'Frase com a comissão da venda'
   };
   var SAMPLE_VARS = {
@@ -194,6 +200,12 @@ var BrasaLogic = (function () {
     E('support_reply', 'Nova resposta do suporte', 'Você tem uma resposta', '{mensagem}', 'Responder', 11),
     E('seller_sale', 'Venda fechada: {curso}', 'Fechou, {primeiro_nome}.', '**{curso}** foi pago com a sua condição especial: {valor}.\n\n{comissao_frase}', 'Abrir área comercial', 13),
     E('offer', 'Condição especial para {curso}', '{primeiro_nome}, separei uma condição para você', '**{curso}** por **{valor_oferta}** (de {valor}).\n\nA condição vale até {validade} e é só sua.\n\n{vendedor}', 'Garantir com desconto', 14),
+    E('sub_trial', 'Seu teste do {produto} começou', 'Pode usar, {primeiro_nome}.', 'Seu teste grátis do **{produto}** está ativo por {dias} dias, até {data_limite}. Não pedimos cartão.\n\nConfigure o seu negócio, compartilhe o link com os clientes e veja como fica a rotina. Antes do fim do teste a gente avisa.', 'Abrir o {produto}', 16),
+    E('sub_trial_end', 'Seu teste do {produto} termina em {data_limite}', '{primeiro_nome}, o teste está acabando.', 'O teste grátis do **{produto}** vai até {data_limite}. Para continuar sem perder nada, escolha o seu plano.\n\nO plano {plano} sai por **{valor}** e você pode cancelar quando quiser.', 'Escolher o plano', 17),
+    E('sub_paid', 'Pagamento confirmado: {produto}', 'Tudo certo, {primeiro_nome}.', 'Recebemos o pagamento do **{produto}** (plano {plano}, {valor}).\n\nSeu acesso está garantido até {data_limite}.', 'Abrir minha assinatura', 18),
+    E('sub_due', 'Sua mensalidade do {produto} vence em {data_limite}', '{primeiro_nome}, chegou a mensalidade.', 'A mensalidade do **{produto}** (plano {plano}, {valor}) vence em {data_limite}.\n\nPague pelo Pix em um minuto ou deixe no cartão para não se preocupar mais.', 'Pagar agora', 19),
+    E('sub_suspended', 'Seu acesso ao {produto} está pausado', '{primeiro_nome}, pausamos o seu acesso.', 'Não recebemos a mensalidade do **{produto}**, então o acesso está pausado. Seus dados continuam guardados.\n\nAssim que o pagamento cair, tudo volta como estava.', 'Reativar agora', 20),
+    E('sub_canceled', 'Assinatura cancelada: {produto}', 'Cancelado, {primeiro_nome}.', 'Sua assinatura do **{produto}** foi cancelada. Você ainda usa até {data_limite}.\n\nSeus dados ficam guardados por 90 dias. Se quiser voltar, é só assinar de novo.', 'Ver minha assinatura', 21),
     E('launch', 'Estreou: {curso}', '{primeiro_nome}, chegou a hora.', 'Você pediu para ser avisado e o dia chegou: **{curso}** acabou de estrear na {marca}.\n\nOs episódios já estão no ar, esperando por você.', 'Ver o curso', 15),
     W('student', 'wa_access', 'Dados de acesso', 'Oi, {primeiro_nome}! Aqui é da {marca}. Seu acesso está liberado.\n\nEntre por aqui: {link_acesso}\nSeu login é o e-mail {email}. {instrucao_senha}\n\nQualquer dúvida, é só responder esta mensagem.', 1),
     W('student', 'wa_inactive', 'Faz tempo que não acessa', 'Oi, {primeiro_nome}! Tudo certo? Faz {dias_sem_acessar} dias que você não entra na {marca}.\n\nVocê parou em {episodio_atual}, de {curso_atual} ({progresso} concluído). Que tal 10 minutos hoje?\n\n{link_app}', 2),
@@ -437,6 +449,7 @@ var BrasaLogic = (function () {
       if (c.kind === 'game' || c.kind === 'system' || c.kind === 'app') {
         o.gallery = lines(c.gallery); o.demo_url = c.demo_url || ''; o.developer = c.developer || ''; o.languages = splitList(c.languages);
         o.released_at = c.released_at || 0; o.playable = !!c.game_url;
+        if (c.billing === 'subscription') { o.billing = 'subscription'; o.plans = plansOf(c); o.trial_days = Number(c.trial_days) || 14; }
       }
       if (opt.marketing) {
         o.promise = c.promise; o.audience = lines(c.audience); o.pains = lines(c.pains); o.benefits = lines(c.benefits);
@@ -910,6 +923,7 @@ var BrasaLogic = (function () {
         memo = {};
         var cur = T('Orders').get(order.id);
         if (!cur || cur.status === 'approved') return cur;
+        if (cur.sub_id) return approveSubOrder(cur, p);
         var I = idx(), course = I.byId[cur.course_id], c = cfg();
         var fee = 0; (p.fee_details || []).forEach(function (f) { fee += Number(f.amount) || 0; });
         var net = p.net_received_amount != null ? Number(p.net_received_amount) : (p.transaction_details && p.transaction_details.net_received_amount != null ? Number(p.transaction_details.net_received_amount) : cur.amount - fee);
@@ -1961,7 +1975,7 @@ var BrasaLogic = (function () {
       return { course: adminCourseView(c, I) };
     };
 
-    var COURSE_EDITABLE = ['slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages'];
+    var COURSE_EDITABLE = ['slug', 'status', 'order', 'featured', 'title', 'subtitle', 'category', 'tags', 'level', 'short_desc', 'description', 'banner', 'poster', 'logo', 'show_title', 'trailer', 'color', 'instructor_name', 'instructor_bio', 'instructor_photo', 'price', 'anchor_price', 'max_installments', 'methods', 'checkout_url', 'guarantee_days', 'access_days', 'pixel_id', 'promise', 'audience', 'pains', 'benefits', 'bonuses', 'faq', 'testimonials', 'cta_text', 'scarcity_until', 'support_url', 'aff_enabled', 'aff_commission', 'aff_auto', 'aff_cookie_days', 'aff_materials', 'seo_title', 'seo_desc', 'bump_enabled', 'bump_type', 'bump_course_id', 'bump_title', 'bump_text', 'bump_price', 'bump_image', 'bump_delivery', 'upsell_enabled', 'upsell_course_id', 'upsell_price', 'upsell_title', 'upsell_text', 'upsell_minutes', 'kind', 'bump_support_months', 'game_url', 'demo_url', 'gallery', 'developer', 'languages', 'billing', 'plans', 'trial_days'];
     A.adminCourseSave = function (req) {
       auth(req, 'admin');
       var d = req.course || {}, conf = cfg(), cur = d.id ? T('Courses').get(d.id) : null;
@@ -1988,6 +2002,9 @@ var BrasaLogic = (function () {
         need(!patch[k] || /^https:\/\/[^\s"'<>]+$/i.test(patch[k]), (k === 'game_url' ? 'O endereço do jogo' : 'O endereço da demo') + ' precisa começar com https://.');
       });
       if (patch.gallery !== undefined) patch.gallery = (Array.isArray(patch.gallery) ? patch.gallery : String(patch.gallery || '').split(/\r?\n/)).map(trim).filter(function (x) { return /^https?:\/\/|^assets\//i.test(x); }).slice(0, 12).join('\n');
+      if (patch.billing !== undefined) patch.billing = patch.billing === 'subscription' ? 'subscription' : '';
+      if (patch.trial_days !== undefined) patch.trial_days = clamp(patch.trial_days, 0, 60);
+      if (patch.plans !== undefined) patch.plans = JSON.stringify((Array.isArray(patch.plans) ? patch.plans : J(patch.plans, [])).filter(function (p) { return p && trim(p.id) && Number(p.monthly) > 0; }).map(function (p) { return { id: slugify(p.id), name: trim(p.name).slice(0, 40), desc: trim(p.desc).slice(0, 160), monthly: round2(p.monthly), yearly: round2(p.yearly || 0) }; }));
       if (patch.developer !== undefined) patch.developer = trim(patch.developer).slice(0, 80);
       if (patch.languages !== undefined) patch.languages = trim(patch.languages).slice(0, 160);
       if (patch.bump_support_months !== undefined) patch.bump_support_months = clamp(patch.bump_support_months, 0, 36);
@@ -3017,6 +3034,225 @@ var BrasaLogic = (function () {
         buy_url: buy, page_url: siteUrl() + 'lp.html?c=' + encodeURIComponent(c.slug)
       };
     };
+    /* ---------- assinaturas (sistemas por mensalidade) ----------
+       O produto (kind system, billing subscription) guarda os planos em "plans" (JSON):
+       [{ id, name, desc, monthly, yearly }]. Cada cliente tem uma linha em Subscriptions.
+       Teste grátis sem cartão -> pagamento por Pix (pedido avulso a cada período) ou cartão
+       recorrente (assinatura do Mercado Pago). Atraso: SUB_GRACE dias de tolerância e depois
+       o acesso fica suspenso; nada é apagado. */
+    var SUB_GRACE = 5, SUB_FOUNDERS = 50;
+    function subProduct(I, slug, id) {
+      var c = I.bySlug[trim(slug)] || I.byId[trim(id)];
+      return c && c.billing === 'subscription' ? c : null;
+    }
+    function plansOf(c) {
+      return J(c.plans, []).filter(function (p) { return p && p.id && Number(p.monthly) > 0; }).map(function (p) {
+        var m = round2(p.monthly), y = round2(p.yearly || m * 10);
+        return { id: trim(p.id), name: trim(p.name) || trim(p.id), desc: trim(p.desc), monthly: m, yearly: y, yearly_month: round2(y / 12) };
+      });
+    }
+    function planOf(c, id) { return plansOf(c).filter(function (p) { return p.id === id; })[0] || null; }
+    function cycleDays(cy) { return cy === 'yearly' ? 365 : 30; }
+    function subState(s) {
+      var t = now();
+      if (!s) return { status: 'none', access: false };
+      if (s.status === 'trial') return t < s.trial_ends ? { status: 'trial', access: true, until: s.trial_ends } : { status: 'trial_over', access: false, until: s.trial_ends };
+      if (s.status === 'canceled') return t < (s.period_end || 0) ? { status: 'canceled', access: true, until: s.period_end } : { status: 'ended', access: false, until: s.period_end };
+      if (t < (s.period_end || 0)) return { status: 'active', access: true, until: s.period_end };
+      if (t < (s.period_end || 0) + SUB_GRACE * DAY) return { status: 'past_due', access: true, until: s.period_end + SUB_GRACE * DAY };
+      return { status: 'suspended', access: false, until: s.period_end };
+    }
+    function subOf(userId, courseId) {
+      var l = T('Subscriptions').where(function (s) { return s.user_id === userId && s.course_id === courseId; });
+      l.sort(function (a, b) { return b.created_at - a.created_at; });
+      return l[0] || null;
+    }
+    function subOut(s, c) {
+      var st = subState(s), p = c ? planOf(c, s.plan) : null;
+      return {
+        id: s.id, product: c ? c.slug : '', title: c ? c.title : '', plan: s.plan, plan_name: p ? p.name : s.plan, cycle: s.cycle, price: s.price,
+        status: st.status, access: st.access, until: st.until || 0, trial_ends: s.trial_ends || 0, period_end: s.period_end || 0,
+        method: s.method || '', card_auto: !!s.mp_preapproval_id && s.status !== 'canceled', founder: !!s.founder, created_at: s.created_at
+      };
+    }
+    function subPayLink(c) { return areaUrl('apps') + '#/assinatura/' + encodeURIComponent(c.slug); }
+    function subMailVars(s, c, u) {
+      var p = planOf(c, s.plan);
+      return { nome: u.name, primeiro_nome: firstName(u.name), produto: c.title, plano: p ? p.name : s.plan, valor: money(s.price),
+        data_limite: fmtDate(subState(s).until || s.period_end || s.trial_ends) };
+    }
+    function subNotify(s, key, tag, c) {
+      if (splitList(s.notified).indexOf(tag) > -1) return false;
+      var u = T('Users').get(s.user_id); if (!u) return false;
+      safe(function () { sendTpl(key, u.email, subMailVars(s, c, u), subPayLink(c), u.id); }, 'mail-sub');
+      T('Subscriptions').update(s.id, { notified: splitList(s.notified).concat([tag]).slice(-12).join(',') });
+      return true;
+    }
+    A.subPlans = function (req) {
+      var I = idx(), c = subProduct(I, req.slug, req.id);
+      need(c && VISIBLE[c.status], 'Produto não encontrado.', 'NOT_FOUND');
+      var u = userFromToken(req.token), s = u ? subOf(u.id, c.id) : null;
+      return { product: c.slug, title: c.title, trial_days: Number(c.trial_days) || 14, plans: plansOf(c), status: c.status, mine: s ? subOut(s, c) : null };
+    };
+    A.subMine = function (req) {
+      var u = auth(req), I = idx();
+      return { subs: T('Subscriptions').where(function (s) { return s.user_id === u.id; }).map(function (s) { return subOut(s, I.byId[s.course_id]); }) };
+    };
+    A.subStart = function (req) {
+      var u = auth(req), I = idx(), c = subProduct(I, req.slug, req.id);
+      need(c && c.status === 'published', 'Este sistema ainda não está disponível.', 'NOT_FOUND');
+      var p = planOf(c, trim(req.plan)) || plansOf(c)[0];
+      need(p, 'Este sistema ainda não tem planos.', 'NOT_READY');
+      var old = subOf(u.id, c.id);
+      if (old) return { sub: subOut(old, c), existed: true };
+      var days = Number(c.trial_days) || 14;
+      var founders = T('Subscriptions').where(function (s) { return s.course_id === c.id; }).length < SUB_FOUNDERS;
+      var s = T('Subscriptions').insert({ user_id: u.id, email: u.email, name: u.name, course_id: c.id, plan: p.id, cycle: 'monthly', price: p.monthly,
+        status: 'trial', trial_ends: now() + days * DAY, period_end: 0, method: '', founder: founders, notified: '' });
+      safe(function () { markArea(T('Users').get(u.id), 'apps'); }, 'area');
+      safe(function () { sendTpl('sub_trial', u.email, Object.assign(subMailVars(s, c, u), { dias: String(days) }), c.demo_url || subPayLink(c), u.id); }, 'mail-sub');
+      return { sub: subOut(s, c), existed: false };
+    };
+    // escolhe plano e ciclo e gera o pagamento: Pix (um período) ou cartão recorrente
+    A.subPay = function (req) {
+      var u = auth(req), I = idx(), c = subProduct(I, req.slug, req.id);
+      need(c && c.status === 'published', 'Este sistema ainda não está disponível.', 'NOT_FOUND');
+      var p = planOf(c, trim(req.plan));
+      need(p, 'Escolha um plano.');
+      var cycle = req.cycle === 'yearly' ? 'yearly' : 'monthly', method = req.method === 'card' ? 'card' : 'pix';
+      var s = subOf(u.id, c.id);
+      var keep = s && s.founder && s.plan === p.id && s.cycle === cycle && s.price > 0;
+      var price = keep ? s.price : (cycle === 'yearly' ? p.yearly : p.monthly);
+      var patch = { plan: p.id, cycle: cycle, price: price };
+      if (!s) s = T('Subscriptions').insert(Object.assign({ user_id: u.id, email: u.email, name: u.name, course_id: c.id, status: 'trial', trial_ends: now(), period_end: 0, founder: false, notified: '' }, patch));
+      else s = T('Subscriptions').update(s.id, patch);
+      var desc = c.title + ' · plano ' + p.name + (cycle === 'yearly' ? ' (anual)' : ' (mensal)');
+      try {
+        if (method === 'card') {
+          if (s.mp_preapproval_id) safe(function () { env.pay.preapprovalCancel(s.mp_preapproval_id); }, 'sub-card');
+          var pa = env.pay.preapproval({ sub_id: s.id, reason: desc, amount: price, months: cycle === 'yearly' ? 12 : 1, email: u.email,
+            back_url: subPayLink(c), notification_url: webhookUrl(), start: Math.max(now(), s.status === 'trial' ? s.trial_ends : (s.period_end || 0)) });
+          T('Subscriptions').update(s.id, { mp_preapproval_id: String(pa.id), method: 'card' });
+          return { method: 'card', url: pa.init_point, sub: subOut(T('Subscriptions').get(s.id), c) };
+        }
+        var conf = cfg(), expAt = now() + Math.max(30, conf.pix_expiration_min) * 60000;
+        var o = T('Orders').insert({ status: 'pending', data_br: fmtDateTime(now()), course_id: c.id, course_title: c.title, user_id: u.id, name: u.name, email: u.email, phone: u.phone,
+          price: price, discount: 0, amount: price, method: 'pix', installments: 1, src: 'sub', sub_id: s.id });
+        var px = env.pay.pix({ amount: price, description: desc, email: u.email, name: u.name, doc: '', order_id: o.id, notification_url: webhookUrl(), expires_at: expAt });
+        T('Orders').update(o.id, { mp_payment_id: String(px.id), status_detail: px.status_detail || 'pending_waiting_transfer' });
+        return { method: 'pix', order_id: o.id, amount: price, pix: { qr_code: px.qr_code, qr_base64: px.qr_base64, ticket_url: px.ticket_url, expires_at: expAt }, sub: subOut(s, c) };
+      } catch (e) {
+        env.log('error', 'assinatura', String(e.message || e), { sub: s.id });
+        throw err('Não conseguimos gerar o pagamento agora. Tente de novo em instantes.', 'PAYMENT');
+      }
+    };
+    A.subCancel = function (req) {
+      var u = auth(req), s = T('Subscriptions').get(trim(req.sub_id));
+      need(s && s.user_id === u.id, 'Assinatura não encontrada.', 'NOT_FOUND');
+      if (s.mp_preapproval_id) safe(function () { env.pay.preapprovalCancel(s.mp_preapproval_id); }, 'sub-card');
+      var end = s.status === 'trial' ? s.trial_ends : (s.period_end || now());
+      s = T('Subscriptions').update(s.id, { status: 'canceled', canceled_at: now(), period_end: end });
+      var c = idx().byId[s.course_id];
+      if (c) subNotify(s, 'sub_canceled', 'cancel:' + s.canceled_at, c);
+      return { sub: subOut(s, c) };
+    };
+    // pagamento confirmado de um período: estende a assinatura (sem trava; quem chama já está no lock)
+    function subPaid(s, amount) {
+      var base = Math.max(now(), s.status === 'trial' ? Math.max(now(), s.trial_ends || 0) : (s.period_end || 0));
+      return T('Subscriptions').update(s.id, { status: 'active', period_end: base + cycleDays(s.cycle) * DAY, last_paid_at: now(), canceled_at: 0 });
+    }
+    function approveSubOrder(cur, p) {
+      var fee = 0; (p.fee_details || []).forEach(function (f) { fee += Number(f.amount) || 0; });
+      var upd = T('Orders').update(cur.id, { status: 'approved', paid_at: now(), mp_payment_id: p.id ? String(p.id) : cur.mp_payment_id, status_detail: p.status_detail || 'accredited',
+        method: methodOf(p, cur.method), fee: round2(fee), net: round2(cur.amount - fee) });
+      var s = T('Subscriptions').get(cur.sub_id), c = idx().byId[cur.course_id];
+      if (!s || !c) return upd;
+      s = subPaid(s, cur.amount);
+      if (s.method !== methodOf(p, cur.method) && !s.mp_preapproval_id) s = T('Subscriptions').update(s.id, { method: methodOf(p, cur.method) });
+      subNotify(s, 'sub_paid', 'paid:' + s.period_end, c);
+      if (cfg().notify_sales) safe(function () {
+        send(adminEmail(), 'Assinatura paga · ' + c.title + ' · ' + money(cur.amount), mailLayout('Assinatura paga', '<p><strong style="color:#f0e6d2">' + esc(c.title) + '</strong> · plano ' + esc(s.plan) + ' · ' + money(cur.amount) + '</p><p>' + esc(s.name) + ' · ' + esc(s.email) + '</p>', { url: siteUrl() + 'admin.html#/vendas', label: 'Abrir vendas' }), { key: 'admin_sale' });
+      }, 'mail-admin');
+      return T('Orders').get(cur.id);
+    }
+    // cobrança do cartão recorrente: o Mercado Pago cria o pagamento com a referência da assinatura
+    function subCardPayment(p, sub) {
+      var s = sub || T('Subscriptions').get(String(p.external_reference));
+      if (!s) return { ok: true, ignored: true };
+      var o = T('Orders').find(function (x) { return x.mp_payment_id === String(p.id); });
+      if (o && o.status === 'approved') return { ok: true, status: 'approved' };
+      var c = idx().byId[s.course_id];
+      if (!o) o = T('Orders').insert({ status: 'pending', data_br: fmtDateTime(now()), course_id: s.course_id, course_title: c ? c.title : '', user_id: s.user_id, name: s.name, email: s.email,
+        price: round2(p.transaction_amount), discount: 0, amount: round2(p.transaction_amount), method: 'card', installments: 1, src: 'sub', sub_id: s.id, mp_payment_id: String(p.id) });
+      var st = mapStatus(p.status);
+      if (st === 'approved') return { ok: true, status: (env.lock(function () { memo = {}; return approveSubOrder(T('Orders').get(o.id), p); }) || {}).status };
+      T('Orders').update(o.id, { status: st, status_detail: p.status_detail || st });
+      return { ok: true, status: st };
+    }
+    // aviso de mudança na assinatura do cartão (autorizada, pausada, cancelada no Mercado Pago)
+    function preapprovalHook(id) {
+      var pa = env.pay.preapprovalGet(id);
+      var s = pa && pa.external_reference ? T('Subscriptions').get(String(pa.external_reference)) : null;
+      if (!s) return { ok: true, ignored: true };
+      if (pa.status === 'cancelled' && s.status !== 'canceled' && String(s.mp_preapproval_id) === String(id)) T('Subscriptions').update(s.id, { status: 'canceled', canceled_at: now(), mp_preapproval_id: '' });
+      if (pa.status === 'authorized') T('Subscriptions').update(s.id, { method: 'card', mp_preapproval_id: String(id) });
+      return { ok: true, status: pa.status };
+    }
+    // rotina: avisos de fim de teste, vencimento e suspensão
+    function subUpkeep() {
+      var I = idx(), t = now(), r = { checked: 0, mails: 0 };
+      T('Subscriptions').all().forEach(function (s) {
+        var c = I.byId[s.course_id]; if (!c) return;
+        r.checked++;
+        var st = subState(s).status, sent = false;
+        if (st === 'trial' && s.trial_ends - t < 3 * DAY) sent = subNotify(s, 'sub_trial_end', 'trial3', c);
+        else if (st === 'trial_over') sent = subNotify(s, 'sub_trial_end', 'trialx', c);
+        else if (st === 'active' && !s.mp_preapproval_id && s.period_end - t < 3 * DAY) sent = subNotify(s, 'sub_due', 'due:' + s.period_end, c);
+        else if (st === 'past_due' && !s.mp_preapproval_id) sent = subNotify(s, 'sub_due', 'late:' + s.period_end, c);
+        else if (st === 'suspended') sent = subNotify(s, 'sub_suspended', 'susp:' + s.period_end, c);
+        if (sent) r.mails++;
+        // cartão recorrente: confere as cobranças perto do vencimento (caso o aviso do Mercado Pago não chegue)
+        if (s.mp_preapproval_id && s.status !== 'canceled' && env.pay.preapprovalPayments && (s.period_end || s.trial_ends || 0) - t < DAY) safe(function () {
+          env.pay.preapprovalPayments(s.mp_preapproval_id).forEach(function (pid) { var p = env.pay.get(pid); if (p) subCardPayment(p, s); });
+        }, 'sub-card');
+      });
+      return r;
+    }
+
+    /* ---------- conta única: passe para jogos e sistemas em outros endereços ----------
+       O produto pede o passe com a sessão do BRASA (accountPass) e o seu servidor confere
+       com accountCheck. O passe só vale para aquele produto e cai se a senha mudar. */
+    var ACCOUNT_PASS_DAYS = 30;
+    function makeAccountPass(u, slug) {
+      var b = env.b64enc(JSON.stringify({ u: u.id, p: slug || '', k: tokenKey(u), e: now() + ACCOUNT_PASS_DAYS * DAY }));
+      return b + '.' + env.hmac('acct:' + b, pepper()).slice(0, 40);
+    }
+    function readAccountPass(t) {
+      var p = String(t || '').split('.');
+      if (p.length !== 2 || p[0].length > 400 || env.hmac('acct:' + p[0], pepper()).slice(0, 40) !== p[1]) return null;
+      var o = J(env.b64dec(p[0]), null);
+      return o && o.u && o.e > now() ? o : null;
+    }
+    function productAccess(u, c) {
+      if (!c) return { access: true };
+      if (hasRole(u, 'admin')) return { access: true, admin: true };
+      if (c.billing === 'subscription') { var s = subOf(u.id, c.id); return { access: subState(s).access, sub: s ? subOut(s, c) : null }; }
+      return { access: !!owns(u.id, c.id) };
+    }
+    A.accountPass = function (req) {
+      var u = auth(req), slug = trim(req.product);
+      if (slug) need(idx().bySlug[slug], 'Produto não encontrado.', 'NOT_FOUND');
+      return { pass: makeAccountPass(u, slug), expires_at: now() + ACCOUNT_PASS_DAYS * DAY, user: { name: u.name, first_name: firstName(u.name), email: u.email } };
+    };
+    A.accountCheck = function (req) {
+      var p = readAccountPass(req.pass), slug = trim(req.product) || (p && p.p) || '';
+      var u = p ? T('Users').get(p.u) : null;
+      if (!u || u.status === 'blocked' || tokenKey(u) !== p.k || (p.p && slug !== p.p)) return { valid: false, access: false };
+      var c = slug ? idx().bySlug[slug] : null;
+      var a = productAccess(u, c);
+      return Object.assign({ valid: true, user: { id: u.id, name: u.name, first_name: firstName(u.name), email: u.email, phone: u.phone }, product: slug, expires_at: p.e }, a);
+    };
+
     /* ---------- jogos: loja, biblioteca e passe de acesso ----------
        A loja (jogos.html) é pública. "Jogar" pede um passe: um texto assinado com o segredo do BRASA
        que diz "este cliente tem este jogo até tal dia". O jogo (em outro endereço) manda o passe para
@@ -3041,6 +3277,7 @@ var BrasaLogic = (function () {
       o.can_play = o.owned || !!(u && hasRole(u, 'admin'));
       o.in_list = !!(u && list(u).indexOf(c.id) > -1);
       o.is_new = t - (c.released_at || c.created_at) < 30 * DAY;
+      if (c.billing === 'subscription' && u) { var sb = subOf(u.id, c.id); if (sb) { o.sub = subOut(sb, c); o.owned = true; } }
       return o;
     }
     A.games = function (req) {
@@ -3484,6 +3721,7 @@ var BrasaLogic = (function () {
     function webhook(paymentId) {
       if (!paymentId) return { ok: false };
       var p = env.pay.get(paymentId);
+      if (p && /^r_/.test(String(p.external_reference || ''))) { var rs = subCardPayment(p); crmFlushQueued(); return rs; }
       var o = p && p.external_reference ? T('Orders').get(String(p.external_reference)) : null;
       if (!o) { env.log('info', 'webhook', 'Pagamento sem pedido correspondente', { payment: paymentId }); return { ok: true, ignored: true }; }
       var r = applyPayment(o, p);
@@ -3512,6 +3750,7 @@ var BrasaLogic = (function () {
       res.crm = safe(syncLeads, 'crm') || {};
       // anúncios: puxa os números da Meta a cada 6 horas (últimos 3 dias, que a Meta ainda ajusta)
       if (env.cache && !env.cache.get('ads:auto')) { env.cache.put('ads:auto', '1', 21600); res.ads = safe(function () { return adsSync(3); }, 'ads') || {}; }
+      res.subs = safe(subUpkeep, 'assinaturas') || {};
       res.crm_out = safe(function () { var r = crmFlush(); crmCleanup(); return r; }, 'crm-out') || {};
       return res;
     }
@@ -3585,7 +3824,7 @@ var BrasaLogic = (function () {
       return c;
     }
 
-    return { handle: handle, webhook: webhook, hourly: hourly, bootstrapAdmin: bootstrapAdmin, seedExample: seedExample, seedCatalog: seedCatalog, syncLeads: syncLeads, seedBanners: seedBanners, lpTemplate: function (c) { return lpTemplate(c, idx()); }, actions: A };
+    return { handle: handle, webhook: webhook, preapprovalHook: preapprovalHook, hourly: hourly, bootstrapAdmin: bootstrapAdmin, seedExample: seedExample, seedCatalog: seedCatalog, syncLeads: syncLeads, seedBanners: seedBanners, lpTemplate: function (c) { return lpTemplate(c, idx()); }, actions: A };
   }
 
   factory.SCHEMA = SCHEMA;

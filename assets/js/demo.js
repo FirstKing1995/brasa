@@ -122,6 +122,14 @@
       search: function (ref) { var all = db.__payments || {}; return Object.keys(all).map(function (k) { return all[k]; }).filter(function (p) { return p.external_reference === ref; }).reverse(); },
       refund: function (id) { var p = (db.__payments || {})[id]; if (p) { p.status = 'refunded'; dirty = true; } return true; },
       ping: function () { return 'Conta de demonstração (pagamentos simulados).'; },
+      preapproval: function (o) {
+        var id = 'pre' + Math.floor(Math.random() * 1e9);
+        db.__pre = db.__pre || {}; db.__pre[id] = { id: id, status: 'pending', external_reference: o.sub_id, amount: o.amount, months: o.months }; dirty = true;
+        return { id: id, init_point: 'demo:sub:' + o.sub_id };
+      },
+      preapprovalGet: function (id) { var p = (db.__pre || {})[id]; if (!p) throw new Error('Assinatura não encontrada'); return Object.assign({}, p); },
+      preapprovalCancel: function (id) { var p = (db.__pre || {})[id]; if (p) { p.status = 'cancelled'; dirty = true; } return true; },
+      preapprovalPayments: function (id) { var all = db.__payments || {}; return Object.keys(all).filter(function (k) { return all[k].preapproval_id === id; }); },
       // cartão dentro da página: o "token" da demo decide o resultado
       card: function (o) {
         var id = 'demo' + Math.floor(Math.random() * 1e10), tok = String(o.token || '');
@@ -590,6 +598,21 @@
         transaction_amount: o.amount, payment_method_id: isCard ? 'master' : 'pix', payment_type_id: isCard ? 'credit_card' : 'bank_transfer',
         installments: isCard ? 3 : 1, fee_details: [{ amount: Math.round(o.amount * (isCard ? 0.0498 : 0.0099) * 100) / 100 }]
       });
+      dirty = true;
+      var r = app.webhook(pid);
+      save();
+      return r;
+    },
+    // simula a cobrança automática do cartão de uma assinatura (como se o Mercado Pago cobrasse)
+    subCharge: function (subId, status) {
+      load();
+      var app = w.BrasaLogic(env);
+      var s = (db.Subscriptions || []).filter(function (x) { return x.id === subId; })[0];
+      if (!s) return { ok: false };
+      var pid = 'demo' + Math.floor(Math.random() * 1e10);
+      db.__payments = db.__payments || {};
+      db.__payments[pid] = { id: pid, status: status || 'approved', status_detail: 'accredited', external_reference: subId, preapproval_id: s.mp_preapproval_id, transaction_amount: s.price,
+        payment_method_id: 'master', payment_type_id: 'credit_card', installments: 1, fee_details: [{ amount: Math.round(s.price * 0.0498 * 100) / 100 }] };
       dirty = true;
       var r = app.webhook(pid);
       save();

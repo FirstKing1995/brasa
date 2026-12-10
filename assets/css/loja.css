@@ -330,3 +330,25 @@
 @media (prefers-reduced-motion: reduce) {
   .sx-car__track { transition: none; }
 }
+
+/* ---------- assinatura: planos, ciclo e Pix ---------- */
+.sx-buy--sub .sx-buy__act { position: static; margin-top: 14px; }
+.sx-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 12px 0; }
+.sx-plan { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px; border: 1px solid var(--sx-line); border-radius: 6px; background: rgba(16, 11, 7, .55); color: var(--sx-text); font: inherit; }
+button.sx-plan { cursor: pointer; }
+button.sx-plan:hover { border-color: var(--sx-accent); }
+.sx-plan.is-on { border-color: var(--sx-accent); background: var(--sx-accent-bg); box-shadow: inset 0 0 0 1px var(--sx-accent); }
+.sx-plan__name { font-size: 1.05rem; }
+.sx-plan__desc { color: var(--sx-dim); font-size: .85rem; }
+.sx-plan__price { font-size: 1.5rem; font-weight: 700; color: var(--sx-accent-hi); margin-top: 4px; }
+.sx-plan__price small { font-size: .8rem; font-weight: 400; color: var(--sx-dim); }
+.sx-plan__foot { color: var(--sx-dim); font-size: .8rem; }
+.sx-cycle { display: inline-flex; border: 1px solid var(--sx-line); border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
+.sx-cycle button { background: none; border: 0; color: var(--sx-dim); padding: 8px 16px; font: inherit; font-size: .9rem; cursor: pointer; }
+.sx-cycle button.is-on { background: var(--sx-accent); color: #1a1206; font-weight: 700; }
+.sx-subpage .sx-box { margin-bottom: 16px; }
+.sx-subpage .sx-buy__act { display: flex; flex-wrap: wrap; gap: 10px; }
+.sx-subpage__cancel { text-align: right; }
+.sx-pix { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
+.sx-pix img { width: 220px; height: 220px; background: #fff; padding: 8px; border-radius: 6px; }
+.sx-pix textarea { width: 100%; min-height: 70px; font-size: .8rem; }
