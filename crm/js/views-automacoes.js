@@ -51,7 +51,7 @@
   var EVENTOS = { cadastro: 'BRASA: cadastro grátis', pix_expirado: 'BRASA: Pix vencido', aluno_parado: 'BRASA: aluno parado', curso_concluido: 'BRASA: concluiu um curso', lista_espera: 'BRASA: estreia (lista de espera)', compra_aprovada: 'Compra aprovada', carrinho_abandonado: 'Carrinho abandonado', boleto_gerado: 'Boleto gerado', pix_gerado: 'Pix gerado', reembolso: 'Reembolso ou chargeback', cancelado: 'Cancelamento', recusado: 'Pagamento recusado' };
 
   var MODELOS = [
-    { id: 'brasa-carrinho', nome: 'BRASA: recuperar carrinho e Pix', desc: 'Checkout abandonado ou Pix vencido na BRASA: lembra no WhatsApp com o link do checkout', a: { nome: 'BRASA: recuperar carrinho e Pix', gatilho: { tipo: 'evento', evento: 'carrinho_abandonado' }, uma_vez: 'NAO', passos: [
+    { id: 'brasa-carrinho', nome: 'BRASA: recuperar carrinho e Pix', desc: 'Checkout abandonado ou Pix vencido no BRASA: lembra no WhatsApp com o link do checkout', a: { nome: 'BRASA: recuperar carrinho e Pix', gatilho: { tipo: 'evento', evento: 'carrinho_abandonado' }, uma_vez: 'NAO', passos: [
       { tipo: 'esperar', valor: 15, unidade: 'minutos' },
       { tipo: 'mensagem', texto: 'Oi {primeiro_nome}! Aqui é da {marca}. Vi que você começou a garantir {curso} e não finalizou. Ficou alguma dúvida? Se quiser concluir agora: {link_checkout}' },
       { tipo: 'esperar', valor: 1, unidade: 'dias' },

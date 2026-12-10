@@ -614,13 +614,13 @@
   };
 
   /* ======================================================= BRASA: CONDIÇÃO ESPECIAL
-     O vendedor escolhe curso, preço e prazo; a BRASA cria a condição e devolve o link do
-     checkout. A comissão e o limite de desconto do vendedor ficam na BRASA (ADM > Vendedores). */
+     O vendedor escolhe curso, preço e prazo; o BRASA cria a condição e devolve o link do
+     checkout. A comissão e o limite de desconto do vendedor ficam no BRASA (ADM > Vendedores). */
   C.condicaoBrasa = function (c, n, depois) {
     if (!c) { C.toast('Contato não encontrado.', 'erro'); return; }
     var cursos = [], el = C.modal({
       titulo: 'Condição especial · ' + C.primeiroNome(c.nome),
-      corpo: '<div id="cb-corpo"><div class="vazio" style="padding:24px">' + ic('relogio') + '<p>Buscando os cursos da BRASA...</p></div></div>',
+      corpo: '<div id="cb-corpo"><div class="vazio" style="padding:24px">' + ic('relogio') + '<p>Buscando os cursos do BRASA...</p></div></div>',
       pe: '<button class="btn" data-fechar>Fechar</button><button class="btn pri" id="cb-ok" data-carregando=" Gerando..." disabled>' + ic('carrinho') + ' Gerar link</button>'
     });
     var corpo = el.querySelector('#cb-corpo'), ok = el.querySelector('#cb-ok');
@@ -632,13 +632,13 @@
     }
     C.api('brasa.cursos').then(function (r) {
       cursos = r.courses || [];
-      if (!cursos.length) { corpo.innerHTML = '<div class="aviso">' + ic('info') + '<div>Nenhum curso publicado e pago na BRASA ainda.</div></div>'; return; }
+      if (!cursos.length) { corpo.innerHTML = '<div class="aviso">' + ic('info') + '<div>Nenhum curso publicado e pago no BRASA ainda.</div></div>'; return; }
       var cp = C.json(c.campos, {}), pre = cursos.filter(function (x) { return (n && C.norm(n.titulo).indexOf(C.norm(x.title)) === 0) || C.norm(cp.curso || '') === C.norm(x.title); })[0] || cursos[0];
       corpo.innerHTML = '<div class="campo"><label>Curso</label><select class="inp" id="cb-curso">' + cursos.map(function (x) { return '<option value="' + esc(x.slug) + '"' + (x === pre ? ' selected' : '') + '>' + esc(x.title) + ' · ' + brl(x.price) + '</option>'; }).join('') + '</select></div>' +
         '<div class="grade2"><div class="campo"><label>Valor da condição (R$)</label><input class="inp" id="cb-valor" inputmode="decimal" value="' + C.num(pre.price).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '"><small class="muted" id="cb-res"></small></div>' +
         '<div class="campo"><label>Vale por</label><select class="inp" id="cb-horas"><option value="24">24 horas</option><option value="48" selected>48 horas</option><option value="72">3 dias</option><option value="168">7 dias</option></select></div></div>' +
         (c.email ? '<label class="check" style="display:flex;gap:8px;align-items:center;margin:6px 0 4px"><input type="checkbox" id="cb-travar" checked> Só vale para o e-mail ' + esc(c.email) + '</label>' : '<p class="small muted">Sem e-mail no contato: o link vale para quem abrir primeiro (uso único).</p>') +
-        '<p class="small muted">O desconto respeita o seu limite cadastrado na BRASA. A venda volta para cá como ganha, no seu nome.</p><div id="cb-saida"></div>';
+        '<p class="small muted">O desconto respeita o seu limite cadastrado no BRASA. A venda volta para cá como ganha, no seu nome.</p><div id="cb-saida"></div>';
       el.querySelector('#cb-curso').onchange = function () { var k = curso(); el.querySelector('#cb-valor').value = C.num(k.price).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); resumo(); };
       el.querySelector('#cb-valor').oninput = resumo;
       resumo(); ok.disabled = false;

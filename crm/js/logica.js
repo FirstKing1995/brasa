@@ -64,7 +64,7 @@ var PRUMO_MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', '
 
 var PRUMO_CONFIG_PADRAO = {
   NOME: 'BRASA CRM',
-  SLOGAN: 'O comercial da BRASA',
+  SLOGAN: 'O comercial do BRASA',
   LOGO_URL: '',
   COR_PRIMARIA: '#E2A72E',
   COR_DESTAQUE: '#C9592F',
@@ -106,7 +106,7 @@ var PRUMO_CONFIG_PADRAO = {
   IG_TOKEN: '', IG_ID: '', IG_VERSAO: 'v21.0',
   // ActiveCampaign
   AC_URL: '', AC_TOKEN: '', AC_LISTA: '',
-  // BRASA: endereço da plataforma (Web App da BRASA, termina em /exec) e chave da ponte (Configurações > CRM, na BRASA)
+  // BRASA: endereço da plataforma (Web App do BRASA, termina em /exec) e chave da ponte (Configurações > CRM, no BRASA)
   BRASA_URL: '', BRASA_CHAVE: '',
   API_CHAVE: '',                // chave da API para outros sistemas (secreta)
   // E-mail marketing: Gmail da própria conta (grátis) e Brevo (plano grátis) para somar volume
@@ -785,7 +785,7 @@ function PrumoLogica(P) {
     var canal = canalDe(c);
     var reg = { direcao: 'out', texto: texto, tipo: opc.midia_url ? ({ image: 'imagem', video: 'video', audio: 'audio', document: 'documento' }[opc.midia_tipo] || 'imagem') : 'texto', midia_url: opc.midia_url || '', usuario_id: opc.user ? opc.user.id : '', origem: opc.origem || 'manual', canal: canal };
     if (opc.metaModelo && opc.metaModelo.nome && !texto) reg.texto = '[modelo ' + opc.metaModelo.nome + ']';
-    if (canal === 'aluno') { // chat da área do aluno: a resposta vai para a BRASA
+    if (canal === 'aluno') { // chat da área do aluno: a resposta vai para o BRASA
       try {
         if (!c.email) throw new Error('Contato sem e-mail da área do aluno.');
         if (opc.midia_url) texto = (texto ? texto + '\n' : '') + opc.midia_url;
@@ -2243,11 +2243,11 @@ function PrumoLogica(P) {
     var nn = { id: P.id('N'), titulo: U.cap((ev.produto || EVENTO_ROTULO[ev.evento]) + ' - ' + U.primeiroNome(c.nome), 150), contato_id: c.id, funil_id: f.id, etapa_id: et.id, valor: String(ev.valor || 0),
       responsavel_id: c.responsavel_id || '', status: 'aberto', motivo_perda: '', previsao: '', notas: 'BRASA: ' + EVENTO_ROTULO[ev.evento] + (b.detalhe ? '. ' + U.cap(b.detalhe, 300) : ''), criado_em: P.agora(), atualizado_em: P.agora(), fechado_em: '' };
     P.inserir('Negocios', nn);
-    hist(c.id, nn.id, null, 'negocio', 'Negócio criado pela BRASA: ' + EVENTO_ROTULO[ev.evento]);
+    hist(c.id, nn.id, null, 'negocio', 'Negócio criado pelo BRASA: ' + EVENTO_ROTULO[ev.evento]);
   };
-  /** Mensagem no chat da área do aluno (ou resposta da equipe pelo painel da BRASA). */
+  /** Mensagem no chat da área do aluno (ou resposta da equipe pelo painel do BRASA). */
   INT.chatBrasa = function (b) {
-    if (!U.emailOk(b.email)) throw new Error('Chat da BRASA sem e-mail.');
+    if (!U.emailOk(b.email)) throw new Error('Chat do BRASA sem e-mail.');
     var r = gravarContato({ nome: b.nome, email: b.email, telefone: b.telefone, origem: 'BRASA', tags: b.afiliado ? ['Afiliado'] : [] }, null, { naoSobrescrever: true, silencioso: true, semGatilhos: true });
     var eq = b.evento === 'chat_equipe';
     receber({ canal: 'aluno', contato_id: r.contato.id, texto: U.cap(b.texto, 4000), tipo: 'texto', wa_id: 'aluno_' + U.str(b.msg_id || P.uuid()), primeira: r.novo, deMim: eq, origem: eq ? 'painel BRASA' : '' });
@@ -2956,16 +2956,16 @@ function PrumoLogica(P) {
     }
     throw new Error('Integração desconhecida.');
   };
-  /* ---- BRASA: lista de cursos e condição especial (link do checkout da BRASA com preço e prazo) */
+  /* ---- BRASA: lista de cursos e condição especial (link do checkout do BRASA com preço e prazo) */
   var BR = {};
   BR.chamar = function (acao, dados) {
     var k = cfg();
-    if (!k.BRASA_URL || !k.BRASA_CHAVE) throw new Error('Ligue a BRASA em Integrações: endereço da plataforma e chave da ponte.');
+    if (!k.BRASA_URL || !k.BRASA_CHAVE) throw new Error('Ligue o BRASA em Integrações: endereço da plataforma e chave da ponte.');
     contarHttp();
     var r = P.http(U.str(k.BRASA_URL).trim(), { method: 'post', body: JSON.stringify(Object.assign({}, dados, { action: acao, key: k.BRASA_CHAVE })) });
     var j = U.json(r.text, null);
-    if (r.code >= 300 || !j) throw new Error('A BRASA não respondeu (' + r.code + '). Confira o endereço da plataforma em Integrações.');
-    if (!j.ok) throw new Error(j.error || 'A BRASA recusou o pedido.');
+    if (r.code >= 300 || !j) throw new Error('O BRASA não respondeu (' + r.code + '). Confira o endereço da plataforma em Integrações.');
+    if (!j.ok) throw new Error(j.error || 'O BRASA recusou o pedido.');
     return j.data || {};
   };
   R['brasa.cursos'] = function () { return BR.chamar('bridgeCourses', {}); };
@@ -3051,7 +3051,7 @@ function PrumoLogica(P) {
   };
 
   /* --------------------------------------------- base de conhecimento */
-  /** Cursos e dados da marca vindos da BRASA (guardados 6h em pedaços, o cache tem limite de 100 KB por chave). */
+  /** Cursos e dados da marca vindos do BRASA (guardados 6h em pedaços, o cache tem limite de 100 KB por chave). */
   IA.base = function (forcar) {
     var n = Number(P.cache.get('ia_base_n') || 0);
     if (n && !forcar) {
@@ -3061,7 +3061,7 @@ function PrumoLogica(P) {
       if (j) return j;
     }
     var k = cfg(), d;
-    try { d = k.BRASA_URL && k.BRASA_CHAVE ? BR.chamar('bridgeKnowledge', {}) : null; } catch (e) { d = null; hist('', '', null, 'ia_erro', 'Base de cursos da BRASA: ' + e.message); }
+    try { d = k.BRASA_URL && k.BRASA_CHAVE ? BR.chamar('bridgeKnowledge', {}) : null; } catch (e) { d = null; hist('', '', null, 'ia_erro', 'Base de cursos do BRASA: ' + e.message); }
     d = d || { brand: U.str(k.NOME).replace(/\s*CRM\s*$/i, ''), courses: [] };
     var s = JSON.stringify(d), TAM = 90000, q = Math.ceil(s.length / TAM);
     for (var x = 0; x < q; x++) P.cache.put('ia_base_' + x, s.slice(x * TAM, (x + 1) * TAM), 21600);
@@ -3086,8 +3086,8 @@ function PrumoLogica(P) {
     vendas: 'Você é da equipe de VENDAS: atende quem chega com interesse e conduz até a matrícula.',
     recuperacao: 'Você é da equipe de RECUPERAÇÃO: cuida de quem quase comprou (carrinho, Pix ou cartão recusado), de quem esperava um curso que estreou e de alunos parados. Entende o que travou e ajuda a concluir, sem pressão.',
     suporte: 'Você é da equipe de SUPORTE: resolve problemas de clientes e alunos (acesso, senha, pagamento, certificado, cancelamento, reembolso e reclamações) com calma, rapidez e empatia.',
-    consultor: 'Você é CONSULTORA da BRASA: domina o método ensinado nos cursos e ajuda o aluno a aplicar no caso dele, de forma prática, como uma mentora.',
-    social: 'Você é a SOCIAL MEDIA da BRASA: responde comentários públicos no Instagram com simpatia e rapidez.',
+    consultor: 'Você é CONSULTORA do BRASA: domina o método ensinado nos cursos e ajuda o aluno a aplicar no caso dele, de forma prática, como uma mentora.',
+    social: 'Você é a SOCIAL MEDIA do BRASA: responde comentários públicos no Instagram com simpatia e rapidez.',
     sucesso: 'Você é do SUCESSO DO CLIENTE: acompanha a jornada de quem comprou, quer saber como está a experiência e se a pessoa está tendo resultado, e transforma o que ouve em melhorias.'
   };
   IA.NOMES_PAPEIS = { vendas: 'vendas', recuperacao: 'recuperação', suporte: 'suporte', consultor: 'consultoria', sucesso: 'sucesso do cliente', social: 'social media' };
@@ -3116,7 +3116,7 @@ function PrumoLogica(P) {
       '- Registre o que ouvir com registrar_feedback assim que a pessoa responder (pode chamar de novo para completar).',
       '- Problema, falta ou ideia (no curso, na plataforma, no atendimento ou no preço): use sugerir_melhoria com um título curto e claro.',
       '- Ajude no que for preciso: dúvida de conteúdo, use buscar_nas_aulas ou transfira para consultoria; acesso ou pagamento, transfira para suporte; quer comprar outro curso, transfira para vendas.',
-      '- A nota de 0 a 10 ("de 0 a 10, quanto você recomendaria a BRASA para um amigo?") só quando a nota do sistema pedir.',
+      '- A nota de 0 a 10 ("de 0 a 10, quanto você recomendaria o BRASA para um amigo?") só quando a nota do sistema pedir.',
       '- Se a pessoa elogiar ou contar um resultado, pergunte se pode usar como depoimento. Marque depoimento_ok só com um sim claro.',
       '- Não venda e não insista. Se a pessoa não quiser conversar, agradeça e encerre.'
     ].join('\n'),
@@ -3212,7 +3212,7 @@ function PrumoLogica(P) {
       input_schema: { type: 'object', properties: { motivo: { type: 'string' }, resumo: { type: 'string', description: 'o que a pessoa quer e o que já foi conversado, em 2 a 4 frases' }, urgente: { type: 'boolean' } }, required: ['motivo', 'resumo'] } },
     { name: 'anotar', description: 'Guarda no CRM o que você descobriu: nome, e-mail, tags e informações (objetivo, curso de interesse, objeções). O resumo substitui as suas anotações anteriores sobre a pessoa, então escreva o resumo completo e atualizado.',
       input_schema: { type: 'object', properties: { nome: { type: 'string' }, email: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, informacoes: { type: 'object', additionalProperties: { type: 'string' }, description: 'ex.: {"objetivo": "...", "curso_interesse": "...", "objecao": "..."}' }, resumo: { type: 'string' }, preferencia: { type: 'string', description: 'como a pessoa gosta de ser atendida (ex.: prefere áudio, quer respostas curtas, só à noite). Vai para o cérebro do cliente.' }, interesse: { type: 'string', description: 'assunto ou produto que interessa à pessoa. Vai para o cérebro do cliente.' }, cidade: { type: 'string' } } } },
-    { name: 'consultar_cerebro', description: 'Procura no cérebro da BRASA: produtos (cursos, sistemas, jogos, músicas, livros), conteúdos publicados, políticas, links, valores e respostas prontas. Use quando a pessoa perguntar algo que não está no seu contexto.',
+    { name: 'consultar_cerebro', description: 'Procura no cérebro do BRASA: produtos (cursos, sistemas, jogos, músicas, livros), conteúdos publicados, políticas, links, valores e respostas prontas. Use quando a pessoa perguntar algo que não está no seu contexto.',
       input_schema: { type: 'object', properties: { busca: { type: 'string', description: 'palavras-chave' } }, required: ['busca'] } },
     { name: 'mover_no_funil', description: 'Move o negócio desta pessoa no funil de vendas (cria o negócio se não existir). Etapas comuns: Em conversa, Condição enviada, Pagamento pendente, Perdido. A venda ganha é marcada sozinha quando o pagamento cai.',
       input_schema: { type: 'object', properties: { etapa: { type: 'string' }, curso: { type: 'string', description: 'curso do negócio (opcional)' }, motivo_perda: { type: 'string' } }, required: ['etapa'] } },
@@ -3225,13 +3225,13 @@ function PrumoLogica(P) {
       input_schema: { type: 'object', properties: { equipe: { type: 'string', enum: ['vendas', 'recuperacao', 'suporte', 'consultor', 'sucesso'] }, resumo: { type: 'string', description: 'o que a pessoa precisa, em 1 a 3 frases' } }, required: ['equipe', 'resumo'] } },
     { name: 'pedir_aprovacao', description: 'Pede a uma pessoa da equipe para aprovar uma exceção (prazo, desconto acima do seu limite, troca de curso, reembolso fora da garantia). Quando decidirem, a mensagem certa sai sozinha para o cliente.',
       input_schema: { type: 'object', properties: { titulo: { type: 'string' }, descricao: { type: 'string', description: 'o pedido e o motivo' }, mensagem_se_aprovado: { type: 'string' }, mensagem_se_recusado: { type: 'string' } }, required: ['titulo', 'descricao', 'mensagem_se_aprovado', 'mensagem_se_recusado'] } },
-    { name: 'consultar_cliente', description: 'Mostra a conta da pessoa na BRASA: situação, cursos com progresso e pedidos (com garantia). Por segurança, só funciona para quem fala pela área do aluno, pelo WhatsApp ou e-mail cadastrados.',
+    { name: 'consultar_cliente', description: 'Mostra a conta da pessoa no BRASA: situação, cursos com progresso e pedidos (com garantia). Por segurança, só funciona para quem fala pela área do aluno, pelo WhatsApp ou e-mail cadastrados.',
       input_schema: { type: 'object', properties: {} } },
     { name: 'reenviar_acesso', description: 'Envia para o e-mail da conta o link de primeiro acesso ou um código para criar nova senha. Só o dono do e-mail recebe.',
       input_schema: { type: 'object', properties: { email: { type: 'string' } }, required: ['email'] } },
     { name: 'pedir_reembolso', description: 'Registra o pedido de reembolso de um pedido aprovado (use o id que veio em consultar_cliente). Vai para aprovação de uma pessoa; quando aprovarem, o dinheiro volta e o cliente é avisado.',
       input_schema: { type: 'object', properties: { pedido_id: { type: 'string' }, motivo: { type: 'string' } }, required: ['pedido_id', 'motivo'] } },
-    { name: 'buscar_nas_aulas', description: 'Procura no conteúdo das aulas da BRASA (títulos, descrições e texto das aulas). Use antes de responder dúvidas de conteúdo.',
+    { name: 'buscar_nas_aulas', description: 'Procura no conteúdo das aulas do BRASA (títulos, descrições e texto das aulas). Use antes de responder dúvidas de conteúdo.',
       input_schema: { type: 'object', properties: { pergunta: { type: 'string', description: 'palavras-chave do assunto' }, curso: { type: 'string', description: 'slug ou nome do curso (opcional)' } }, required: ['pergunta'] } }
   );
   IA.FERRAMENTAS.push(
@@ -3257,7 +3257,7 @@ function PrumoLogica(P) {
     var kit = IA.KIT.comum.concat(IA.KIT[ag.papel] || IA.KIT.vendas);
     return IA.FERRAMENTAS.filter(function (f) { return kit.indexOf(f.name) >= 0; });
   };
-  /** E-mail em que dá para confiar: veio da BRASA (compra, cadastro) ou do chat logado, nunca só do que a pessoa digitou. */
+  /** E-mail em que dá para confiar: veio do BRASA (compra, cadastro) ou do chat logado, nunca só do que a pessoa digitou. */
   IA.emailConfiavel = function (c) {
     if (!c.email) return '';
     var cp = camposDe(c);
@@ -3774,7 +3774,7 @@ function PrumoLogica(P) {
     }
     if (aprovar && a.tipo === 'reembolso') {
       var r = BR.chamar('bridgeRefund', { order_id: d.pedido_id, email: d.email });
-      resultado = 'Reembolsado ' + brlIA(r.amount) + ' na BRASA';
+      resultado = 'Reembolsado ' + brlIA(r.amount) + ' no BRASA';
     }
     var msg = aprovar ? (d.msg_aprovado || (a.tipo === 'reembolso' ? 'Oi, {primeiro_nome}! Seu reembolso de ' + (d.curso || 'curso') + ' foi aprovado. No Pix o valor volta em até 1 dia útil; no cartão, o estorno aparece em até 2 faturas. Qualquer coisa, estou por aqui.' : ''))
       : (d.msg_recusado || (a.tipo === 'reembolso' ? 'Oi, {primeiro_nome}! Analisamos seu pedido de reembolso e, desta vez, não foi possível aprová-lo' + (nota ? ': ' + nota : '.') + ' Se quiser, alguém da equipe conversa com você por aqui.' : ''));
@@ -3824,9 +3824,9 @@ function PrumoLogica(P) {
       sucesso: (function () { var p = SUC.painel(); return { nps_90d: p.nps, feedbacks_no_periodo: P.tabela('Feedbacks').filter(function (f) { return dentro(f.criado_em); }).map(function (f) { return [f.curso, f.momento, f.nps ? 'nota ' + f.nps : '', f.sentimento, f.travou, f.faltou, f.ajudou].filter(Boolean).join(' | '); }).slice(0, 20), melhorias_top: p.melhorias.filter(function (m) { return m.status === 'nova' || m.status === 'planejada'; }).slice(0, 5).map(function (m) { return m.titulo + ' (' + m.votos + ' votos)'; }) }; })()
     };
   };
-  IA.ASSIST_SISTEMA = 'Você é a assistente pessoal do dono da BRASA (plataforma de cursos online), dentro do BRASA CRM. Responda em português do Brasil, direto, como uma chefe de gabinete: números primeiro, depois o que precisa de atenção e o que você recomenda. Sem textão, sem markdown pesado (use no máximo listas curtas com hífen). Use as ferramentas para buscar os números; nunca invente dados. Você só lê: não envia mensagens nem muda nada.';
+  IA.ASSIST_SISTEMA = 'Você é a assistente pessoal do dono do BRASA (plataforma de cursos online), dentro do BRASA CRM. Responda em português do Brasil, direto, como uma chefe de gabinete: números primeiro, depois o que precisa de atenção e o que você recomenda. Sem textão, sem markdown pesado (use no máximo listas curtas com hífen). Use as ferramentas para buscar os números; nunca invente dados. Você só lê: não envia mensagens nem muda nada.';
   IA.ASSIST_FERR = [
-    { name: 'metricas', description: 'Números do CRM num período: contatos novos, mensagens, respostas da IA e da equipe, vendas e receita por vendedor, eventos da BRASA, passagens para humano, erros, aprovações pendentes, quem espera resposta de uma pessoa, tarefas atrasadas.',
+    { name: 'metricas', description: 'Números do CRM num período: contatos novos, mensagens, respostas da IA e da equipe, vendas e receita por vendedor, eventos do BRASA, passagens para humano, erros, aprovações pendentes, quem espera resposta de uma pessoa, tarefas atrasadas.',
       input_schema: { type: 'object', properties: { de: { type: 'string', description: 'AAAA-MM-DD' }, ate: { type: 'string', description: 'AAAA-MM-DD' } }, required: ['de'] } },
     { name: 'buscar_contatos', description: 'Procura contatos pelo nome, e-mail, telefone ou tag.',
       input_schema: { type: 'object', properties: { busca: { type: 'string' } }, required: ['busca'] } },
@@ -3901,7 +3901,7 @@ function PrumoLogica(P) {
     experiencia: 'check-in de experiência: a pessoa está com {curso} há alguns dias. Pergunte como está sendo, se o conteúdo é o que esperava e se travou em alguma parte. Uma pergunta só.',
     metade: 'a pessoa chegou na metade de {curso} ({situacao}). Parabenize de forma genuína e pergunte o que está achando até aqui e se já conseguiu aplicar alguma coisa.',
     conclusao: 'a pessoa concluiu {curso}. Parabenize, pergunte o que achou e como o conhecimento ajudou. Depois, numa próxima mensagem, peça a nota de 0 a 10 e o que sentiu falta. Se o retorno for bom, peça permissão para usar como depoimento.',
-    nps: 'acompanhamento de 30 dias: pergunte como está a jornada com {curso} e peça a nota de 0 a 10 de quanto recomendaria a BRASA para um amigo, e o porquê.'
+    nps: 'acompanhamento de 30 dias: pergunte como está a jornada com {curso} e peça a nota de 0 a 10 de quanto recomendaria o BRASA para um amigo, e o porquê.'
   };
   SUC.agente = function (canal, c) { return IA.escolher(canal, c, 'sucesso'); };
   SUC.agendar = function (c, tipo, curso, minutos) {
@@ -4107,11 +4107,11 @@ function PrumoLogica(P) {
     P.inserir('Trabalhos', t);
     return t;
   };
-  TR.JURIDICO = 'Você é a assessoria jurídica interna da BRASA, uma plataforma brasileira de cursos online (infoprodutos) de um MEI. Escreve rascunhos claros, em português do Brasil, linguagem simples e profissional. ' +
+  TR.JURIDICO = 'Você é a assessoria jurídica interna do BRASA, uma plataforma brasileira de cursos online (infoprodutos) de um MEI. Escreve rascunhos claros, em português do Brasil, linguagem simples e profissional. ' +
     'Base: Código de Defesa do Consumidor (incluindo o direito de arrependimento de 7 dias do art. 49 para compras pela internet), LGPD, Marco Civil da Internet e boas práticas de infoprodutos. ' +
     'A primeira linha é sempre: RASCUNHO PARA REVISÃO DE UM ADVOGADO. Use os dados da empresa que foram fornecidos; o que não souber (CNPJ, endereço, foro), deixe como [PREENCHER]. Nunca invente lei, artigo ou jurisprudência; se não tiver certeza, diga que precisa ser conferido. ' +
     'Seja objetivo: no máximo cerca de 1.200 palavras. Formate com títulos simples em linhas próprias e listas com hífen.';
-  TR.DIRETORIA = 'Você é a diretoria executiva da BRASA (plataforma de cursos online de um MEI) e escreve o relatório semanal para o dono. Use as ferramentas para buscar os números; nunca invente dados. ' +
+  TR.DIRETORIA = 'Você é a diretoria executiva do BRASA (plataforma de cursos online de um MEI) e escreve o relatório semanal para o dono. Use as ferramentas para buscar os números; nunca invente dados. ' +
     'Estrutura: 1) Resultado da semana (vendas, receita, comparação com a semana anterior, meta do mês); 2) Financeiro (teto do MEI, DAS, notas a emitir); 3) Clientes (NPS, feedbacks, principais travas e faltas); 4) Equipe IA (desempenho, passagens para humano, erros); 5) Melhorias mais pedidas; 6) Decisões que precisam do dono (no máximo 5, cada uma com recomendação). ' +
     'Português do Brasil, direto, no máximo cerca de 600 palavras, títulos simples e listas com hífen.';
   TR.FERR_DIRETORIA = [
@@ -4212,10 +4212,10 @@ function PrumoLogica(P) {
 
   /* ======================================================= Marketing e Produto */
   var MKT = {};
-  MKT.SISTEMA = 'Você é a equipe de marketing da BRASA, plataforma brasileira de cursos online. Escreve em português do Brasil, com a voz da marca: direta, calorosa, sem exagero e sem emojis. ' +
+  MKT.SISTEMA = 'Você é a equipe de marketing do BRASA, plataforma brasileira de cursos online. Escreve em português do Brasil, com a voz da marca: direta, calorosa, sem exagero e sem emojis. ' +
     'Nunca prometa renda, resultado garantido ou ganho financeiro (regras de anúncios da Meta e do Código de Defesa do Consumidor). Não invente números, depoimentos ou dados: use só o que foi fornecido. ' +
-    'Pense em quem ainda não conhece a BRASA: gancho forte na primeira linha, uma ideia por post, chamada para ação clara.';
-  MKT.PRODUTO = 'Você é a equipe de produto da BRASA, plataforma brasileira de cursos online de um MEI. Analisa dados reais (vendas, feedbacks, melhorias pedidas, objeções, lista de espera) e propõe produtos, bônus, ofertas e ajustes nos cursos. ' +
+    'Pense em quem ainda não conhece o BRASA: gancho forte na primeira linha, uma ideia por post, chamada para ação clara.';
+  MKT.PRODUTO = 'Você é a equipe de produto do BRASA, plataforma brasileira de cursos online de um MEI. Analisa dados reais (vendas, feedbacks, melhorias pedidas, objeções, lista de espera) e propõe produtos, bônus, ofertas e ajustes nos cursos. ' +
     'Seja concreto e priorize pelo impacto e pelo esforço. Português do Brasil, títulos simples e listas com hífen. Não invente dados.';
   MKT.contexto = function () {
     var b = {}; try { b = IA.base(); } catch (e) { b = {}; }
@@ -4263,13 +4263,13 @@ function PrumoLogica(P) {
           });
         } };
     }
-    if (t.tipo === 'marketing.campanha') return { titulo: 'Campanha: ' + U.cap(e.curso || e.objetivo || 'nova', 70), req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nPlaneje uma campanha de anúncios na Meta (Instagram e Facebook)' + (e.curso ? ' para o curso ' + e.curso : '') + '. Objetivo: ' + (e.objetivo || 'vendas') + '. Verba: ' + (e.verba || 'a definir') + '.\nInclua: público e segmentação; 3 ângulos de comunicação; 10 títulos; 5 textos principais (até 125 caracteres no início); ideias de criativo para cada ângulo (o ADM da BRASA já gera 10 anúncios em imagem por curso); estrutura da campanha e divisão da verba; métricas para acompanhar e quando pausar um anúncio; checklist antes de subir.') };
+    if (t.tipo === 'marketing.campanha') return { titulo: 'Campanha: ' + U.cap(e.curso || e.objetivo || 'nova', 70), req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nPlaneje uma campanha de anúncios na Meta (Instagram e Facebook)' + (e.curso ? ' para o curso ' + e.curso : '') + '. Objetivo: ' + (e.objetivo || 'vendas') + '. Verba: ' + (e.verba || 'a definir') + '.\nInclua: público e segmentação; 3 ângulos de comunicação; 10 títulos; 5 textos principais (até 125 caracteres no início); ideias de criativo para cada ângulo (o ADM do BRASA já gera 10 anúncios em imagem por curso); estrutura da campanha e divisão da verba; métricas para acompanhar e quando pausar um anúncio; checklist antes de subir.') };
     if (t.tipo === 'marketing.live') return { titulo: 'Roteiro de live: ' + U.cap(e.tema || 'live', 70), req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nPrepare uma live no Instagram sobre: ' + (e.tema || 'tema livre') + (e.data ? ', no dia ' + e.data : '') + '.\nInclua: título e promessa da live; roteiro minuto a minuto (abertura, blocos, interação, oferta no final); 8 perguntas para puxar o público; 3 posts e 5 stories de divulgação (com textos prontos); o que fazer com a gravação depois (cortes para reels).') };
-    if (t.tipo === 'marketing.perfil') return { titulo: 'Perfil do Instagram: sugestões', req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nSugira melhorias para o perfil do Instagram da BRASA: 3 opções de bio (até 150 caracteres), nome do perfil, link da bio (o que colocar), 5 destaques com capa e conteúdo, e 9 primeiros posts fixos ideais. Lembre que o dono atualiza isso no aplicativo (a API do Instagram não muda perfil).') };
+    if (t.tipo === 'marketing.perfil') return { titulo: 'Perfil do Instagram: sugestões', req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nSugira melhorias para o perfil do Instagram do BRASA: 3 opções de bio (até 150 caracteres), nome do perfil, link da bio (o que colocar), 5 destaques com capa e conteúdo, e 9 primeiros posts fixos ideais. Lembre que o dono atualiza isso no aplicativo (a API do Instagram não muda perfil).') };
     if (t.tipo === 'social.comentario') {
       var soc = IA.lista().filter(function (a) { return a.ativo === 'SIM' && a.papel === 'social'; })[0];
       return { titulo: 'Comentário', semDoc: true, contato: e.contato_id,
-        req: MKT.req(modelo, MKT.SISTEMA + (soc && soc.personalidade ? ' Personalidade de quem responde: ' + soc.personalidade : ''), TR.empresa() + '\n\nComentário público de @' + (e.usuario || 'alguém') + ' num post do Instagram da BRASA: "' + U.cap(e.texto, 600) + '"' + (e.legenda_post ? '\nLegenda do post: ' + U.cap(e.legenda_post, 400) : '') + '\n\n' +
+        req: MKT.req(modelo, MKT.SISTEMA + (soc && soc.personalidade ? ' Personalidade de quem responde: ' + soc.personalidade : ''), TR.empresa() + '\n\nComentário público de @' + (e.usuario || 'alguém') + ' num post do Instagram do BRASA: "' + U.cap(e.texto, 600) + '"' + (e.legenda_post ? '\nLegenda do post: ' + U.cap(e.legenda_post, 400) : '') + '\n\n' +
           'Decida: "responder" (resposta pública curta, até 2 frases, simpática, sem link, sem preço; se for dúvida de compra, convide para o Direct), "ignorar" (spam, emoji solto, marcação de amigos) ou "humano" (reclamação séria, ofensa, crise). Responda SÓ com JSON: {"acao":"responder|ignorar|humano","resposta":"texto","motivo":"curto"}', 800),
         pos: function (tx) {
           var j = MKT.json(tx) || {}, c = e.contato_id ? contatoPorId(e.contato_id) : null;
@@ -4295,7 +4295,7 @@ function PrumoLogica(P) {
         return j.title + (j.subtitle ? ' - ' + j.subtitle : '') + '\nPromessa: ' + U.str(j.promise) + '\nPara quem: ' + (j.audience || []).join('; ') + '\nDores: ' + (j.pains || []).join('; ') + '\nBenefícios: ' + (j.benefits || []).join('; ') + '\nPreço sugerido: ' + brlIA(j.price) + (j.anchor_price ? ' (de ' + brlIA(j.anchor_price) + ')' : '') +
           '\n\n' + (j.seasons || []).map(function (sd, i) { return 'Temporada ' + (i + 1) + ': ' + sd.title + '\n' + (sd.lessons || []).map(function (l, k) { return '  ' + (k + 1) + '. ' + l.title + (l.description ? ': ' + l.description : ''); }).join('\n'); }).join('\n\n') + (j.racional ? '\n\nPor que este curso: ' + j.racional : '');
       },
-      req: MKT.req(modelo, MKT.PRODUTO, MKT.contexto() + '\n\nCrie o plano de um curso novo sobre: ' + e.tema + (e.publico ? '. Público: ' + e.publico : '') + (e.preco ? '. Faixa de preço: ' + e.preco : '') + '.\nResponda SÓ com JSON: {"curso":{"title":"","subtitle":"","category":"","level":"Iniciante|Intermediário|Avançado","price":0,"anchor_price":0,"promise":"","short_desc":"","description":"","audience":[""],"pains":[""],"benefits":[""],"seasons":[{"title":"","description":"","lessons":[{"title":"","description":"o que o aluno aprende","duration_min":10}]}],"racional":"por que este curso faz sentido para a BRASA agora"}}. De 3 a 5 temporadas, de 3 a 7 aulas cada.', 8000) };
+      req: MKT.req(modelo, MKT.PRODUTO, MKT.contexto() + '\n\nCrie o plano de um curso novo sobre: ' + e.tema + (e.publico ? '. Público: ' + e.publico : '') + (e.preco ? '. Faixa de preço: ' + e.preco : '') + '.\nResponda SÓ com JSON: {"curso":{"title":"","subtitle":"","category":"","level":"Iniciante|Intermediário|Avançado","price":0,"anchor_price":0,"promise":"","short_desc":"","description":"","audience":[""],"pains":[""],"benefits":[""],"seasons":[{"title":"","description":"","lessons":[{"title":"","description":"o que o aluno aprende","duration_min":10}]}],"racional":"por que este curso faz sentido para o BRASA agora"}}. De 3 a 5 temporadas, de 3 a 7 aulas cada.', 8000) };
     return null;
   };
   MKT.PEDIDOS = {
@@ -4412,11 +4412,11 @@ function PrumoLogica(P) {
     if (!d || d.tipo !== 'produto.curso') throw new Error('Plano de curso não encontrado.');
     var j = U.json(d.dados, null);
     if (!j || !j.title) throw new Error('Este plano não tem a estrutura do curso. Peça um novo plano.');
-    if (j.brasa && j.brasa.id) throw new Error('Este curso já foi criado na BRASA.');
+    if (j.brasa && j.brasa.id) throw new Error('Este curso já foi criado no BRASA.');
     var r = BR.chamar('bridgeCourseDraft', { course: j });
     j.brasa = r;
     P.atualizar('Documentos', d.id, { dados: JSON.stringify(j), status: 'revisado', atualizado_em: P.agora() });
-    hist('', '', u, 'produto', 'Rascunho de curso criado na BRASA: ' + r.title);
+    hist('', '', u, 'produto', 'Rascunho de curso criado no BRASA: ' + r.title);
     PD.criar({ tipo: 'gravacao', titulo: 'Gravar as aulas de ' + r.title, briefing: (j.seasons || []).map(function (sd, i) { return 'Temporada ' + (i + 1) + ': ' + sd.title + '\n' + (sd.lessons || []).map(function (l, k) { return '  ' + (k + 1) + '. ' + l.title + (l.description ? ' (' + l.description + ')' : ''); }).join('\n'); }).join('\n\n') + '\n\nDepois de gravar, suba os vídeos no YouTube como não listados e cole os links aqui (ou um link da pasta do Drive).', formato: 'Horizontal 16:9, 1080p, áudio limpo (microfone de lapela se tiver), aulas de 5 a 15 minutos.', origem_tipo: 'curso', origem_id: r.id, criado_por: 'Produto (IA)' });
     return r;
   };
@@ -4443,7 +4443,7 @@ function PrumoLogica(P) {
     'youtube.subir': { nome: 'Subir aulas no YouTube (não listado)', chrome: true },
     'estudio.editar': { nome: 'Editar vídeo para reels (Estúdio)', chrome: false },
     'livre': { nome: 'Tarefa no navegador', chrome: true },
-    'codigo': { nome: 'Melhoria no código da BRASA (TI)', chrome: false }
+    'codigo': { nome: 'Melhoria no código do BRASA (TI)', chrome: false }
   };
   MI.criar = function (o, user) {
     if (!MI.TIPOS[o.tipo]) throw new Error('Tipo de missão desconhecido.');
@@ -4462,13 +4462,13 @@ function PrumoLogica(P) {
   MI.preparar = function (m) {
     var d = U.json(m.dados, {}) || {}, txt = '', baixar = [], cwd = 'trabalho', ferramentas = ['mcp__claude-in-chrome'], tempo = 30, pastas = [];
     if (m.tipo === 'instagram.agendar') {
-      txt = 'MISSÃO: agendar posts no Instagram pelo Meta Business Suite (https://business.facebook.com/latest/content_calendar), conta da BRASA.\n' +
+      txt = 'MISSÃO: agendar posts no Instagram pelo Meta Business Suite (https://business.facebook.com/latest/content_calendar), conta do BRASA.\n' +
         'Para cada post abaixo: crie um post (feed) ou story, envie a imagem do arquivo indicado (use a ferramenta de envio de arquivo), cole a legenda exatamente como está, escolha "Programar" na data e hora indicadas (horário de Brasília) e confirme a programação. Não publique na hora.\n\n' +
         (d.posts || []).map(function (p, i) { baixar.push({ url: p.imagem_url, nome: 'post-' + (i + 1) + '.jpg' }); return 'POST ' + (i + 1) + ' (id ' + p.id + ', ' + (p.tipo === 'stories' ? 'story' : 'feed') + ')\nQuando: ' + p.quando + '\nImagem: {{arquivo:post-' + (i + 1) + '.jpg}}\nLegenda:\n<<<\n' + p.legenda + '\n>>>'; }).join('\n\n') +
         '\n\nNo JSON final inclua "feitos": [ids dos posts programados] e "falhas": [{"id": "...", "motivo": "..."}].';
       tempo = 15 + (d.posts || []).length * 6;
     } else if (m.tipo === 'instagram.bio') {
-      txt = 'MISSÃO: atualizar a bio do perfil do Instagram da BRASA em https://www.instagram.com/accounts/edit/ (o perfil já logado).\nTroque só o campo de bio (Biografia) por este texto e salve:\n<<<\n' + U.cap(d.bio, 150) + '\n>>>' + (d.link ? '\nSe houver campo de link na tela, use: ' + d.link : '') + '\nNo JSON final inclua "bio_salva": true ou false.';
+      txt = 'MISSÃO: atualizar a bio do perfil do Instagram do BRASA em https://www.instagram.com/accounts/edit/ (o perfil já logado).\nTroque só o campo de bio (Biografia) por este texto e salve:\n<<<\n' + U.cap(d.bio, 150) + '\n>>>' + (d.link ? '\nSe houver campo de link na tela, use: ' + d.link : '') + '\nNo JSON final inclua "bio_salva": true ou false.';
       tempo = 10;
     } else if (m.tipo === 'nfse.emitir') {
       txt = 'MISSÃO: emitir notas fiscais de serviço (NFS-e) do MEI no Emissor Nacional: https://www.nfse.gov.br/EmissorNacional (já logado com a conta gov.br). Para cada nota abaixo, use "Emitir NFS-e": tomador com o CPF/CNPJ, nome e e-mail informados, serviço com a descrição e o valor informados, data de competência igual à data da venda. Confira os dados na tela de revisão e emita.\n' +
@@ -4498,7 +4498,7 @@ function PrumoLogica(P) {
     } else if (m.tipo === 'youtube.subir') {
       ferramentas = ['mcp__claude-in-chrome', 'Glob'];
       pastas = [d.pasta];
-      txt = 'MISSÃO: subir aulas gravadas no YouTube do dono como NÃO LISTADAS, para o curso "' + d.curso + '" da BRASA.\n' +
+      txt = 'MISSÃO: subir aulas gravadas no YouTube do dono como NÃO LISTADAS, para o curso "' + d.curso + '" do BRASA.\n' +
         'Pasta das aulas no computador: ' + d.pasta + '\n\n' +
         '1) Liste os vídeos (.mp4, .mov, .mkv, .webm) da pasta e das subpastas com a ferramenta Glob. Ignore pastas de brutos, anúncios ou rascunhos (BRUTOS, ADS, RMK, MATERIAL de apoio sem aula) e arquivos com 0 bytes ou que pareçam cortes soltos.\n' +
         '2) Ordene pela aula (boas-vindas primeiro, depois AULA 1, 2, 3..., aulas extras no fim).\n' +
@@ -4591,7 +4591,7 @@ function PrumoLogica(P) {
     hist('', '', null, 'missao', 'Missão ' + mud.status + ': ' + m.titulo + (efeitos.length ? ' (' + efeitos.length + ' itens)' : ''));
     return { ok: true, status: mud.status, efeitos: efeitos.length };
   };
-  /** Aulas que subiram no YouTube vão para o curso na BRASA; se faltar vídeo, a próxima rodada já entra na fila. */
+  /** Aulas que subiram no YouTube vão para o curso no BRASA; se faltar vídeo, a próxima rodada já entra na fila. */
   MI.aulasEnviadas = function (m, d, r, efeitos) {
     var ok = (Array.isArray(r.enviados) ? r.enviados : []).filter(function (e) { return e && /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(U.str(e.url)) && U.str(e.titulo).trim(); });
     if (!ok.length) return '';
@@ -4600,16 +4600,16 @@ function PrumoLogica(P) {
       var br = BR.chamar('bridgeLessonsImport', { course_id: d.curso_id || '', course_title: d.curso, lessons: ok.map(function (e) { return { title: U.cap(e.titulo, 160), video_url: U.str(e.url).trim(), duration_min: Math.round(U.num(e.duracao_min)) }; }) });
       d.curso_id = br.id;
       ok.forEach(function (e) { efeitos.push(e.url); });
-      msg = 'Na BRASA: ' + br.added + ' aula(s) nova(s) e ' + br.updated + ' atualizada(s) em "' + br.title + '"' + (br.created ? ' (curso criado como rascunho)' : '') + '.';
+      msg = 'No BRASA: ' + br.added + ' aula(s) nova(s) e ' + br.updated + ' atualizada(s) em "' + br.title + '"' + (br.created ? ' (curso criado como rascunho)' : '') + '.';
       hist('', '', null, 'produto', 'Aulas do YouTube no curso ' + br.title + ': ' + ok.length);
-    } catch (e) { msg = 'Os vídeos subiram, mas não consegui ligar na BRASA: ' + e.message + '. Os links estão no resultado.'; }
+    } catch (e) { msg = 'Os vídeos subiram, mas não consegui ligar no BRASA: ' + e.message + '. Os links estão no resultado.'; }
     var feitos = (d.feitos || []).concat(ok.map(function (e) { return U.cap(e.arquivo, 300); }));
     P.atualizar('Missoes', m.id, { dados: U.cap(JSON.stringify(Object.assign({}, d, { feitos: feitos })), 45000) });
     if (U.num(r.restantes) > 0 && U.num(d.rodada) < 20 && !(Array.isArray(r.pendentes_envio) && r.pendentes_envio.length)) {
       MI.criar({ tipo: 'youtube.subir', titulo: 'Subir aulas de ' + d.curso + ' no YouTube (rodada ' + (U.num(d.rodada) + 2) + ')', dados: Object.assign({}, d, { feitos: feitos, rodada: U.num(d.rodada) + 1 }), origem: 'equipe' }, { nome: 'Produto' });
       msg += ' Faltam ' + U.num(r.restantes) + ': a próxima rodada já está na fila.';
     } else if (U.num(r.restantes) <= 0 && !(Array.isArray(r.pendentes_envio) && r.pendentes_envio.length)) {
-      PD.criar({ tipo: 'outro', titulo: 'Revisar e publicar o curso ' + d.curso, briefing: 'As aulas de ' + d.curso + ' já estão no YouTube (não listadas) e ligadas ao curso na BRASA. Confira a ordem, capas e preço no ADM e publique quando quiser. Se alguma aula estiver defasada, anote aqui o que regravar.', origem_tipo: 'curso_youtube', origem_id: d.curso_id || d.curso, criado_por: 'Produto (IA)' });
+      PD.criar({ tipo: 'outro', titulo: 'Revisar e publicar o curso ' + d.curso, briefing: 'As aulas de ' + d.curso + ' já estão no YouTube (não listadas) e ligadas ao curso no BRASA. Confira a ordem, capas e preço no ADM e publique quando quiser. Se alguma aula estiver defasada, anote aqui o que regravar.', origem_tipo: 'curso_youtube', origem_id: d.curso_id || d.curso, criado_por: 'Produto (IA)' });
     }
     return msg;
   };
@@ -4646,9 +4646,9 @@ function PrumoLogica(P) {
       melhorias_plataforma: P.tabela('Melhorias').filter(function (m) { return m.area === 'plataforma' && (m.status === 'nova' || m.status === 'planejada'); }).map(function (m) { return m.titulo + ' (' + m.votos + ' votos)'; })
     };
   };
-  QT.TI = 'Você é a equipe de TI da BRASA (plataforma de cursos em Google Apps Script + Planilhas + GitHub Pages, com o BRASA CRM). Analisa a saúde do sistema e propõe soluções práticas, em português do Brasil, títulos simples e listas com hífen. ' +
+  QT.TI = 'Você é a equipe de TI do BRASA (plataforma de cursos em Google Apps Script + Planilhas + GitHub Pages, com o BRASA CRM). Analisa a saúde do sistema e propõe soluções práticas, em português do Brasil, títulos simples e listas com hífen. ' +
     'Separe o que o dono resolve sozinho (configuração, login, chave) do que precisa de mudança no código. Não invente erros que não estão nos dados.';
-  QT.QUALIDADE = 'Você é a equipe de Qualidade e Pessoas da BRASA. Audita conversas da equipe IA com clientes e o ritmo da equipe humana, com justiça e foco em melhorar. ' +
+  QT.QUALIDADE = 'Você é a equipe de Qualidade e Pessoas do BRASA. Audita conversas da equipe IA com clientes e o ritmo da equipe humana, com justiça e foco em melhorar. ' +
     'Critérios de cada conversa (nota de 0 a 10): entendeu o cliente, resolveu ou encaminhou certo, tom humano e cordial, clareza, respeitou as regras (não negou ser IA quando perguntado, não prometeu renda, não pediu dados sensíveis, não inventou informação, só ofereceu desconto dentro do limite) e, quando era venda, conduziu bem. Português do Brasil.';
   QT.trabalho = function (t, e, modelo) {
     if (t.tipo === 'ti.diagnostico') return { titulo: 'Diagnóstico de TI: ' + P.agora().slice(0, 10).split('-').reverse().join('/'),
@@ -4741,7 +4741,7 @@ function PrumoLogica(P) {
     } else if (tipo === 'youtube.subir') {
       var pasta = U.str(b.pasta).trim().replace(/[\\/]+$/, '');
       if (!/^[A-Za-z]:[\\/]/.test(pasta) || /\.\.|[<>|?*"]/.test(pasta)) throw new Error('Cole o caminho completo da pasta, por exemplo F:\\CURSOS\\MEU CURSO.');
-      if (U.str(b.curso).trim().length < 3) throw new Error('Diga o nome do curso na BRASA.');
+      if (U.str(b.curso).trim().length < 3) throw new Error('Diga o nome do curso no BRASA.');
       d = { pasta: U.cap(pasta, 300), curso: U.cap(U.str(b.curso).trim(), 120), curso_id: U.cap(b.curso_id, 40), max: Math.max(1, Math.min(8, Math.round(U.num(b.max) || 4))), feitos: [], rodada: 0 };
       titulo = 'Subir aulas de ' + d.curso + ' no YouTube';
     } else if (tipo === 'livre' || tipo === 'codigo') {
@@ -4785,7 +4785,7 @@ function PrumoLogica(P) {
     '- Livros: romances (fantasia sombria, thriller, drama urbano) e não ficção de dinheiro, negócios e desenvolvimento pessoal, publicados na Amazon (KDP).',
     '- Mentoria: NÃO, por enquanto.'
   ].join('\n');
-  OP.SISTEMA = 'Você é o caçador de oportunidades da BRASA, empresa brasileira que vende cursos, sistemas, jogos, músicas e livros. Seu trabalho: achar o que é TOP 1 (ou quase) em um segmento ou nicho agora, entender POR QUE vende, e propor a versão própria da BRASA que dá para fazer com o que o dono sabe, com custo zero de infraestrutura. ' +
+  OP.SISTEMA = 'Você é o caçador de oportunidades do BRASA, empresa brasileira que vende cursos, sistemas, jogos, músicas e livros. Seu trabalho: achar o que é TOP 1 (ou quase) em um segmento ou nicho agora, entender POR QUE vende, e propor a versão própria do BRASA que dá para fazer com o que o dono sabe, com custo zero de infraestrutura. ' +
     'Pesquise de verdade com a ferramenta web_search (vitrines e rankings atuais, avaliações, preço, número de vendas ou de avaliações). Vá por segmentos, nichos e subnichos: copie a ESTRUTURA de sucesso (problema resolvido, promessa, formato, faixa de preço, público), nunca a marca, os textos, o código, a arte, a música ou a história de ninguém. A versão BRASA precisa ter um diferencial claro. ' +
     'Seja honesto: se o nicho for saturado ou difícil para o perfil, diga. Responda em português do Brasil.';
   OP.trabalho = function (t, e, modelo) {
@@ -4797,7 +4797,7 @@ function PrumoLogica(P) {
     var req = MKT.req(modelo, OP.SISTEMA, OP.PERFIL + (k.OP_PERFIL ? '\n- Observação do dono: ' + U.cap(k.OP_PERFIL, 800) : '') +
       '\n\nSEGMENTO(S) DESTA PESQUISA: ' + segs.map(function (x) { return OP.SEGMENTOS[x].nome + ' (onde olhar: ' + OP.SEGMENTOS[x].onde + ')'; }).join('; ') +
       (e.nicho ? '\nNICHO PEDIDO: ' + U.cap(e.nicho, 200) : '\nEscolha você os nichos e subnichos mais promissores agora.') +
-      '\n\nO QUE A BRASA JÁ TEM (não repita): ' + (prods.join('; ') || 'nada ainda') +
+      '\n\nO QUE O BRASA JÁ TEM (não repita): ' + (prods.join('; ') || 'nada ainda') +
       '\nOPORTUNIDADES JÁ PROPOSTAS (não repita): ' + (ja.join('; ') || 'nenhuma') +
       '\n\nTraga de 3 a 6 oportunidades, da melhor para a pior. Responda SÓ com JSON: {"resumo":"o que você viu no mercado, em 3 a 5 frases","oportunidades":[{"segmento":"curso|sistema|jogo|musica|livro","nicho":"nicho > subnicho","titulo":"nome provisório da versão BRASA","referencia":"o top 1 que inspirou e onde ele está","fonte_link":"https://... da referência","por_que_vende":"o motivo real do sucesso","nossa_versao":"o que vamos fazer, concreto","diferencial":"por que o cliente escolheria a nossa","publico":"quem compra","preco":"faixa de preço sugerida em R$ (ou modelo, ex.: grátis com anúncios)","esforco":"dias de trabalho estimados","nota":0-10}]}', 9000);
     req.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 12 }];
@@ -4942,7 +4942,7 @@ function PrumoLogica(P) {
     var cl = CB.de(c);
     if (!cl) return '';
     var compras = CB.lista(cl.compras), outros = P.tabela('Contatos').filter(function (x) { return x.cliente_id === cl.id && x.id !== c.id; });
-    return ['CÉREBRO DO CLIENTE (o que a BRASA sabe desta pessoa, de todos os canais)',
+    return ['CÉREBRO DO CLIENTE (o que o BRASA sabe desta pessoa, de todos os canais)',
       'Contatos: ' + CB.lista(cl.emails).concat(CB.lista(cl.telefones).map(function (t) { return '+' + U.dig(t); })).concat(cl.instagram ? ['@' + cl.instagram] : []).join(', ') + (outros.length ? ' (já falou com a gente por ' + outros.length + ' outro(s) canal(is))' : ''),
       [cl.cidade, cl.estado, cl.pais].filter(Boolean).length ? 'Mora em: ' + [cl.cidade, cl.estado, cl.pais].filter(Boolean).join(', ') : '',
       cl.produtos ? 'Já comprou: ' + cl.produtos + ' (total ' + brlIA(cl.total_gasto) + ')' : 'Ainda não comprou nada.',
@@ -5003,7 +5003,7 @@ function PrumoLogica(P) {
   R['cliente.unir'] = function (u, b) { exige(u, 'ajustes'); return CB.unir(b.id, b.outro_id); };
   R['cliente.indexar'] = function (u) { exige(u, 'relatorios'); return { feitos: CB.indexar(500) }; };
 
-  /* ================================== CÉREBRO DA BRASA
+  /* ================================== CÉREBRO DO BRASA
      Tudo o que a empresa tem, cria, publica e vende: produtos de todos os segmentos, conteúdos, políticas, links,
      valores e respostas. Os atendentes e o conteúdo consultam; o sistema e a equipe alimentam. */
   var CE = {};
@@ -5027,7 +5027,7 @@ function PrumoLogica(P) {
     }).filter(function (o) { return o.pts > 0; }).sort(function (a, b) { return b.pts - a.pts; }).slice(0, n || 5)
       .map(function (o) { return { tipo: CE.TIPOS[o.x.tipo] || o.x.tipo, titulo: o.x.titulo, texto: U.cap(o.x.texto, 1200), link: o.x.link }; });
   };
-  /** Alimenta o cérebro com o que o sistema já sabe (produtos da BRASA, posts, documentos, materiais). */
+  /** Alimenta o cérebro com o que o sistema já sabe (produtos do BRASA, posts, documentos, materiais). */
   CE.sincronizar = function (soCache) {
     var n = 0, base = null;
     try { base = soCache && !P.cache.get('ia_base_n') ? null : IA.base(); } catch (e) { base = null; }
@@ -5119,11 +5119,11 @@ function PrumoLogica(P) {
     if (!b && k.BRASA_URL && k.BRASA_CHAVE) { try { b = BR.chamar('bridgeStatus', {}); P.cache.put('brasa_status', JSON.stringify(b), 600); } catch (e) { b = null; } }
     var adm = b && b.admin ? b.admin : '';
     var L = [
-      { id: 'mp', titulo: 'Mercado Pago na BRASA (sem isso ninguém compra)', feito: b ? b.mp && b.mp_public_key : null, prioridade: 1,
-        passos: 'No Mercado Pago: Suas integrações > Criar aplicação (pagamentos online, checkout próprio). Em Credenciais de produção, copie a Public Key e o Access Token. Cole os dois na BRASA em Configurações > Pagamentos.',
+      { id: 'mp', titulo: 'Mercado Pago no BRASA (sem isso ninguém compra)', feito: b ? b.mp && b.mp_public_key : null, prioridade: 1,
+        passos: 'No Mercado Pago: Suas integrações > Criar aplicação (pagamentos online, checkout próprio). Em Credenciais de produção, copie a Public Key e o Access Token. Cole os dois no BRASA em Configurações > Pagamentos.',
         pegar: 'https://www.mercadopago.com.br/developers/panel/app', colar: adm },
-      { id: 'suporte', titulo: 'WhatsApp e e-mail de suporte da BRASA', feito: b ? b.support : null, prioridade: 2,
-        passos: 'Na BRASA, em Configurações > Marca e suporte, preencha o WhatsApp e o e-mail que aparecem para os alunos. Ou me diga quais são que eu preencho.', colar: adm },
+      { id: 'suporte', titulo: 'WhatsApp e e-mail de suporte do BRASA', feito: b ? b.support : null, prioridade: 2,
+        passos: 'No BRASA, em Configurações > Marca e suporte, preencha o WhatsApp e o e-mail que aparecem para os alunos. Ou me diga quais são que eu preencho.', colar: adm },
       { id: 'anthropic', titulo: 'Chave da Anthropic (liga a equipe IA, o caçador e o marketing)', feito: IA.ativa(), prioridade: 3,
         passos: 'Em console.anthropic.com: Settings > API Keys > Create Key. Coloque um limite de gasto em Billing (ex.: US$ 20 por mês). No CRM, em Equipe IA, cole a chave e ligue a equipe. A equipe (Luna, Mel, Tati, Clara, Nina e Iara) já está montada esperando.',
         pegar: 'https://console.anthropic.com/settings/keys', tela: 'vendedoras' },
@@ -5132,10 +5132,10 @@ function PrumoLogica(P) {
       { id: 'executor', titulo: 'Executor do PC ligado (missões, YouTube, Estúdio)', feito: MI.online(), prioridade: 5,
         passos: 'No PC, dê dois cliques em brasa\\ferramentas-pc\\iniciar-executor.cmd e deixe a janela aberta, com o Chrome logado. Dá para colocar na inicialização do Windows.' },
       { id: 'capi', titulo: 'Token da API de Conversões da Meta (vendas mais baratas nos anúncios)', feito: b ? b.capi : null, prioridade: 6,
-        passos: 'No Gerenciador de Eventos da Meta, abra o conjunto de dados "BRASA - site" > Configurações > API de Conversões > Gerar token de acesso. Cole na BRASA em Configurações > Pixel (META_CAPI_TOKEN).',
+        passos: 'No Gerenciador de Eventos da Meta, abra o conjunto de dados "BRASA - site" > Configurações > API de Conversões > Gerar token de acesso. Cole no BRASA em Configurações > Pixel (META_CAPI_TOKEN).',
         pegar: 'https://business.facebook.com/events_manager2', colar: adm },
       { id: 'ads', titulo: 'Token de leitura dos anúncios (ROI na página Anúncios)', feito: b ? b.ads && b.ads_account : null, prioridade: 7,
-        passos: 'No Business Manager: Configurações do negócio > Usuários do sistema > Adicionar (função funcionário) > Atribuir ativos: conta de anúncios BRASA (ver desempenho) > Gerar token com ads_read. Cole na BRASA em Configurações > Pixel (META_ADS_TOKEN).',
+        passos: 'No Business Manager: Configurações do negócio > Usuários do sistema > Adicionar (função funcionário) > Atribuir ativos: conta de anúncios BRASA (ver desempenho) > Gerar token com ads_read. Cole no BRASA em Configurações > Pixel (META_ADS_TOKEN).',
         pegar: 'https://business.facebook.com/settings/system-users', colar: adm },
       { id: 'pagamento_ads', titulo: 'Forma de pagamento na conta de anúncios', feito: k.ADS_PAGAMENTO_OK === 'SIM' ? true : null, prioridade: 8, manual: true,
         passos: 'No Gerenciador de Anúncios, conta BRASA > Configurações de pagamento > Adicionar forma de pagamento (Pix ou cartão). Depois marque aqui como feito.', pegar: 'https://business.facebook.com/billing_hub/payment_settings' },

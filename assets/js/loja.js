@@ -4,14 +4,14 @@
    listas em abas com prévia, página do jogo com galeria e caixa de
    compra, e biblioteca com o botão Jogar.
    A conta é a mesma do app de cursos (sessão "app").
-   Comprar usa o checkout da BRASA; Jogar pede um passe (gamePlay) e
-   abre o jogo, que confere o passe na BRASA (gameAccess).
+   Comprar usa o checkout do BRASA; Jogar pede um passe (gamePlay) e
+   abre o jogo, que confere o passe no BRASA (gameAccess).
    ===================================================================== */
 (function (w, d) {
   'use strict';
 
   B.session.use('app');
-  // a mesma loja serve à BRASA Jogos e à BRASA Sistemas e Apps; cada uma com os seus textos
+  // a mesma loja serve ao BRASA Jogos e ao BRASA Sistemas e Apps; cada uma com os seus textos
   var AREA = B.area === 'apps' ? 'apps' : 'jogos';
   var X = AREA === 'apps' ? {
     tag: 'APPS', name: 'BRASA Sistemas e Apps', title: 'Sistemas e apps', item: 'sistema', items: 'sistemas', all: 'Todos os sistemas', lib: 'MEUS SISTEMAS', libName: 'Meus sistemas',
@@ -19,7 +19,7 @@
     about: 'Sobre este sistema', how: 'Como funciona', play: 'Abrir', playNow: 'Abrir agora', search: 'Buscar sistemas', lists: 'Categorias'
   } : {
     tag: 'JOGOS', name: 'BRASA Jogos', title: 'Loja de jogos', item: 'jogo', items: 'jogos', all: 'Todos os jogos', lib: 'BIBLIOTECA', libName: 'Minha biblioteca',
-    foot: 'Os jogos rodam no navegador do computador e do celular, sem instalar nada.', soonTxt: 'Os primeiros jogos da BRASA estão sendo preparados.',
+    foot: 'Os jogos rodam no navegador do computador e do celular, sem instalar nada.', soonTxt: 'Os primeiros jogos do BRASA estão sendo preparados.',
     about: 'Sobre este jogo', how: 'Como você joga', play: 'Jogar', playNow: 'Jogar agora', search: 'Buscar jogos', lists: 'Gêneros'
   };
   // blog da área: no subdomínio da área é /blog/; fora dele, a pasta da área
@@ -57,7 +57,7 @@
   function img(url, alt, cls) {
     return url ? '<img class="' + (cls || '') + '" src="' + B.esc(B.safeUrl(url)) + '" alt="' + B.esc(alt || '') + '" loading="lazy" decoding="async">' : '';
   }
-  // capa: imagem do jogo ou a arte gerada da BRASA quando ainda não há imagem
+  // capa: imagem do jogo ou a arte gerada do BRASA quando ainda não há imagem
   function capsule(g, kind) {
     var u = kind === 'tall' ? (g.poster || g.banner) : cover(g);
     if (u) return '<div class="sx-cap">' + img(u, g.title) + '</div>';

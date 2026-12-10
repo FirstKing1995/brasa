@@ -57,7 +57,7 @@
   function arteLogin(m) {
     return '<div class="marca" style="padding:0">' + C.logoHtml(m) + '<div><b>' + esc(m.nome || 'BRASA CRM') + '</b><small>' + esc(m.slogan || '') + '</small></div></div>' +
       '<div><span class="brasa-tag">O comercial da casa</span><h2>Cada aluno acompanhado, do primeiro oi à matrícula.</h2><ul>' +
-      ['Carrinho, Pix vencido e aluno parado chegando sozinhos da BRASA', 'WhatsApp e Instagram numa caixa só, com robôs', 'Condição especial com link do checkout da BRASA', 'Funil, metas e relatórios do time']
+      ['Carrinho, Pix vencido e aluno parado chegando sozinhos do BRASA', 'WhatsApp e Instagram numa caixa só, com robôs', 'Condição especial com link do checkout do BRASA', 'Funil, metas e relatórios do time']
         .map(function (t) { return '<li>' + ic('check') + t + '</li>'; }).join('') + '</ul></div><div class="small" style="color:var(--txt-3)">Seus dados ficam na sua própria conta Google.</div>' +
       '<div class="brasa-sigilo" aria-hidden="true">' + C.sigilo(C.semente(m.nome)) + '</div>';
   }
@@ -146,7 +146,7 @@
   /* ------------------------------------------------------------ assistente */
   var CORES = ['#E2A72E', '#EC7A42', '#CDBB47', '#DCAA68', '#B3C45E', '#C9592F', '#F4C55A', '#86B7B2', '#A57412', '#E57650'];
   var SEGMENTOS = [
-    ['brasa', 'Cursos da BRASA', 'Lead, conversa, condição, pagamento, matriculado'],
+    ['brasa', 'Cursos do BRASA', 'Lead, conversa, condição, pagamento, matriculado'],
     ['geral', 'Vendas em geral', 'Novo lead, conversa, proposta, negociação'],
     ['servicos', 'Serviços e orçamentos', 'Pedido, visita, orçamento, aprovação'],
     ['saude', 'Clínicas e saúde', 'Contato, agendado, confirmado, compareceu'],

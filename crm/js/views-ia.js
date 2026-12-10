@@ -1,6 +1,6 @@
 /* ==========================================================================
    BRASA CRM — Vendedoras IA: equipe de vendedoras com o Claude (Anthropic)
-   que atendem WhatsApp, Instagram e o chat do site, vendem com os links da
+   que atendem WhatsApp, Instagram e o chat do site, vendem com os links do
    BRASA e passam para uma pessoa quando precisa.
    ========================================================================== */
 (function () {
@@ -66,7 +66,7 @@
     var semCanal = !d.canais.whatsapp && !d.canais.instagram && !d.canais.site;
 
     var h = '';
-    if (!ligada) h += '<div class="aviso info" style="margin-bottom:14px">' + ic('robo') + '<div><b>Monte sua equipe com IA: vendas, recuperação, suporte e consultoria.</b> Elas respondem em segundos, de dia e de noite, conhecem os cursos e as aulas da BRASA, vendem com os links oficiais, resolvem acesso e senha, pedem sua aprovação para reembolso e exceções, e chamam uma pessoa quando precisa. ' +
+    if (!ligada) h += '<div class="aviso info" style="margin-bottom:14px">' + ic('robo') + '<div><b>Monte sua equipe com IA: vendas, recuperação, suporte e consultoria.</b> Elas respondem em segundos, de dia e de noite, conhecem os cursos e as aulas do BRASA, vendem com os links oficiais, resolvem acesso e senha, pedem sua aprovação para reembolso e exceções, e chamam uma pessoa quando precisa. ' +
       'Para ligar: crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>, cole abaixo, teste e marque "Ligada".</div></div>';
     if (k.IA_ERRO) h += '<div class="aviso" style="margin-bottom:14px">' + ic('alerta') + '<div><b>Último erro:</b> ' + esc(k.IA_ERRO) + '</div></div>';
     if (semCanal) h += '<div class="aviso" style="margin-bottom:14px">' + ic('alerta') + '<div>Nenhum canal pronto para a equipe IA: ligue o WhatsApp por API (Evolution, WAHA ou oficial da Meta), o Instagram ou o chat do site em Integrações. No modo "link" do WhatsApp elas não conseguem enviar sozinhas.</div></div>';
@@ -93,8 +93,8 @@
       '<div class="campo"><label>Limite de respostas por dia</label><input class="inp" id="ia-limite" type="number" min="1" max="5000" value="' + esc(k.IA_LIMITE_DIA || 300) + '"><small class="muted">Trava de segurança de custo.</small></div>' +
       '</div>' +
       '<div class="ia-canais">' + Object.keys(CANAIS).map(function (c) { return '<span class="chip' + (d.canais[c] ? ' sel' : '') + '">' + ic(d.canais[c] ? 'check' : 'x') + CANAIS[c] + (d.canais[c] ? '' : ' (desligado)') + '</span>'; }).join('') + '</div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" id="ia-salvar">' + ic('check') + ' Salvar</button><button class="btn" id="ia-testar" data-carregando=" Testando...">' + ic('raio') + ' Testar chave</button><button class="btn" id="ia-base" data-carregando=" Buscando...">' + ic('atualizar') + ' Atualizar cursos da BRASA</button></div>' +
-      '<p class="small muted" style="margin:12px 0 0">Os agentes dizem que são assistentes virtuais da equipe quando alguém pergunta com sinceridade, falam só da BRASA (regra do WhatsApp para robôs de empresa), não prometem renda, não pedem cartão nem CPF e só vendem pelos links oficiais. A cada resposta elas releem a conversa inteira e os dados do contato no CRM.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" id="ia-salvar">' + ic('check') + ' Salvar</button><button class="btn" id="ia-testar" data-carregando=" Testando...">' + ic('raio') + ' Testar chave</button><button class="btn" id="ia-base" data-carregando=" Buscando...">' + ic('atualizar') + ' Atualizar cursos do BRASA</button></div>' +
+      '<p class="small muted" style="margin:12px 0 0">Os agentes dizem que são assistentes virtuais da equipe quando alguém pergunta com sinceridade, falam só do BRASA (regra do WhatsApp para robôs de empresa), não prometem renda, não pedem cartão nem CPF e só vendem pelos links oficiais. A cada resposta elas releem a conversa inteira e os dados do contato no CRM.</p>' +
       '</div></div>';
 
     // equipe
@@ -119,7 +119,7 @@
       C.comBotao(this, function () { return C.api('ia.testar', { chave: chave, modelo: modelo }).then(function (r) { C.toast('Funcionando: ' + r.modelo + ' respondeu "' + r.resposta + '"', 'ok'); }); });
     };
     C.$('#ia-base').onclick = function () {
-      C.comBotao(this, function () { return C.api('ia.atualizarBase').then(function (r) { C.toast(r.cursos ? r.cursos + ' cursos carregados da ' + (r.marca || 'BRASA') : 'Nenhum curso recebido. Confira a ligação com a BRASA em Integrações.', r.cursos ? 'ok' : 'aviso'); }); });
+      C.comBotao(this, function () { return C.api('ia.atualizarBase').then(function (r) { C.toast(r.cursos ? r.cursos + ' cursos carregados da ' + (r.marca || 'BRASA') : 'Nenhum curso recebido. Confira a ligação com o BRASA em Integrações.', r.cursos ? 'ok' : 'aviso'); }); });
     };
     var bs = C.$('#ia-sugeridas');
     if (bs) bs.onclick = function () {
@@ -249,7 +249,7 @@
         '<div class="campo"><label>Canais</label><div class="chips">' + Object.keys(CANAIS).map(function (c) { return '<button type="button" class="chip' + (canais.indexOf(c) >= 0 ? ' sel' : '') + '" data-canal="' + c + '">' + CANAIS[c] + '</button>'; }).join('') + '</div></div>' +
         '<div class="campo"><label>Personalidade e jeito de falar</label><textarea class="inp" id="ag-pers" rows="4" maxlength="3000" placeholder="Ex.: Calorosa e objetiva. Fala como uma consultora experiente. Usa frases curtas e faz uma pergunta por vez.">' + esc(a.personalidade) + '</textarea></div>' +
         '<div class="campo"><label>Regras da empresa para ela (opcional)</label><textarea class="inp" id="ag-regras" rows="3" maxlength="4000" placeholder="Ex.: Em lançamento, sempre falar do bônus de quem compra nas primeiras 48h. Não falar de cursos de outras empresas.">' + esc(a.regras) + '</textarea></div>' +
-        '<div class="campo"><label>Conhecimento extra (opcional)</label><textarea class="inp" id="ag-conh" rows="4" maxlength="20000" placeholder="Políticas, perguntas frequentes, campanhas do mês, respostas prontas. Os cursos já vêm da BRASA sozinhos.">' + esc(a.conhecimento) + '</textarea></div>' +
+        '<div class="campo"><label>Conhecimento extra (opcional)</label><textarea class="inp" id="ag-conh" rows="4" maxlength="20000" placeholder="Políticas, perguntas frequentes, campanhas do mês, respostas prontas. Os cursos já vêm do BRASA sozinhos.">' + esc(a.conhecimento) + '</textarea></div>' +
         '<label class="check"><input type="checkbox" id="ag-ativo"' + (a.ativo !== 'NAO' ? ' checked' : '') + '> Ativa (atende os canais marcados)</label>',
       pe: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="ag-ok">' + ic('check') + ' Salvar</button>',
       aoAbrir: function (el) {

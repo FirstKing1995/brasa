@@ -1,7 +1,7 @@
 /* BRASA · passe de acesso para qualquer jogo vendido na loja (obrasa.com.br/jogos)
    Uso, no <head> do jogo, antes dos outros scripts:
      <script src="https://obrasa.com.br/assets/js/passe-jogo.js" data-produto="SLUG-DO-JOGO" data-nome="Nome do Jogo"></script>
-   No endereço de venda (*.obrasa.com.br) o jogo só abre para quem tem o jogo na biblioteca da BRASA.
+   No endereço de venda (*.obrasa.com.br) o jogo só abre para quem tem o jogo na biblioteca do BRASA.
    O botão Jogar da biblioteca abre o jogo com #brasa=<passe>; o passe fica guardado no aparelho e é conferido uma vez por dia.
    Sem internet, um passe conferido nos últimos 7 dias continua valendo. Fora do domínio (testes, localhost) o jogo abre livre. */
 (function () {
@@ -39,7 +39,7 @@
     return '<a href="' + esc(href) + '" style="display:block;width:100%;padding:13px 18px;border-radius:4px;text-decoration:none;font-weight:700;' +
       (cheio ? 'background:#e2a72e;color:#1a1206' : 'border:1px solid rgba(226,167,46,.5);color:#f4c55a') + '">' + esc(txt) + '</a>';
   }
-  pintar('<div style="width:34px;height:34px;border:3px solid rgba(226,167,46,.25);border-top-color:#e2a72e;border-radius:50%;animation:bp .9s linear infinite"></div><style>@keyframes bp{to{transform:rotate(360deg)}}</style><p>Conferindo o seu acesso na BRASA…</p>');
+  pintar('<div style="width:34px;height:34px;border:3px solid rgba(226,167,46,.25);border-top-color:#e2a72e;border-radius:50%;animation:bp .9s linear infinite"></div><style>@keyframes bp{to{transform:rotate(360deg)}}</style><p>Conferindo o seu acesso no BRASA…</p>');
   (document.body || document.documentElement).appendChild(veu);
   if (!document.body) document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(veu); });
 
@@ -47,7 +47,7 @@
   function barrar(r) {
     r = r || {};
     var nome = r.title || NOME, loja = r.store_url || LOJA + '#/jogo/' + PRODUTO, bib = r.library_url || LOJA + '#/biblioteca';
-    pintar('<h1 style="font-size:1.6rem;margin:0;color:#f0e6d2">' + esc(nome) + ' está na loja da BRASA</h1>' +
+    pintar('<h1 style="font-size:1.6rem;margin:0;color:#f0e6d2">' + esc(nome) + ' está na loja do BRASA</h1>' +
       '<p style="margin:0;color:#bba98c">Para jogar, ' + esc(nome) + ' precisa estar na sua biblioteca. Se você já comprou, abra a biblioteca e toque em Jogar.</p>' +
       botao(bib, 'Abrir minha biblioteca', true) + botao(loja, 'Ver o jogo na loja', false) + (r.demo_url ? botao(r.demo_url, 'Jogar a demo grátis', false) : ''));
   }

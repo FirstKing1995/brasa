@@ -175,10 +175,10 @@
   hooks.settingsAffBump = function (h) {
     return str(h.csw('aff_on_bump', { l: 'Comissão também sobre o order bump', hint: 'Ligado, o afiliado ganha comissão sobre o total, incluindo o bump. Desligado, só sobre o curso principal.' }));
   };
-  /* ---------- CRM: a BRASA avisa o BRASA CRM e o CRM pede condições especiais ---------- */
+  /* ---------- CRM: o BRASA avisa o BRASA CRM e o CRM pede condições especiais ---------- */
   function crmStatusHTML(st) {
     if (!st) return H`<span class="t-sm t-faint">Conferindo a ligação...</span>`;
-    if (!st.connected) return H`${chip('Desligado', 'warn', 'alert')}<span class="t-xs t-faint">Cole o endereço de vendas do CRM para a BRASA começar a avisar.</span>`;
+    if (!st.connected) return H`${chip('Desligado', 'warn', 'alert')}<span class="t-xs t-faint">Cole o endereço de vendas do CRM para o BRASA começar a avisar.</span>`;
     return H`${st.pending ? chip(plural(st.pending, 'aviso na fila', 'avisos na fila'), st.last_error ? 'bad' : 'warn', 'clock') : chip('Ligado', 'ok', 'check')}
       <span class="t-xs t-faint">${st.last_sent_at ? 'Último aviso entregue ' + B.fmt.rel(st.last_sent_at) + '.' : 'Nenhum aviso entregue ainda.'}${st.last_error ? ' Último erro: ' + st.last_error : ''}${st.bridge_key ? '' : ' A chave da ponte ainda não foi gerada.'}</span>`;
   }
@@ -190,7 +190,7 @@
     var b = ev.target && ev.target.closest && ev.target.closest('[data-crm-act]'); if (!b) return;
     var act = b.dataset.crmAct;
     if (act === 'key') {
-      B.confirm({ title: 'Gerar a chave da ponte', text: 'A chave liga o botão "Condição especial" do CRM à BRASA. Se já existir uma chave, a antiga para de funcionar e precisa ser trocada no CRM.', ok: 'Gerar chave' }).then(function (ok) {
+      B.confirm({ title: 'Gerar a chave da ponte', text: 'A chave liga o botão "Condição especial" do CRM ao BRASA. Se já existir uma chave, a antiga para de funcionar e precisa ser trocada no CRM.', ok: 'Gerar chave' }).then(function (ok) {
         if (!ok) return;
         A.busy(b, B.api('adminCrmKey', {})).then(function (r) {
           B.modal({ title: 'Chave da ponte', size: 'wide',
@@ -209,7 +209,7 @@
     setTimeout(paintCrmStatus, 60);
     var crmUrl = (B.base || '') + 'crm/';
     return str(h.panel('comercial', 'CRM', 'O comercial da casa roda no BRASA CRM: WhatsApp, funil, robôs e vendedores.', H`
-      <div class="note">${ic('info')}<span>A BRASA avisa o CRM sozinha: compra, cadastro em curso grátis, Pix gerado e vencido, cartão recusado, carrinho abandonado, reembolso, aluno parado, curso concluído e estreia para a lista de espera. O vendedor trabalha o lead lá e gera a condição especial com o link do checkout daqui. <a href="${crmUrl}" target="_blank" rel="noopener">Abrir o BRASA CRM</a>.</span></div>
+      <div class="note">${ic('info')}<span>O BRASA avisa o CRM sozinho: compra, cadastro em curso grátis, Pix gerado e vencido, cartão recusado, carrinho abandonado, reembolso, aluno parado, curso concluído e estreia para a lista de espera. O vendedor trabalha o lead lá e gera a condição especial com o link do checkout daqui. <a href="${crmUrl}" target="_blank" rel="noopener">Abrir o BRASA CRM</a>.</span></div>
       <div class="field"><label>Situação</label><div class="set-eff" id="crm-status">${crmStatusHTML(null)}</div></div>
       ${h.secretField('CRM_WEBHOOK_URL', 'Endereço de vendas do CRM', 'No BRASA CRM: Integrações > Plataforma BRASA > Endereço de vendas do CRM (tem src=vendas). Fica guardado no servidor e nunca volta para a tela.')}
       <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -1036,7 +1036,7 @@
         body: str(H`<form class="stack" style="--gap:14px" novalidate>
           ${fld({ l: 'Nome', n: 'name', v: s.name, req: true, attrs: 'maxlength="120" autocomplete="off"' })}
           <div class="grid-2">
-            ${fld({ l: 'E-mail', n: 'email', t: 'email', v: s.email, req: isNew, attrs: (isNew ? '' : 'disabled ') + 'inputmode="email" autocomplete="off" spellcheck="false"', hint: isNew ? 'O mesmo e-mail que ele usa para entrar no BRASA CRM. É assim que a BRASA reconhece as vendas dele.' : 'É o e-mail dele no BRASA CRM e não muda por aqui.' })}
+            ${fld({ l: 'E-mail', n: 'email', t: 'email', v: s.email, req: isNew, attrs: (isNew ? '' : 'disabled ') + 'inputmode="email" autocomplete="off" spellcheck="false"', hint: isNew ? 'O mesmo e-mail que ele usa para entrar no BRASA CRM. É assim que o BRASA reconhece as vendas dele.' : 'É o e-mail dele no BRASA CRM e não muda por aqui.' })}
             ${fld({ l: 'WhatsApp', n: 'phone', t: 'tel', v: s.phone ? B.fmt.phone(s.phone) : '', ph: '(11) 99999-0000', attrs: 'inputmode="tel" autocomplete="off"' })}
           </div>
           <div class="grid-2">

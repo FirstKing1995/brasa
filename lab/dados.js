@@ -1,4 +1,4 @@
-/* BRASA Lab: o que aparece em cada frente. Cursos e sistemas são vendidos na BRASA; jogos, músicas e livros levam para as lojas de fora
+/* BRASA Lab: o que aparece em cada frente. Cursos e sistemas são vendidos no BRASA; jogos, músicas e livros levam para as lojas de fora
    (Steam, Google Play, App Store, Spotify, Amazon) e ficam "em breve" até o primeiro de cada um ser publicado lá.
    Ao publicar, troque o item "em breve" por: { nome, texto, link: 'https://loja...', acao: 'Ouvir no Spotify' }. */
 window.BRASA_LAB = [

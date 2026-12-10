@@ -30,7 +30,7 @@
     if (l) linhas.push(l);
     return linhas;
   }
-  /** Desenha a arte 1080x1350 (formato do feed) com as cores e fontes da BRASA. */
+  /** Desenha a arte 1080x1350 (formato do feed) com as cores e fontes do BRASA. */
   C.arte = function (p) {
     var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d'), pri = cor('--pri', '#E2A72E'), dest = cor('--acc', '#C9592F');
@@ -134,7 +134,7 @@
   }
   function pedir(tipo) {
     var cursos = (dados.cursos || []).map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
-    var corpo = tipo === 'campanha' ? '<div class="campo"><label>Curso</label><select class="inp" id="pd-curso"><option value="">Toda a BRASA</option>' + cursos + '</select></div><div class="campo"><label>Objetivo</label><input class="inp" id="pd-obj" value="vendas"></div><div class="campo"><label>Verba</label><input class="inp" id="pd-verba" placeholder="Ex.: R$ 30 por dia"></div>'
+    var corpo = tipo === 'campanha' ? '<div class="campo"><label>Curso</label><select class="inp" id="pd-curso"><option value="">Todo o BRASA</option>' + cursos + '</select></div><div class="campo"><label>Objetivo</label><input class="inp" id="pd-obj" value="vendas"></div><div class="campo"><label>Verba</label><input class="inp" id="pd-verba" placeholder="Ex.: R$ 30 por dia"></div>'
       : tipo === 'live' ? '<div class="campo"><label>Tema da live</label><input class="inp" id="pd-tema"></div><div class="campo"><label>Data (opcional)</label><input class="inp" id="pd-data" type="date"></div>'
         : '<p style="margin:0">O Marketing sugere bio, nome, link, destaques e os primeiros posts fixos. A mudança no perfil você faz no aplicativo do Instagram.</p>';
     C.modal({

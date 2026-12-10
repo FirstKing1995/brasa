@@ -2822,7 +2822,7 @@ var BrasaLogic = (function () {
       var k = env.secret('CRM_BRIDGE_KEY'), got = String(req.key || '');
       var same = !!k && got.length === k.length;
       for (var i = 0; same && i < k.length; i++) if (k.charCodeAt(i) !== got.charCodeAt(i)) same = false;
-      need(same, 'Chave da ponte com o CRM inválida. Confira a chave em Configurações > CRM, na BRASA.', 'FORBIDDEN');
+      need(same, 'Chave da ponte com o CRM inválida. Confira a chave em Configurações > CRM, no BRASA.', 'FORBIDDEN');
     }
     A.bridgeCourses = function (req) {
       bridgeAuth(req);
@@ -2993,7 +2993,7 @@ var BrasaLogic = (function () {
       return { id: c.id, title: c.title, status: c.status, created: created, updated: upd, added: novas, admin_link: siteUrl() + 'admin.html#/curso/' + encodeURIComponent(c.id) };
     };
     /* ---------- acesso aos sistemas (apps como o Firmo) ----------
-       O app manda o token do login Google do cliente. A BRASA pergunta ao próprio Google de quem é
+       O app manda o token do login Google do cliente. O BRASA pergunta ao próprio Google de quem é
        o token (e para qual app foi emitido) e só então responde se AQUELE e-mail comprou o sistema.
        Sem token válido não há resposta: ninguém consegue consultar o e-mail de outra pessoa.
        Devolve apenas: tem acesso (sim/não), até quando vai o suporte e o link de compra. */
@@ -3018,9 +3018,9 @@ var BrasaLogic = (function () {
       };
     };
     /* ---------- jogos: loja, biblioteca e passe de acesso ----------
-       A loja (jogos.html) é pública. "Jogar" pede um passe: um texto assinado com o segredo da BRASA
+       A loja (jogos.html) é pública. "Jogar" pede um passe: um texto assinado com o segredo do BRASA
        que diz "este cliente tem este jogo até tal dia". O jogo (em outro endereço) manda o passe para
-       gameAccess e só abre se a BRASA confirmar. Trocar a senha, bloquear o cliente ou reembolsar
+       gameAccess e só abre se o BRASA confirmar. Trocar a senha, bloquear o cliente ou reembolsar
        a compra derruba o passe na próxima conferência. */
     var GAME_PASS_DAYS = 90;
     function gameStoreUrl(slug) { return areaUrl('jogos') + (slug ? '#/jogo/' + encodeURIComponent(slug) : ''); }
@@ -3069,7 +3069,7 @@ var BrasaLogic = (function () {
       if (!u || tokenKey(u) !== p.k || !canPlay(u, c)) return Object.assign(base, { access: false });
       return Object.assign(base, { access: true, name: firstName(u.name), expires_at: p.e });
     };
-    // o CRM confere o que falta ligar na BRASA (só diz sim ou não, nunca devolve chave)
+    // o CRM confere o que falta ligar no BRASA (só diz sim ou não, nunca devolve chave)
     A.bridgeStatus = function (req) {
       bridgeAuth(req);
       var c = cfg();
@@ -3112,13 +3112,13 @@ var BrasaLogic = (function () {
     A.bridgeOffer = function (req) {
       bridgeAuth(req);
       var I = idx(), conf = cfg(), c = I.bySlug[trim(req.course)] || I.byId[trim(req.course)];
-      need(c && c.status === 'published' && c.price > 0, 'Curso não encontrado ou ainda não publicado na BRASA.');
+      need(c && c.status === 'published' && c.price > 0, 'Curso não encontrado ou ainda não publicado no BRASA.');
       var em = normEmail(req.seller_email);
       need(validEmail(em), 'O e-mail do vendedor no CRM é inválido.');
       var s = findUserByEmail(em);
       if (!s) s = T('Users').insert({ name: trim(req.seller_name).slice(0, 120) || em.split('@')[0], email: em, phone: digits(req.seller_phone), roles: 'seller', status: 'active', salt: rand(16), xp: 0, seller_commission: conf.seller_default_commission, seller_max_discount: conf.seller_default_max_discount });
       else if (!hasRole(s, 'seller')) s = T('Users').update(s.id, { roles: withRole(s, 'seller'), seller_commission: s.seller_commission || conf.seller_default_commission, seller_max_discount: s.seller_max_discount || conf.seller_default_max_discount });
-      need(s.status !== 'blocked', 'Este vendedor está desativado na BRASA (Vendedores).');
+      need(s.status !== 'blocked', 'Este vendedor está desativado no BRASA (Vendedores).');
       var price = round2(Number(String(req.price).replace(',', '.')));
       need(price > 0, 'Informe o valor da condição.');
       need(price <= c.price, 'A condição não pode passar do preço normal (' + money(c.price) + ').');

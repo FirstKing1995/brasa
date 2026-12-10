@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var CHAVE = 'brasa_crm_demo_v2';
-  // ponte com a demo da BRASA (mesmo site): eventos chegam por PONTE_CRM; condições especiais vão por PONTE_OFERTAS
+  // ponte com a demo do BRASA (mesmo site): eventos chegam por PONTE_CRM; condições especiais vão por PONTE_OFERTAS
   var PONTE_CRM = 'brasa_crm_ponte', PONTE_OFERTAS = 'brasa_ponte_ofertas', PONTE_CHAVE = 'demo-ponte-brasa-crm-2026-0000000000000000', BRASA_DB = 'brasa:demo:db:v9';
   var CURSOS_RESERVA = [['trafego-sem-romance', 'Tráfego Sem Romance', 597], ['funil-perpetuo', 'Funil Perpétuo', 697], ['apps-sem-mensalidade', 'Apps Sem Mensalidade', 597], ['design-que-vende', 'Design Que Vende', 197], ['respira', 'Respira', 97]];
   function brasaCursos() {
@@ -45,7 +45,7 @@
     }
     if (body.action === 'bridgeOffer') {
       var c = brasaCursos().filter(function (x) { return x.slug === body.course; })[0];
-      if (!c) return { ok: false, error: 'Curso não encontrado ou ainda não publicado na BRASA.' };
+      if (!c) return { ok: false, error: 'Curso não encontrado ou ainda não publicado no BRASA.' };
       var price = Math.round(Number(String(body.price).replace(',', '.')) * 100) / 100;
       if (!(price > 0) || price > c.price) return { ok: false, error: 'O valor precisa ficar entre R$ 1 e o preço normal do curso.' };
       var code = ''; for (var i = 0; i < 8; i++) code += 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)];
@@ -56,7 +56,7 @@
     }
     return { ok: false, error: 'Ação desconhecida.' };
   }
-  // eventos que a demo da BRASA deixou na fila viram contatos, tags e negócios aqui
+  // eventos que a demo do BRASA deixou na fila viram contatos, tags e negócios aqui
   function drenarBrasa() {
     var q = []; try { q = JSON.parse(localStorage.getItem(PONTE_CRM) || '[]'); } catch (e) {}
     if (!q.length || !L) return 0;
@@ -133,14 +133,14 @@
     if (papel === 'sucesso') {
       var tsu = textoDe(ult);
       if (Array.isArray(ult.content) && ult.content[0] && ult.content[0].type === 'tool_result') return tx('Obrigada por contar, de verdade! Isso ajuda muito a gente a melhorar.');
-      if (/nota do sistema/.test(tsu)) return tx('Oi! Aqui é a ' + nome + ', da BRASA. Passando para saber como está sendo a sua experiência com o ' + c0.titulo + '. Conseguiu acessar tudo direitinho?');
+      if (/nota do sistema/.test(tsu)) return tx('Oi! Aqui é a ' + nome + ', do BRASA. Passando para saber como está sendo a sua experiência com o ' + c0.titulo + '. Conseguiu acessar tudo direitinho?');
       var nota = (tsu.match(/\b(10|[0-9])\b/) || [])[1];
       return ferr('registrar_feedback', { curso: c0.titulo, momento: 'espontaneo', nps: nota !== undefined ? Number(nota) : undefined, sentimento: /ruim|difícil|dificil|travei|não gostei|nao gostei|faltou/.test(tsu) ? 'negativo' : /amei|gostei|ótimo|otimo|top|bom/.test(tsu) ? 'positivo' : 'neutro', comentario: tsu.slice(0, 200), faltou: /faltou|senti falta/.test(tsu) ? tsu.slice(0, 200) : '' });
     }
     if (papel === 'consultor' && !(Array.isArray(ult.content) && ult.content[0] && ult.content[0].type === 'tool_result')) {
       var tc = textoDe(ult);
       if (/senha|acesso|pagamento|reembols|cancel/.test(tc)) return ferr('transferir', { equipe: 'suporte', resumo: 'Aluno com problema de acesso ou pagamento: ' + tc.slice(0, 120) });
-      if (/receber esta conversa/.test(tc)) return tx('Oi! Aqui é a ' + nome + ', consultora da BRASA. Em que parte do método você travou?');
+      if (/receber esta conversa/.test(tc)) return tx('Oi! Aqui é a ' + nome + ', consultora do BRASA. Em que parte do método você travou?');
       if (tc.length > 3) return ferr('buscar_nas_aulas', { pergunta: tc.slice(0, 80) });
     }
     if (Array.isArray(ult.content) && ult.content[0] && ult.content[0].type === 'tool_result') {
@@ -162,7 +162,7 @@
     if (/parcel|garantia|certificado|acesso|como funciona/.test(t)) return ferr('detalhes_do_curso', { curso: c0.slug });
     if (/depois|vou ver|pensar|retorno/.test(t)) return resp([{ type: 'tool_use', id: 'tu_r' + Date.now(), name: 'agendar_retorno', input: { horas: 6, motivo: 'ver se decidiu sobre o ' + c0.titulo } }], 'tool_use');
     if (/obrigad|valeu|^ok$|beleza/.test(t)) return tx('Imagina' + (cli ? ', ' + cli : '') + '! Qualquer coisa é só chamar.');
-    return tx('Oi' + (cli ? ', ' + cli : '') + '! Aqui é a ' + nome + ', da BRASA.\n\nMe conta: o que você quer destravar agora? Assim eu te indico o caminho certo, tipo o ' + c0.titulo + '.');
+    return tx('Oi' + (cli ? ', ' + cli : '') + '! Aqui é a ' + nome + ', do BRASA.\n\nMe conta: o que você quer destravar agora? Assim eu te indico o caminho certo, tipo o ' + c0.titulo + '.');
   }
 
   function carregar() {
@@ -282,7 +282,7 @@
   function semearDemo() {
     L = PrumoLogica(P);
     P.salvarConfig({
-      NOME: 'BRASA CRM', SLOGAN: 'O comercial da BRASA', COR_PRIMARIA: '#E2A72E', COR_DESTAQUE: '#C9592F', CONFIGURADO: 'SIM', SEGMENTO: 'brasa',
+      NOME: 'BRASA CRM', SLOGAN: 'O comercial do BRASA', COR_PRIMARIA: '#E2A72E', COR_DESTAQUE: '#C9592F', CONFIGURADO: 'SIM', SEGMENTO: 'brasa',
       WA_PROVEDOR: 'evolution', EVOLUTION_URL: 'https://evolution.demo', EVOLUTION_APIKEY: 'demo', EVOLUTION_INSTANCIA: 'demo',
       HORARIO_INICIO: '00:00', HORARIO_FIM: '23:59', DIAS_ENVIO: '0,1,2,3,4,5,6',
       CAMPOS_PERSONALIZADOS: JSON.stringify([{ chave: 'curso', rotulo: 'Curso', tipo: 'texto' }, { chave: 'situacao', rotulo: 'Situação', tipo: 'texto' }]),
@@ -365,7 +365,7 @@
         [['in', 'O acesso ao curso é vitalício?'], ['out', 'É sim, e as atualizações entram sem custo. Quer o link?'], ['in', 'Vou ver e volto a falar']].forEach(function (cv, k) {
           t('Mensagens').push(limpa({ id: 'MV' + i + '_' + k, contato_id: c.id, direcao: cv[0], tipo: 'texto', texto: cv[1], status: cv[0] === 'in' ? 'recebida' : 'enviada', usuario_id: cv[0] === 'out' ? 'U1' : '', origem: cv[0] === 'out' ? 'manual' : 'whatsapp', criado_em: iso(new Date(velho.getTime() + k * 600000)), canal: 'whatsapp' }));
         });
-        t('Historico').push(limpa({ id: 'HV' + i, data: iso(velho), contato_id: c.id, negocio_id: '', usuario_nome: 'Sistema', acao: 'contato_criado', detalhe: 'Chegou pela BRASA' }));
+        t('Historico').push(limpa({ id: 'HV' + i, data: iso(velho), contato_id: c.id, negocio_id: '', usuario_nome: 'Sistema', acao: 'contato_criado', detalhe: 'Chegou pelo BRASA' }));
       }
     });
     var hoje = iso(new Date()).slice(0, 10);
@@ -380,15 +380,15 @@
     ]);
     P.inserir('Campanhas', {
       id: 'D1', nome: 'Estreia do Funil Perpétuo', destino: 'contatos', filtro: JSON.stringify({ tags: ['Aluno'] }), grupos: '[]',
-      texto: '{Oi|Olá} {primeiro_nome}! O Funil Perpétuo estreou na BRASA e quem já é aluno entra com 20% de desconto até domingo. Responda QUERO para receber o link.',
+      texto: '{Oi|Olá} {primeiro_nome}! O Funil Perpétuo estreou no BRASA e quem já é aluno entra com 20% de desconto até domingo. Responda QUERO para receber o link.',
       velocidade: 'normal', status: 'concluida', total: '9', enviados: '9', erros: '0', respostas: '4', criado_por: 'Dhione Cambraia',
       criado_em: iso(new Date(agora - 5 * 86400000)), iniciada_em: iso(new Date(agora - 5 * 86400000)), concluida_em: iso(new Date(agora - 5 * 86400000 + 900000))
     });
     // e-mail marketing de exemplo
-    var blocos = JSON.stringify([{ tipo: 'titulo', texto: '{primeiro_nome}, seu próximo curso começa aqui' }, { tipo: 'texto', texto: 'Quem já é aluno da BRASA entra no *Funil Perpétuo* com *20% de desconto* até domingo.\n\nSão quatro temporadas para montar o produto que vende todo dia, sem lançamento.' }, { tipo: 'botao', texto: 'Quero agendar', url: 'https://exemplo.com.br/agendar' }, { tipo: 'texto', texto: 'Qualquer dúvida, é só responder este e-mail.' }]);
+    var blocos = JSON.stringify([{ tipo: 'titulo', texto: '{primeiro_nome}, seu próximo curso começa aqui' }, { tipo: 'texto', texto: 'Quem já é aluno do BRASA entra no *Funil Perpétuo* com *20% de desconto* até domingo.\n\nSão quatro temporadas para montar o produto que vende todo dia, sem lançamento.' }, { tipo: 'botao', texto: 'Quero agendar', url: 'https://exemplo.com.br/agendar' }, { tipo: 'texto', texto: 'Qualquer dúvida, é só responder este e-mail.' }]);
     P.inserirVarios('Emails', [
       { id: 'EM1', nome: 'Estreia do Funil Perpétuo', tipo: 'campanha', assunto: '{primeiro_nome}, 20% no Funil Perpétuo', assunto_b: 'Estreou: o curso que vende todo dia', preheader: 'Só para quem já é aluno', blocos: blocos, filtro: '{}', status: 'concluida', total: '30', enviados: '30', enviados_b: '15', aberturas: '17', aberturas_b: '10', cliques: '6', descadastros: '1', erros: '0', criado_por: 'Dhione Cambraia', criado_em: iso(new Date(agora - 6 * 86400000)), iniciada_em: iso(new Date(agora - 6 * 86400000)), concluida_em: iso(new Date(agora - 6 * 86400000 + 3600000)) },
-      { id: 'EM2', nome: 'Boas-vindas por e-mail', tipo: 'automacao', assunto: 'Bem-vindo(a) à BRASA, {primeiro_nome}', preheader: 'Tudo o que você precisa saber', blocos: JSON.stringify([{ tipo: 'titulo', texto: 'Que bom ter você aqui, {primeiro_nome}!' }, { tipo: 'texto', texto: 'Separamos nossos tratamentos mais procurados para você conhecer.' }, { tipo: 'botao', texto: 'Ver tratamentos', url: 'https://exemplo.com.br/tratamentos' }]), filtro: '{}', status: 'ativo', total: '0', enviados: '0', aberturas: '0', cliques: '0', descadastros: '0', erros: '0', criado_por: 'Dhione Cambraia', criado_em: P.agora() }
+      { id: 'EM2', nome: 'Boas-vindas por e-mail', tipo: 'automacao', assunto: 'Bem-vindo(a) ao BRASA, {primeiro_nome}', preheader: 'Tudo o que você precisa saber', blocos: JSON.stringify([{ tipo: 'titulo', texto: 'Que bom ter você aqui, {primeiro_nome}!' }, { tipo: 'texto', texto: 'Separamos nossos tratamentos mais procurados para você conhecer.' }, { tipo: 'botao', texto: 'Ver tratamentos', url: 'https://exemplo.com.br/tratamentos' }]), filtro: '{}', status: 'ativo', total: '0', enviados: '0', aberturas: '0', cliques: '0', descadastros: '0', erros: '0', criado_por: 'Dhione Cambraia', criado_em: P.agora() }
     ]);
     P.inserir('Automacoes', { id: 'A9', nome: 'Boas-vindas por e-mail para lead do site', ativo: 'SIM', gatilho: JSON.stringify({ tipo: 'webhook', origem: '' }), passos: JSON.stringify([{ id: 'e1', tipo: 'email', email_id: 'EM2' }, { id: 'e2', tipo: 'esperar', valor: 2, unidade: 'dias' }, { id: 'e3', tipo: 'condicao', se: 'email', op: 'nao_abriu', valor: 'EM2', sim: 'e4', nao: 'fim' }, { id: 'e4', tipo: 'mensagem', texto: 'Oi {primeiro_nome}! Te mandei um e-mail com nossos tratamentos. Quer que eu te mande por aqui?' }]), uma_vez: 'SIM', disparos: '0', concluidas: '0', criado_em: P.agora(), atualizado_em: P.agora() });
     // financeiro: pacotes parcelados, pagos, em aberto, atrasados e um reembolso
@@ -474,7 +474,7 @@
       });
     },
     /** Simula uma mensagem chegando pelo WhatsApp (botão na tela de conversas). */
-    /** Simula um aluno escrevendo no chat da área do aluno da BRASA. */
+    /** Simula um aluno escrevendo no chat da área do aluno do BRASA. */
     simularAluno: function (email, nome, texto) { L.receberWebhook({ src: 'vendas', k: db.cfg.VENDAS_CHAVE, fonte: 'brasa' }, { plataforma: 'BRASA', evento: 'chat_aluno', email: email, nome: nome, texto: texto, msg_id: 'g' + Date.now() }); },
     simularEntrada: function (telefone, nome, texto) { L.receber({ telefone: telefone, nome: nome, texto: texto, tipo: 'texto', wa_id: 'SIM' + Date.now() }); },
     resetar: function () { localStorage.removeItem(CHAVE); location.reload(); }

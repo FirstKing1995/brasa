@@ -661,20 +661,20 @@
         <div class="dash-grid">
           <div class="dash-col">
             <section class="panel dash-chart">${panelHead('Investimento por dia', '', 'Valor usado nos anúncios da Meta')}<div id="ads-spend"></div></section>
-            <section class="panel dash-chart">${panelHead('Faturamento dos anúncios por dia', '', 'Vendas aprovadas na BRASA vindas de anúncios')}<div id="ads-rev"></div></section>
+            <section class="panel dash-chart">${panelHead('Faturamento dos anúncios por dia', '', 'Vendas aprovadas no BRASA vindas de anúncios')}<div id="ads-rev"></div></section>
           </div>
           <div class="dash-col">
             <section class="panel">${panelHead('Funil', '', 'Do anúncio até a venda')}
-              <ul class="slist">${[['Impressões', k.impressions], ['Cliques no link', k.link_clicks], ['Visitas à página (Meta)', k.meta_lp_views], ['Visitas à página (BRASA)', k.lp_views], ['Checkouts iniciados (Meta)', k.meta_checkouts], ['Vendas pela Meta', k.meta_purchases], ['Vendas reais na BRASA', k.sales]].map(function (f) {
+              <ul class="slist">${[['Impressões', k.impressions], ['Cliques no link', k.link_clicks], ['Visitas à página (Meta)', k.meta_lp_views], ['Visitas à página (BRASA)', k.lp_views], ['Checkouts iniciados (Meta)', k.meta_checkouts], ['Vendas pela Meta', k.meta_purchases], ['Vendas reais no BRASA', k.sales]].map(function (f) {
                 return H`<li class="slist__item" style="cursor:default"><span class="min0 grow">${f[0]}</span><b class="t-num">${int(f[1])}</b></li>`;
               })}</ul>
-              <p class="t-xs t-faint" style="margin:8px 0 0">A Meta atribui vendas pelo pixel (inclui quem viu e comprou depois). A BRASA conta só vendas aprovadas com UTM de anúncio. Compare os dois. ROAS da Meta: ${x2(k.meta_roas)}.</p>
+              <p class="t-xs t-faint" style="margin:8px 0 0">A Meta atribui vendas pelo pixel (inclui quem viu e comprou depois). O BRASA conta só vendas aprovadas com UTM de anúncio. Compare os dois. ROAS da Meta: ${x2(k.meta_roas)}.</p>
             </section>
             <section class="panel">${panelHead('De onde vieram as vendas')}
               ${(d.sources || []).length ? H`<ol class="toplist">${d.sources.map(function (s, i) { return H`<li><span class="toplist__pos t-num">${i + 1}</span><div class="min0 grow"><b>${s.name}</b><div class="t-xs t-faint">${plural(s.sales, 'venda', 'vendas')}</div></div><div class="t-num toplist__val">${moneyK(s.revenue)}</div></li>`; })}</ol>` : emptyState('Sem vendas no período', '', '', 'cart')}
             </section>
             <section class="panel">${panelHead('Parâmetros de URL para os anúncios')}
-              <p class="t-sm" style="margin:0 0 8px">Cole em <b>Parâmetros de URL</b> de cada anúncio na Meta. É assim que a BRASA sabe de qual campanha e anúncio veio cada venda.</p>
+              <p class="t-sm" style="margin:0 0 8px">Cole em <b>Parâmetros de URL</b> de cada anúncio na Meta. É assim que o BRASA sabe de qual campanha e anúncio veio cada venda.</p>
               <code class="t-xs" style="display:block;word-break:break-all;padding:8px;border-radius:8px;background:rgba(255,255,255,.05)">${st.utm}</code>
               <div style="margin-top:8px"><button class="btn btn--ghost btn--sm" type="button" data-act="copy-utm">${ic('copy')}Copiar</button></div>
               <p class="t-xs t-faint" style="margin:8px 0 0">${st.last_sync ? 'Última atualização da Meta: ' + B.fmt.datetime(st.last_sync) + '. Atualiza sozinho a cada 6 horas.' : 'Ainda não houve atualização da Meta.'}</p>

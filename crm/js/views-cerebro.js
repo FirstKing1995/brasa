@@ -1,6 +1,6 @@
 /* ==========================================================================
    BRASA CRM — Cérebros: o do cliente (um perfil por pessoa, com tudo o que
-   sabemos) e o da BRASA (tudo o que a empresa tem, cria, publica e vende).
+   sabemos) e o do BRASA (tudo o que a empresa tem, cria, publica e vende).
    ========================================================================== */
 (function () {
   'use strict';
@@ -12,7 +12,7 @@
   C.views.cerebro = {
     titulo: 'Cérebros',
     render: function (el) {
-      el.innerHTML = '<div class="abas" style="margin-bottom:16px">' + [['clientes', 'Cérebro do cliente'], ['brasa', 'Cérebro da BRASA']].map(function (a) { return '<button data-cab="' + a[0] + '" class="' + (aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>' +
+      el.innerHTML = '<div class="abas" style="margin-bottom:16px">' + [['clientes', 'Cérebro do cliente'], ['brasa', 'Cérebro do BRASA']].map(function (a) { return '<button data-cab="' + a[0] + '" class="' + (aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>' +
         '<div id="cb-raiz"><div style="text-align:center;padding:50px"><span class="spin" style="color:var(--pri)"></span></div></div>';
       C.$$('[data-cab]', el).forEach(function (b) { b.onclick = function () { aba = b.dataset.cab; busca = ''; C.render(); }; });
       carregar();
@@ -83,16 +83,16 @@
     }).catch(function (e) { C.toast(e.message, 'erro'); });
   }
 
-  /* -------------------------------------------------- cérebro da BRASA */
+  /* -------------------------------------------------- cérebro do BRASA */
   function pintarBrasa() {
     var r = C.$('#cb-raiz'), d = dados;
     var tipos = Object.keys(d.tipos);
-    var h = '<p class="muted small" style="margin:0 0 12px">Tudo o que a BRASA tem, cria, publica e vende. Os atendentes consultam aqui antes de responder e o Marketing usa para criar. Produtos da BRASA, posts e documentos entram sozinhos (a cada 6 horas); o resto você anota. Última atualização: ' + (d.sincronizado ? dataBr(d.sincronizado) + ' ' + d.sincronizado.slice(11, 16) : 'ainda não') + '.</p>' +
+    var h = '<p class="muted small" style="margin:0 0 12px">Tudo o que o BRASA tem, cria, publica e vende. Os atendentes consultam aqui antes de responder e o Marketing usa para criar. Produtos do BRASA, posts e documentos entram sozinhos (a cada 6 horas); o resto você anota. Última atualização: ' + (d.sincronizado ? dataBr(d.sincronizado) + ' ' + d.sincronizado.slice(11, 16) : 'ainda não') + '.</p>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn peq ' + (!tipoF ? 'pri' : '') + '" data-tf="">Tudo</button>' + tipos.filter(function (k) { return d.contagem[k]; }).map(function (k) { return '<button class="btn peq ' + (tipoF === k ? 'pri' : '') + '" data-tf="' + k + '">' + esc(d.tipos[k]) + ' (' + d.contagem[k] + ')</button>'; }).join('') + '</div>' +
       barra('Buscar no cérebro', '<button class="btn" id="ce-sync">' + ic('atualizar') + ' Atualizar agora</button><button class="btn pri" id="ce-novo">' + ic('plus') + ' Anotar</button>');
     h += d.itens.length ? '<div style="display:grid;gap:8px">' + d.itens.map(function (x) {
       return '<button class="card card-pad" data-ce="' + esc(x.id) + '" style="text-align:left;cursor:pointer"><div class="small muted">' + esc(d.tipos[x.tipo] || x.tipo) + ' · ' + (x.fonte === 'manual' ? 'anotado' : 'automático') + '</div><b>' + esc(x.titulo) + '</b><div class="small" style="margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(x.texto) + '</div></button>';
-    }).join('') + '</div>' : '<p class="muted">Nada aqui ainda. Clique em "Atualizar agora" para puxar os produtos da BRASA, os posts e os documentos.</p>';
+    }).join('') + '</div>' : '<p class="muted">Nada aqui ainda. Clique em "Atualizar agora" para puxar os produtos do BRASA, os posts e os documentos.</p>';
     r.innerHTML = h;
     ligarBusca();
     C.$$('[data-tf]', r).forEach(function (b) { b.onclick = function () { tipoF = b.dataset.tf; carregar(); }; });
@@ -102,7 +102,7 @@
   }
   function editar(x) {
     var d = dados;
-    C.modal({ titulo: x.id ? x.titulo : 'Anotar no cérebro da BRASA', tamanho: 'largo',
+    C.modal({ titulo: x.id ? x.titulo : 'Anotar no cérebro do BRASA', tamanho: 'largo',
       corpo: (x.fonte && x.fonte !== 'manual' ? '<div class="aviso" style="margin-bottom:12px">' + ic('info') + '<div>Este item vem sozinho do sistema e é atualizado a cada 6 horas. Edite na origem (BRASA, Conteúdo ou Escritório).</div></div>' : '') +
         '<div class="grid-2"><div class="campo"><label>Tipo</label><select class="inp" id="ce-tipo">' + Object.keys(d.tipos).map(function (k) { return '<option value="' + k + '"' + (x.tipo === k ? ' selected' : '') + '>' + esc(d.tipos[k]) + '</option>'; }).join('') + '</select></div>' +
         '<div class="campo"><label>Link (opcional)</label><input class="inp" id="ce-link" value="' + esc(x.link) + '" placeholder="https://"></div></div>' +
