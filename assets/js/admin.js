@@ -2501,11 +2501,11 @@
       var m = B.modal({
         title: 'Liberar acesso',
         body: String(H`<form class="stack" style="--gap:14px" novalidate>
-          <p class="t-sm t-muted">Dê acesso a um curso sem cobrança: bônus, parceria, troca por reembolso. Se a pessoa ainda não tem conta, criamos uma e enviamos o link para ela criar a senha.</p>
+          <p class="t-sm t-muted">Dê acesso sem cobrança a um curso, jogo, livro ou sistema: bônus, parceria, teste. Num sistema por assinatura (como o Agenda Studio), vira cortesia: a pessoa usa sem pagar e o painel mostra "Cortesia do Brasa". Se a pessoa ainda não tem conta, criamos uma e enviamos o link para ela criar a senha.</p>
           ${fld({ l: 'E-mail', n: 'email', t: 'email', req: true, ph: 'pessoa@email.com', attrs: 'autocomplete="off" inputmode="email"' })}
           ${fld({ l: 'Nome', n: 'name', ph: 'Como a pessoa quer ser chamada', attrs: 'autocomplete="off"' })}
           ${fld({ l: 'Curso', n: 'course_id', t: 'select', v: F.course, opts: cs.map(function (c) { return [c.id, c.title]; }) })}
-          ${fld({ l: 'Dias de acesso', n: 'days', t: 'number', ph: '0', post: 'dias', attrs: 'min="0" max="3650" step="1" inputmode="numeric"', hint: 'Vazio ou zero segue o prazo do curso (vitalício, se ele for assim).' })}
+          ${fld({ l: 'Dias de acesso', n: 'days', t: 'number', ph: '0', post: 'dias', attrs: 'min="0" max="3650" step="1" inputmode="numeric"', hint: 'Vazio ou zero segue o prazo do produto (num sistema, para sempre). Com dias, a cortesia acaba sozinha.' })}
           ${sw({ l: 'Avisar a pessoa por e-mail', n: 'notify', v: true, hint: 'Envia o acesso, ou o link para criar a senha.' })}
         </form>`),
         actions: [{ label: 'Cancelar' }, {

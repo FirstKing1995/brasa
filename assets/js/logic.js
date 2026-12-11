@@ -3067,6 +3067,11 @@ var BrasaLogic = (function () {
       l.sort(function (a, b) { return b.created_at - a.created_at; });
       return l[0] || null;
     }
+    function courtesyOut(en, c) {
+      return { id: en.id, product: c.slug, title: c.title, plan: 'cortesia', plan_name: 'Cortesia', cycle: '', price: 0,
+        status: 'courtesy', access: true, until: en.expires_at || 0, trial_ends: 0, period_end: en.expires_at || 0,
+        method: '', card_auto: false, founder: false, created_at: en.created_at };
+    }
     function subOut(s, c) {
       var st = subState(s), p = c ? planOf(c, s.plan) : null;
       return {
@@ -3236,7 +3241,13 @@ var BrasaLogic = (function () {
     function productAccess(u, c) {
       if (!c) return { access: true };
       if (hasRole(u, 'admin')) return { access: true, admin: true };
-      if (c.billing === 'subscription') { var s = subOf(u.id, c.id); return { access: subState(s).access, sub: s ? subOut(s, c) : null }; }
+      if (c.billing === 'subscription') {
+        var s = subOf(u.id, c.id), st = subState(s);
+        // Cortesia: acesso liberado pelo admin ("Liberar acesso") vale como assinatura sem cobrança.
+        // Dias vazios ou zero = para sempre. Só entra quando não há assinatura dando acesso.
+        if (!st.access) { var en = owns(u.id, c.id); if (en && en.source === 'manual') return { access: true, courtesy: true, sub: courtesyOut(en, c) }; }
+        return { access: st.access, sub: s ? subOut(s, c) : null };
+      }
       return { access: !!owns(u.id, c.id) };
     }
     A.accountPass = function (req) {
