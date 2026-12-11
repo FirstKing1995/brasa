@@ -63,7 +63,7 @@
     '.bcx input:focus{outline:2px solid #e2a72e;outline-offset:1px}.bcx__b{display:block;width:100%;margin-top:16px;padding:12px;border:0;border-radius:6px;background:#e2a72e;color:#1a1206;font-family:inherit;font-weight:700;font-size:15px;line-height:1.2;cursor:pointer;text-align:center;text-decoration:none}' +
     '.bcx__b[disabled]{opacity:.6;cursor:wait}.bcx__l{background:none;border:0;color:#f4c55a;font:inherit;font-size:13px;cursor:pointer;padding:0;text-decoration:underline}' +
     '.bcx__r{display:flex;justify-content:space-between;gap:10px;margin-top:14px;flex-wrap:wrap}.bcx__e{color:#ff9b7a;font-size:13px;min-height:18px;margin-top:10px}' +
-    '.bcx__n{font-size:12px;color:#8f826b;margin-top:16px}.bct{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483001;background:#1a1209;color:#f0e6d2;border:1px solid #e2a72e;border-radius:8px;padding:12px 16px;max-width:92vw;font:14px/1.4 system-ui,sans-serif}';
+    '.bcx__n{font-size:12px;color:#8f826b;margin-top:16px}.bcx__n a{color:#e2a72e}.bct{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483001;background:#1a1209;color:#f0e6d2;border:1px solid #e2a72e;border-radius:8px;padding:12px 16px;max-width:92vw;font:14px/1.4 system-ui,sans-serif}';
   function estilo() { if (d.getElementById('bcx-css')) return; var s = d.createElement('style'); s.id = 'bcx-css'; s.textContent = CSS; d.head.appendChild(s); }
   function toast(t) { estilo(); var e = d.createElement('div'); e.className = 'bct'; e.textContent = t; d.body.appendChild(e); setTimeout(function () { e.remove(); }, 6500); }
 
@@ -96,7 +96,7 @@
             '<a class="bcx__b" href="' + esc(LOJA + '#/assinatura/' + encodeURIComponent(PRODUTO)) + '">' + (st ? 'Escolher o plano' : 'Começar o teste grátis') + '</a>' +
             '<div class="bcx__r"><button class="bcx__l" data-m="trocar">Entrar com outra conta</button></div>';
         }
-        h += '<div class="bcx__n">Conta BRASA · seus dados ficam protegidos e você pode pedir para apagar quando quiser.</div></div>';
+        h += '<div class="bcx__n">Ao continuar, você aceita os <a href="https://obrasa.com.br/termos.html" target="_blank" rel="noopener">Termos de uso</a> e a <a href="https://obrasa.com.br/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a> do Brasa. Você pode pedir para apagar os seus dados quando quiser.</div></div>';
         veu.innerHTML = h;
         var f = veu.querySelector('form'), i = f && f.querySelector('input:not([value]),input[value=""]');
         if (i) setTimeout(function () { i.focus(); }, 30);

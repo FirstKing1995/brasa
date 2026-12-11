@@ -83,8 +83,8 @@ var BrasaLogic = (function () {
     email_sender_name: 'BRASA',
     admin_email: '',
     checkout_cpf: 'optional',
-    terms_url: '',
-    privacy_url: '',
+    terms_url: 'https://obrasa.com.br/termos.html',
+    privacy_url: 'https://obrasa.com.br/privacidade.html',
     affiliate_program: true,
     aff_default_commission: 40,
     aff_default_cookie_days: 60,
@@ -3253,6 +3253,30 @@ var BrasaLogic = (function () {
       return Object.assign({ valid: true, user: { id: u.id, name: u.name, first_name: firstName(u.name), email: u.email, phone: u.phone }, product: slug, expires_at: p.e }, a);
     };
 
+    /* ---------- motor dos sistemas: o servidor do produto pergunta se o dono está em dia ----------
+       A chave nasce aqui e o servidor do Brasa grava num arquivo do Drive do dono (env.shareMotorKey);
+       os motores dos sistemas, na mesma conta Google, leem de lá. Ninguém precisa copiar a chave. */
+    function motorKey() {
+      var k = env.secret('MOTOR_KEY');
+      if (!k) { k = rand(48); env.setSecret('MOTOR_KEY', k); env.setSecret('MOTOR_KEY_SHARED', ''); }
+      if (env.shareMotorKey && env.secret('MOTOR_KEY_SHARED') !== k.slice(0, 6)) {
+        try { env.shareMotorKey(k); env.setSecret('MOTOR_KEY_SHARED', k.slice(0, 6)); } catch (e) { /* tenta de novo na próxima */ }
+      }
+      return k;
+    }
+    A.accountAccess = function (req) {
+      var k = motorKey(), got = String(req.key || '');
+      var same = got.length === k.length;
+      for (var i = 0; same && i < k.length; i++) if (k.charCodeAt(i) !== got.charCodeAt(i)) same = false;
+      need(same, 'Chave do motor inválida.', 'FORBIDDEN');
+      var c = idx().bySlug[trim(req.product)];
+      need(c, 'Produto não encontrado.', 'NOT_FOUND');
+      var u = T('Users').get(trim(req.user_id));
+      if (!u || u.status === 'blocked') return { access: false, sub: null };
+      var a = productAccess(u, c);
+      return { access: !!a.access, admin: !!a.admin, sub: a.sub || null };
+    };
+
     /* ---------- jogos: loja, biblioteca e passe de acesso ----------
        A loja (jogos.html) é pública. "Jogar" pede um passe: um texto assinado com o segredo do BRASA
        que diz "este cliente tem este jogo até tal dia". O jogo (em outro endereço) manda o passe para
@@ -3730,6 +3754,7 @@ var BrasaLogic = (function () {
     }
 
     function hourly() {
+      try { motorKey(); } catch (e) { /* sem Drive agora */ }
       var conf = cfg(), t = now(), res = { checked: 0, approved: 0, recovery: 0 };
       T('Orders').where(function (o) { return (o.status === 'pending' || o.status === 'expired') && t - o.created_at < 3 * DAY; }).forEach(function (o) {
         try {
