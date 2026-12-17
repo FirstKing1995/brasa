@@ -83,6 +83,7 @@
     if (ADSENSE_TESTE) s.setAttribute('data-adbreak-test', 'on');
     document.head.appendChild(s);
     window.adsbygoogle = window.adsbygoogle || [];
+    window.adsbygoogle.requestNonPersonalizedAds = 1; // jogos: anúncio não personalizado para todos (ECA Digital)
     window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
     window.adConfig({ preloadAdBreaks: 'on', sound: 'on' });
     google = true;
