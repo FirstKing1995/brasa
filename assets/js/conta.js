@@ -7,6 +7,7 @@
      BrasaConta.conferir()      // confere de novo no BRASA (Promise)
      BrasaConta.passe()         // texto que o servidor do produto confere com a ação accountCheck
      BrasaConta.sair()
+     BrasaConta.entrar({ titulo, texto, fechar: true })   // tela opcional com "Agora não" (devolve null se fechar)
    O produto nunca vê a senha: a tela de entrar conversa direto com o BRASA e guarda só um passe
    que vale para este produto por 30 dias. Com ?demo=1 (ou data-demo) entra uma conta de demonstração. */
 (function (w, d) {
@@ -76,7 +77,7 @@
       function fim(s) { veu.remove(); resolve(s); }
       function pinta() {
         var h = '<div class="bcx__c"><div class="bcx__m">BRASA</div>';
-        if (modo === 'entrar') h += '<h2>Entre para usar ' + esc(NOME) + '</h2><p>Use o e-mail e a senha da sua conta BRASA. A mesma conta vale em todos os jogos e sistemas.</p>' +
+        if (modo === 'entrar') h += '<h2>' + esc(opts.titulo || 'Entre para usar ' + NOME) + '</h2><p>' + esc(opts.texto || 'Use o e-mail e a senha da sua conta BRASA. A mesma conta vale em todos os jogos e sistemas.') + '</p>' +
           '<form data-f="entrar"><label>E-mail</label><input name="email" type="email" autocomplete="email" required value="' + esc(email) + '"><label>Senha</label><input name="password" type="password" autocomplete="current-password" required>' +
           '<div class="bcx__e"></div><button class="bcx__b">Entrar</button></form><div class="bcx__r"><button class="bcx__l" data-m="criar">Criar conta grátis</button><button class="bcx__l" data-m="esqueci">Esqueci minha senha</button></div>';
         if (modo === 'criar') h += '<h2>Crie a sua conta BRASA</h2><p>Leva um minuto. Com ela você entra em ' + esc(NOME) + ' e em tudo do BRASA.</p>' +
@@ -96,6 +97,7 @@
             '<a class="bcx__b" href="' + esc(LOJA + '#/assinatura/' + encodeURIComponent(PRODUTO)) + '">' + (st ? 'Escolher o plano' : 'Começar o teste grátis') + '</a>' +
             '<div class="bcx__r"><button class="bcx__l" data-m="trocar">Entrar com outra conta</button></div>';
         }
+        if (opts.fechar) h += '<div class="bcx__r"><button class="bcx__l" data-m="fechar">' + esc(opts.fechar === true ? 'Agora não' : opts.fechar) + '</button></div>';
         h += '<div class="bcx__n">Ao continuar, você aceita os <a href="https://obrasa.com.br/termos.html" target="_blank" rel="noopener">Termos de uso</a> e a <a href="https://obrasa.com.br/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a> do Brasa. Você pode pedir para apagar os seus dados quando quiser.</div></div>';
         veu.innerHTML = h;
         var f = veu.querySelector('form'), i = f && f.querySelector('input:not([value]),input[value=""]');
@@ -106,6 +108,7 @@
         var m = ev.target.getAttribute && ev.target.getAttribute('data-m');
         if (!m) return;
         ev.preventDefault();
+        if (m === 'fechar') { fim(null); return; }
         var inp = veu.querySelector('input[name=email]'); if (inp) email = inp.value.trim();
         if (m === 'trocar') { sair(); modo = 'entrar'; } else modo = m;
         pinta();
@@ -145,7 +148,7 @@
   }
 
   w.BrasaConta = {
-    produto: PRODUTO, exigir: exigir, sessao: sessao, conferir: conferir, sair: sair, entrar: function () { return tela(); },
+    produto: PRODUTO, exigir: exigir, sessao: sessao, conferir: conferir, sair: sair, entrar: function (o) { return tela(o); },
     passe: function () { var s = sessao(); return s ? s.pass : ''; }, demo: DEMO
   };
 })(window, document);

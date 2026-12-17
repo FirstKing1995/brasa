@@ -48,6 +48,8 @@ var BrasaLogic = (function () {
     Offers: ['id', 'created_at', 'code', 'seller_id', 'lead_id', 'course_id', 'email', 'price', 'expires_at', 'max_uses', 'uses', 'order_id', 'note'],
     Intents: ['id', 'ts', 'course_id', 'name', 'email', 'phone', 'aff_code', 'src', 'done'],
     CrmOutbox: ['id', 'ts', 'event', 'payload', 'tries', 'last_error', 'sent_at'],
+    GameSaves: ['id', 'created_at', 'updated_at', 'user_id', 'product', 'data'],
+    GameScores: ['id', 'created_at', 'updated_at', 'user_id', 'product', 'board', 'name', 'score', 'detail', 'team'],
     Subscriptions: ['id', 'created_at', 'updated_at', 'user_id', 'email', 'name', 'course_id', 'plan', 'cycle', 'price', 'status', 'trial_ends', 'period_end', 'method', 'mp_preapproval_id', 'last_paid_at', 'canceled_at', 'founder', 'notified', 'addons', 'tenant']
   };
   var NUM = {};
@@ -55,6 +57,7 @@ var BrasaLogic = (function () {
     'aff_commission', 'aff_cookie_days', 'lp_updated_at', 'ads_updated_at', 'scarcity_until', 'release_days', 'release_at', 'duration_min', 'xp',
     'expires_at', 'position', 'completed_at', 'discount', 'amount', 'installments', 'fee', 'net', 'commission', 'ts', 'value',
     'max_uses', 'uses', 'hours', 'streak', 'last_seen', 'reset_exp', 'count', 'checked_at', 'seller_commission', 'seller_max_discount', 'bump_price', 'upsell_price', 'upsell_minutes', 'bump_amount', 'starts_at', 'ends_at', 'priority', 'clicks', 'next_at', 'last_at', 'released_at', 'tries', 'sent_at', 'spend', 'impressions', 'reach', 'link_clicks', 'lp_views', 'checkouts', 'purchases', 'purchase_value', 'bump_support_months', 'support_until'].forEach(function (k) { NUM[k] = 1; });
+  NUM.score = 1;
   var BOOL = {};
   ['featured', 'show_title', 'free_preview', 'aff_enabled', 'aff_auto', 'active', 'liked', 'read_admin', 'read_user', 'recovery_sent', 'capi_sent', 'bump_enabled', 'upsell_enabled', 'done', 'founder'].forEach(function (k) { BOOL[k] = 1; });
   var ID_PREFIX = { Users: 'u', Courses: 'c', Seasons: 's', Lessons: 'l', Enrollments: 'e', Progress: 'p', Orders: 'o', Affiliations: 'a', Clicks: 'k', Commissions: 'm', Payouts: 'y', Coupons: 'q', Messages: 'g', Certificates: 'x', Logs: 'z', Templates: 't', Emails: 'w', Banners: 'b', Leads: 'd', Activities: 'v', Offers: 'f', Intents: 'i', AdStats: 'n', Subscriptions: 'r' };
@@ -3340,6 +3343,61 @@ var BrasaLogic = (function () {
       var u = p && p.g === c.id ? T('Users').get(p.u) : null;
       if (!u || tokenKey(u) !== p.k || !canPlay(u, c)) return Object.assign(base, { access: false });
       return Object.assign(base, { access: true, name: firstName(u.name), expires_at: p.e });
+    };
+    /* ---------- jogos grátis: progresso salvo na conta e ranking ----------
+       O jogo manda o passe da conta única (accountPass, com o slug do jogo). O progresso é um texto
+       do próprio jogo (até 45 mil caracteres, o limite de uma célula). O ranking guarda o melhor
+       resultado de cada conta em cada quadro (ex.: solo, equipe) e é público. */
+    function gameUser(req) {
+      var p = readAccountPass(req.pass), slug = trim(req.product);
+      var u = p ? T('Users').get(p.u) : null;
+      need(u && u.status !== 'blocked' && tokenKey(u) === p.k && p.p === slug, 'Entre de novo na sua conta Brasa.', 'AUTH');
+      var c = idx().bySlug[slug];
+      need(c && c.kind === 'game', 'Jogo não encontrado.', 'NOT_FOUND');
+      return u;
+    }
+    A.gameSave = function (req) {
+      var u = gameUser(req), slug = trim(req.product), data = typeof req.data === 'string' ? req.data : JSON.stringify(req.data || null);
+      need(data.length <= 45000, 'O progresso ficou grande demais para salvar.');
+      rateLimit('gsave:' + u.id, 20, 60);
+      var cur = T('GameSaves').find(function (x) { return x.user_id === u.id && x.product === slug; });
+      if (cur) T('GameSaves').update(cur.id, { data: data, updated_at: now() });
+      else T('GameSaves').insert({ user_id: u.id, product: slug, data: data });
+      return { saved_at: now() };
+    };
+    A.gameLoad = function (req) {
+      var u = gameUser(req), slug = trim(req.product);
+      var cur = T('GameSaves').find(function (x) { return x.user_id === u.id && x.product === slug; });
+      return cur ? { data: cur.data, saved_at: cur.updated_at || cur.created_at } : { data: null };
+    };
+    function boardOf(req) { var b = trim(req.board).toLowerCase(); need(/^[a-z0-9-]{1,20}$/.test(b), 'Quadro do ranking inválido.'); return b; }
+    function cleanTxt(v, n) { return trim(v).replace(/[<>\u0000-\u001f]/g, '').slice(0, n); }
+    function rankingOf(slug, board) {
+      return T('GameScores').where(function (x) { return x.product === slug && x.board === board; })
+        .sort(function (a, b) { return b.score - a.score || a.updated_at - b.updated_at; });
+    }
+    A.gameScore = function (req) {
+      var u = gameUser(req), slug = trim(req.product), board = boardOf(req), score = Math.floor(Number(req.score));
+      need(isFinite(score) && score >= 0 && score <= 1e6, 'Pontuação inválida.');
+      rateLimit('gscore:' + u.id, 30, 60);
+      var row = { name: cleanTxt(req.name, 24) || maskName(u.name), detail: cleanTxt(req.detail, 60), team: cleanTxt(req.team, 120) };
+      var cur = T('GameScores').find(function (x) { return x.user_id === u.id && x.product === slug && x.board === board; });
+      var melhor = !cur || score > cur.score;
+      if (!cur) T('GameScores').insert(Object.assign({ user_id: u.id, product: slug, board: board, score: score }, row));
+      else if (melhor) T('GameScores').update(cur.id, Object.assign({ score: score, updated_at: now() }, row));
+      var lista = rankingOf(slug, board), pos = 0;
+      lista.forEach(function (x, i) { if (x.user_id === u.id) pos = i + 1; });
+      return { best: melhor ? score : cur.score, record: melhor, pos: pos, total: lista.length };
+    };
+    A.gameRanking = function (req) {
+      var slug = trim(req.product), board = boardOf(req), c = idx().bySlug[slug];
+      need(c && c.kind === 'game', 'Jogo não encontrado.', 'NOT_FOUND');
+      var eu = null;
+      if (req.pass) { var p = readAccountPass(req.pass); if (p && p.p === slug) eu = p.u; }
+      var lista = rankingOf(slug, board), me = null;
+      var top = lista.slice(0, 20).map(function (x, i) { return { pos: i + 1, name: x.name, score: x.score, detail: x.detail, team: x.team, me: x.user_id === eu }; });
+      lista.forEach(function (x, i) { if (eu && x.user_id === eu) me = { pos: i + 1, name: x.name, score: x.score, detail: x.detail, team: x.team }; });
+      return { board: board, top: top, me: me, total: lista.length };
     };
     // o CRM confere o que falta ligar no BRASA (só diz sim ou não, nunca devolve chave)
     A.bridgeStatus = function (req) {
