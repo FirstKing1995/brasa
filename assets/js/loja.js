@@ -15,11 +15,11 @@
   var AREA = B.area === 'apps' ? 'apps' : 'jogos';
   var X = AREA === 'apps' ? {
     tag: 'APPS', name: 'BRASA Sistemas e Apps', title: 'Sistemas e apps', item: 'sistema', items: 'sistemas', all: 'Todos os sistemas', lib: 'MEUS SISTEMAS', libName: 'Meus sistemas',
-    foot: 'Sistemas e apps prontos para o seu negócio. Você paga uma vez e o sistema é seu.', soonTxt: 'Os primeiros sistemas estão sendo preparados.',
+    foot: 'Sistemas e apps prontos para o seu negócio. Tudo roda no navegador, com a mesma conta BRASA.', soonTxt: 'Os primeiros sistemas estão sendo preparados.',
     about: 'Sobre este sistema', how: 'Como funciona', play: 'Abrir', playNow: 'Abrir agora', search: 'Buscar sistemas', lists: 'Categorias'
   } : {
     tag: 'JOGOS', name: 'BRASA Jogos', title: 'Loja de jogos', item: 'jogo', items: 'jogos', all: 'Todos os jogos', lib: 'BIBLIOTECA', libName: 'Minha biblioteca',
-    foot: 'Os jogos rodam no navegador do computador e do celular, sem instalar nada.', soonTxt: 'Os primeiros jogos do BRASA estão sendo preparados.',
+    foot: 'Jogos para o navegador do computador e do celular. Os que são só para PC avisam na página.', soonTxt: 'Os primeiros jogos do BRASA estão sendo preparados.',
     about: 'Sobre este jogo', how: 'Como você joga', play: 'Jogar', playNow: 'Jogar agora', search: 'Buscar jogos', lists: 'Gêneros'
   };
   // blog da área: no subdomínio da área é /blog/; fora dele, a pasta da área
@@ -29,6 +29,7 @@
 
   // ícones que a loja usa e o núcleo não tem
   var GAMEPAD = '<svg class="i" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.97 8.74A2.2 2.2 0 0 0 3.92 20c.8 0 1.53-.43 1.92-1.12L7.5 16h9l1.66 2.88A2.2 2.2 0 0 0 20.08 20a2.2 2.2 0 0 0 2.19-2.67l-.97-8.74A4 4 0 0 0 17.32 5z"/></svg>';
+  if (AREA === 'apps') GAMEPAD = B.icon('grid');
   var MONITOR = '<svg class="i" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
 
   /* ---------------- dados ---------------- */
@@ -67,6 +68,8 @@
     if (!ts) return '';
     return new Date(Number(ts)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/ de /g, ' ').replace('.', '');
   }
+  // jogo com a etiqueta "Para PC" é baixado e instalado; os outros abrem no navegador
+  function paraPC(g) { return AREA !== 'apps' && (g.tags || []).some(function (t) { return B.slug(t) === 'para-pc'; }); }
   function tagList(g, n) { return (g.tags || []).slice(0, n || 99); }
   function allTags() {
     var count = {};
@@ -287,7 +290,8 @@
     if (!g) return;
     // sistemas: o acesso vai por e-mail na compra; aqui abre a demonstração quando houver
     if (AREA === 'apps') {
-      if (g.billing === 'subscription' && g.sub) { if (g.sub.access && g.game_url) location.href = g.game_url; else B.router.go('/assinatura/' + g.slug); return; }
+      if (g.playable && (g.sub ? g.sub.access : g.can_play || g.owned)) { openApp(g, btn); return; }
+      if (g.billing === 'subscription' && g.sub) { B.router.go('/assinatura/' + g.slug); return; }
       if (g.demo_url && !g.owned) { w.open(g.demo_url, '_blank', 'noopener'); return; }
       B.toast('O acesso a ' + g.title + ' foi para o seu e-mail na compra. Não achou? Fale com o suporte.', 'info', 7000); return;
     }
@@ -297,6 +301,15 @@
     B.api('gamePlay', { slug: g.slug }).then(function (r) {
       location.href = r.url;
     }, function (e) { if (btn) btn.classList.remove('is-loading'); B.fail(e); });
+  }
+  // abre o sistema já com a conta: o servidor devolve o endereço com um código de uso único (2 minutos)
+  function openApp(g, btn) {
+    if (btn) btn.classList.add('is-loading');
+    return B.api('accountTicket', { product: g.slug }).then(function (r) { location.href = r.url; }, function (e) {
+      if (btn) btn.classList.remove('is-loading');
+      B.fail(e);
+      if (e.code === 'NOT_OWNED' || e.code === 'NOT_READY') B.router.go('/assinatura/' + g.slug);
+    });
   }
   function wish(g, btn) {
     if (!g) return;
@@ -369,7 +382,7 @@
       (p.length ? '<div class="sx-slide__shots">' + p.map(function (u) { return '<a href="#/jogo/' + B.esc(g.slug) + '" tabindex="-1">' + img(u, '') + '</a>'; }).join('') + '</div>' : '<p class="sx-slide__desc">' + B.esc(g.short_desc || '') + '</p>') +
       '<div class="sx-slide__status">' + (g.owned ? 'Na sua biblioteca' : live(g) ? 'Já disponível' : 'Em breve') + '</div>' +
       '<div class="sx-tags">' + tagList(g, 4).map(function (t) { return '<span>' + B.esc(t) + '</span>'; }).join('') + '</div>' +
-      '<div class="sx-slide__foot"><span class="sx-plat" title="Roda no navegador">' + MONITOR + '</span>' + priceBox(g) + '</div>' +
+      '<div class="sx-slide__foot"><span class="sx-plat" title="' + (paraPC(g) ? 'Windows, para baixar' : 'Roda no navegador') + '">' + MONITOR + '</span>' + priceBox(g) + '</div>' +
       '</div></div>';
   }
   function carousel(n) {
@@ -438,7 +451,7 @@
   function pageGame(params) {
     var g = bySlug(params.slug);
     if (!g) {
-      main.innerHTML = '<div class="sx-wrap sx-empty"><h2>Jogo não encontrado</h2><p>Ele pode ter saído da loja ou o endereço está errado.</p><a class="sx-btn sx-btn--blue" href="#/">Voltar para a loja</a></div>';
+      main.innerHTML = '<div class="sx-wrap sx-empty"><h2>' + (AREA === 'apps' ? 'Sistema' : 'Jogo') + ' não encontrado</h2><p>Ele pode ter saído da loja ou o endereço está errado.</p><a class="sx-btn sx-btn--blue" href="#/">Voltar para a loja</a></div>';
       return;
     }
     d.title = g.title + ' · ' + X.name;
@@ -461,18 +474,18 @@
       '<dl class="sx-facts">' +
       '<div><dt>Data de lançamento</dt><dd>' + (live(g) ? B.esc(dateLabel(g.released_at || g.created_at)) : 'Em breve') + '</dd></div>' +
       (g.developer ? '<div><dt>' + (AREA === 'apps' ? 'Feito por' : 'Desenvolvedora') + '</dt><dd><span class="sx-link">' + B.esc(g.developer) + '</span></dd></div>' : '') +
-      '<div><dt>Plataforma</dt><dd>Navegador (computador e celular)</dd></div>' +
+      '<div><dt>Plataforma</dt><dd>' + (paraPC(g) ? 'Windows (para baixar)' : 'Navegador (computador e celular)') + '</dd></div>' +
       '</dl>' +
       (tagList(g).length ? '<div class="sx-side__tagsl">Marcadores populares deste ' + X.item + ':</div><div class="sx-tags sx-tags--link">' + tagList(g, 6).map(function (t) { return '<a href="#/genero/' + encodeURIComponent(B.slug(t)) + '">' + B.esc(t) + '</a>'; }).join('') + '</div>' : '') +
       '</aside></div>' +
       '<div class="sx-cols"><div class="sx-cols__main">' +
-      (g.owned || g.can_play ? '<div class="sx-owned">' + GAMEPAD + '<span><strong>' + B.esc(g.title) + '</strong> ' + (g.owned ? 'já está na sua conta.' : 'está liberado para você (administrador).') + '</span><button type="button" class="sx-btn sx-btn--green" data-play="' + B.esc(g.slug) + '">' + B.icon('play') + X.playNow + '</button></div>' : '') +
+      (g.owned || g.can_play ? '<div class="sx-owned">' + GAMEPAD + '<span><strong>' + B.esc(g.title) + '</strong> ' + (g.owned ? 'já está na sua conta.' : 'está liberado para você (administrador).') + '</span><button type="button" class="sx-btn sx-btn--green" data-play="' + B.esc(g.slug) + '">' + B.icon(paraPC(g) ? 'download' : 'play') + (paraPC(g) ? 'Baixar' : X.playNow) + '</button></div>' : '') +
       purchase(g) +
       '<section class="sx-about"><h2>' + X.about + '</h2>' + B.nl2br(g.description || g.short_desc || '') + '</section>' +
       '</div><aside class="sx-cols__side">' +
       '<div class="sx-box"><h3>' + X.how + '</h3><ul class="sx-feat">' +
-      '<li>' + MONITOR + 'Roda no navegador, sem instalar nada</li>' +
-      '<li>' + B.icon('phone') + 'Funciona no computador e no celular</li>' +
+      '<li>' + MONITOR + (paraPC(g) ? 'Para computador com Windows' : 'Roda no navegador, sem instalar nada') + '</li>' +
+      '<li>' + (paraPC(g) ? B.icon('download') + 'Baixe e jogue no computador. Não roda no celular' : B.icon('phone') + 'Funciona no computador e no celular') + '</li>' +
       (AREA === 'apps' ? '<li>' + B.icon('shield') + (g.billing === 'subscription' ? 'Mensalidade sem fidelidade: cancele quando quiser' : g.price > 0 ? 'Pagamento único: o sistema fica com você' : 'Grátis para usar') + '</li>' + (g.billing === 'subscription' ? '<li>' + B.icon('check') + 'Teste grátis de ' + (g.trial_days || 14) + ' dias, sem cartão</li><li>' + B.icon('user') + 'Entra com a sua conta BRASA</li>' : '')
         : '<li>' + B.icon('user') + 'Um jogador</li><li>' + B.icon('shield') + (g.price > 0 ? 'Compra única, sem assinatura' : 'Grátis para jogar') + '</li>') +
       '</ul></div>' +
@@ -499,11 +512,11 @@
     var free = !(g.price > 0);
     var n = g.max_installments || 1;
     // jogo grátis com endereço aberto: joga na hora, sem conta (a biblioteca fica como opção)
-    if (free && g.demo_url) return '<div class="sx-buy"><h2>' + (AREA === 'apps' ? 'Usar ' : 'Jogar ') + B.esc(g.title) + '</h2>' +
-      '<p class="sx-buy__note">Grátis. Abre no navegador do computador ou do celular, sem cadastro.</p>' +
+    if (free && g.demo_url) return '<div class="sx-buy"><h2>' + (AREA === 'apps' ? 'Usar ' : paraPC(g) ? 'Baixar ' : 'Jogar ') + B.esc(g.title) + '</h2>' +
+      '<p class="sx-buy__note">' + (paraPC(g) ? 'Grátis, para computador com Windows. O botão abre a página do download, sem cadastro.' : 'Grátis. Abre no navegador do computador ou do celular, sem cadastro.') + '</p>' +
       '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--blue" data-buy="' + B.esc(g.slug) + '">Adicionar à biblioteca</button>' +
-      '<button type="button" class="sx-btn sx-btn--green" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + X.playNow + '</button></div></div>';
-    return '<div class="sx-buy"><h2>' + (free ? (AREA === 'apps' ? 'Usar ' : 'Jogar ') : 'Comprar ') + B.esc(g.title) + '</h2>' +
+      '<button type="button" class="sx-btn sx-btn--green" data-demo="' + B.esc(g.slug) + '">' + B.icon(paraPC(g) ? 'download' : 'play') + (paraPC(g) ? 'Baixar' : X.playNow) + '</button></div></div>';
+    return '<div class="sx-buy"><h2>' + (free ? (AREA === 'apps' ? 'Usar ' : paraPC(g) ? 'Baixar ' : 'Jogar ') : 'Comprar ') + B.esc(g.title) + '</h2>' +
       '<p class="sx-buy__note">' + (free ? 'Grátis para sempre na sua conta.' : 'Pagamento único: o ' + X.item + ' fica na sua conta para sempre.' + (n > 1 ? ' Pix ou cartão em até ' + n + 'x.' : ' Pix ou cartão.')) + '</p>' +
       '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--green" data-buy="' + B.esc(g.slug) + '">' + (free ? 'Adicionar à biblioteca' : 'Comprar') + '</button></div></div>' +
       (g.demo_url ? '<div class="sx-buy sx-buy--demo"><h2>' + (AREA === 'apps' ? 'Ver a demonstração de ' : 'Jogar a demo de ') + B.esc(g.title) + '</h2><div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + (AREA === 'apps' ? 'Abrir a demonstração' : 'Jogar a demo') + '</button></div></div>' : '');
@@ -512,7 +525,7 @@
   /* =================================================================
      ASSINATURA (sistemas por mensalidade)
      ================================================================= */
-  var SUB_ST = { trial: 'Teste grátis', trial_over: 'Teste encerrado', active: 'Ativa', past_due: 'Vencida', suspended: 'Pausada', canceled: 'Cancelada', ended: 'Encerrada', none: 'Sem assinatura' };
+  var SUB_ST = { courtesy: 'Cortesia do Brasa', trial: 'Teste grátis', trial_over: 'Teste encerrado', active: 'Ativa', past_due: 'Vencida', suspended: 'Pausada', canceled: 'Cancelada', ended: 'Encerrada', none: 'Sem assinatura' };
   function planCards(g, sel, cycle, pick) {
     return '<div class="sx-plans">' + (g.plans || []).map(function (p) {
       var on = sel === p.id, val = cycle === 'yearly' ? p.yearly_month : p.monthly;
@@ -523,22 +536,37 @@
     }).join('') + '</div>';
   }
   function subBlock(g) {
-    if (g.sub) return '<div class="sx-buy"><h2>Sua assinatura de ' + B.esc(g.title) + '</h2><p class="sx-buy__note">' + SUB_ST[g.sub.status] + ' · plano ' + B.esc(g.sub.plan_name) + '</p>' +
-      '<div class="sx-buy__act"><a class="sx-btn sx-btn--green" href="#/assinatura/' + B.esc(g.slug) + '">Ver minha assinatura</a></div></div>';
+    if (g.sub) return '<div class="sx-buy"><h2>Sua assinatura de ' + B.esc(g.title) + '</h2><p class="sx-buy__note">' + SUB_ST[g.sub.status] + (g.sub.status === 'courtesy' ? ', sem cobrança' : ' · plano ' + B.esc(g.sub.plan_name)) + '</p>' +
+      '<div class="sx-buy__act"><a class="sx-btn sx-btn--' + (g.sub.access && g.playable ? 'blue' : 'green') + '" href="#/assinatura/' + B.esc(g.slug) + '">Ver minha assinatura</a>' + (g.sub.access && g.playable ? '<button type="button" class="sx-btn sx-btn--green" data-play="' + B.esc(g.slug) + '">' + B.icon('play') + 'Abrir o ' + B.esc(g.title) + '</button>' : '') + '</div></div>';
     return '<div class="sx-buy sx-buy--sub"><h2>Planos do ' + B.esc(g.title) + '</h2>' +
       '<p class="sx-buy__note">Teste grátis por ' + (g.trial_days || 14) + ' dias, sem cartão. Depois, escolha o plano. Sem fidelidade.</p>' +
       planCards(g, '', 'monthly', false) +
       '<div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--green" data-trial="' + B.esc(g.slug) + '">Começar o teste grátis</button></div></div>' +
       (g.demo_url ? '<div class="sx-buy sx-buy--demo"><h2>Ver a demonstração de ' + B.esc(g.title) + '</h2><div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--blue" data-demo="' + B.esc(g.slug) + '">' + B.icon('play') + 'Abrir a demonstração</button></div></div>' : '');
   }
-  function trial(g, btn) {
+  function trial(g, btn, plan) {
     if (!g) return;
-    if (!S.user) { openLogin(function () { load(true).then(function () { trial(bySlug(g.slug)); }); }, 'register'); return; }
+    if (!S.user) { openLogin(function () { load(true).then(function () { trial(bySlug(g.slug), null, plan); }); }, 'register'); return; }
+    // quem já tem acesso (assinatura, teste ou cortesia) só abre
+    if (g.sub && g.sub.access) { if (g.playable) openApp(g, btn); else B.router.go('/assinatura/' + g.slug); return; }
     if (btn) btn.classList.add('is-loading');
-    B.api('subStart', { slug: g.slug }).then(function () {
+    B.api('subStart', { slug: g.slug, plan: plan || undefined }).then(function (r) {
       S.games = null;
-      return load(true).then(function () { B.toast('Teste grátis ativado. Aproveite.', 'ok', 3200); B.router.go('/assinatura/' + g.slug); });
+      if (!r.sub.access) { B.toast('O seu teste grátis já foi usado. Escolha um plano para continuar.', 'info', 5000); return load(true).then(function () { B.router.go('/assinatura/' + g.slug); }); }
+      return load(true).then(function () {
+        var g2 = bySlug(g.slug) || g;
+        if (!g2.playable) { B.toast('Teste grátis ativado. Aproveite.', 'ok', 3200); B.router.go('/assinatura/' + g.slug); return; }
+        B.toast('Teste grátis ativado. Abrindo o ' + g2.title + '.', 'ok', 6000);
+        return openApp(g2, btn);
+      });
     }, function (e) { if (btn) btn.classList.remove('is-loading'); B.fail(e); });
+  }
+  // entrada das páginas de venda: #/comecar/agenda-studio?plano=solo
+  function pageStart(params, q) {
+    var g = bySlug(params.slug);
+    if (!g || g.billing !== 'subscription') { B.router.go('/', { replace: true }); return; }
+    B.router.go('/jogo/' + g.slug, { replace: true });
+    if (live(g)) setTimeout(function () { trial(g, null, String((q && q.get('plano')) || '')); }, 60);
   }
   function pageSub(params) {
     var g = bySlug(params.slug);
@@ -555,20 +583,20 @@
         var p = (r.plans.filter(function (x) { return x.id === sel; })[0]) || r.plans[0] || {};
         var val = cycle === 'yearly' ? p.yearly : p.monthly;
         var head = !s ? '<p>Você ainda não começou. O teste grátis dura ' + r.trial_days + ' dias e não pede cartão.</p><button type="button" class="sx-btn sx-btn--green" data-trial="' + B.esc(g.slug) + '">Começar o teste grátis</button>'
-          : '<dl class="sx-facts"><div><dt>Situação</dt><dd>' + SUB_ST[s.status] + (s.founder ? ' · preço de fundador' : '') + '</dd></div><div><dt>Plano</dt><dd>' + B.esc(s.plan_name) + (s.price ? ' · ' + B.fmt.money(s.price) + (s.cycle === 'yearly' ? '/ano' : '/mês') : '') + '</dd></div>' +
-            '<div><dt>' + (s.status === 'trial' ? 'Teste até' : s.status === 'past_due' ? 'Usa até' : 'Pago até') + '</dt><dd>' + (s.until ? B.esc(new Date(s.until).toLocaleDateString('pt-BR')) : '-') + '</dd></div>' +
-            '<div><dt>Pagamento</dt><dd>' + (s.card_auto ? 'Cartão automático' : s.method === 'pix' ? 'Pix' : 'Ainda não escolhido') + '</dd></div></dl>' +
-            (s.access && g.game_url ? '<a class="sx-btn sx-btn--green" href="' + B.esc(g.game_url) + '">' + B.icon('play') + 'Abrir o ' + B.esc(g.title) + '</a>' : '');
+          : '<dl class="sx-facts"><div><dt>Situação</dt><dd>' + SUB_ST[s.status] + (s.founder ? ' · preço de fundadora' : '') + '</dd></div><div><dt>Plano</dt><dd>' + B.esc(s.status === 'courtesy' ? 'Sem cobrança' : s.plan_name) + (s.price ? ' · ' + B.fmt.money(s.price) + (s.cycle === 'yearly' ? '/ano' : '/mês') : '') + '</dd></div>' +
+            '<div><dt>' + (s.status === 'trial' ? 'Teste até' : s.status === 'past_due' || s.status === 'courtesy' ? 'Usa até' : s.status === 'trial_over' ? 'Teste acabou em' : 'Pago até') + '</dt><dd>' + (s.until ? B.esc(new Date(s.until).toLocaleDateString('pt-BR')) : s.status === 'courtesy' ? 'Sem prazo' : '-') + '</dd></div>' +
+            (s.status === 'courtesy' ? '' : '<div><dt>Pagamento</dt><dd>' + (s.card_auto ? 'Cartão automático' : s.method === 'pix' ? 'Pix' : 'Ainda não escolhido') + '</dd></div>') + '</dl>' +
+            (s.access && g.playable ? '<button type="button" class="sx-btn sx-btn--green" data-play="' + B.esc(g.slug) + '">' + B.icon('play') + 'Abrir o ' + B.esc(g.title) + '</button>' : '');
         main.innerHTML = '<div class="sx-wrap sx-app sx-subpage"><nav class="sx-crumbs"><a href="#/">' + X.all + '</a> &gt; <a href="#/jogo/' + B.esc(g.slug) + '">' + B.esc(g.title) + '</a> &gt; <span>Assinatura</span></nav>' +
           '<h1 class="sx-app__title">Assinatura do ' + B.esc(g.title) + '</h1>' +
           '<div class="sx-box">' + head + '</div>' +
-          (r.plans.length ? '<div class="sx-box"><h3>' + (s && s.status !== 'trial' && s.status !== 'trial_over' ? 'Pagar ou trocar de plano' : 'Escolha o seu plano') + '</h3>' +
+          (r.plans.length && !(s && s.status === 'courtesy' && !s.until) ? '<div class="sx-box"><h3>' + (s && s.status !== 'trial' && s.status !== 'trial_over' ? 'Pagar ou trocar de plano' : 'Escolha o seu plano') + '</h3>' +
             '<div class="sx-cycle" role="group" aria-label="Ciclo"><button type="button" data-cycle="monthly" class="' + (cycle === 'monthly' ? 'is-on' : '') + '">Mensal</button><button type="button" data-cycle="yearly" class="' + (cycle === 'yearly' ? 'is-on' : '') + '">Anual (2 meses grátis)</button></div>' +
             planCards(r, sel, cycle, true) +
             '<p class="sx-buy__note">Total: <strong>' + B.fmt.money(val) + (cycle === 'yearly' ? ' por ano' : ' por mês') + '</strong>. Sem fidelidade: cancele quando quiser.</p>' +
             '<div class="sx-buy__act"><button type="button" class="sx-btn sx-btn--green" data-pay="card">' + B.icon('shield') + 'Cartão automático</button><button type="button" class="sx-btn sx-btn--blue" data-pay="pix">Pagar com Pix</button></div>' +
             (s && s.status === 'trial' ? '<p class="sx-buy__note">Pagando agora, o período pago começa quando o teste acabar.</p>' : '') + '</div>' : '') +
-          (s && s.status !== 'canceled' && s.status !== 'ended' ? '<p class="sx-subpage__cancel"><button type="button" class="btn btn--link" data-cancel>Cancelar assinatura</button></p>' : '') +
+          (s && s.status !== 'canceled' && s.status !== 'ended' && s.status !== 'courtesy' ? '<p class="sx-subpage__cancel"><button type="button" class="btn btn--link" data-cancel>Cancelar assinatura</button></p>' : '') +
           '</div>';
       }
       function reload() { S.games = null; load(true).then(function () { B.router.reload(); }); }
@@ -593,10 +621,23 @@
             }
             var body = '<div class="sx-pix">' + (x.pix.qr_base64 ? '<img alt="QR Code do Pix" src="data:' + (/^PHN2Zy|^PD94/.test(x.pix.qr_base64) ? 'image/svg+xml' : 'image/png') + ';base64,' + x.pix.qr_base64 + '">' : '') +
               '<p>Valor: <strong>' + B.fmt.money(x.amount) + '</strong></p><textarea class="textarea" readonly onclick="this.select()">' + B.esc(x.pix.qr_code || '') + '</textarea>' +
-              '<p class="hint">Abra o app do banco, escolha Pix copia e cola e cole o código. A confirmação chega por e-mail.</p></div>';
-            B.modal({ title: 'Pagar com Pix', body: body, actions: [{ label: 'Copiar código', onClick: function () { B.copy ? B.copy(x.pix.qr_code) : navigator.clipboard.writeText(x.pix.qr_code); return false; } }, { label: 'Já paguei', kind: 'primary', onClick: function () {
+              '<p class="hint">Abra o app do banco, escolha Pix copia e cola e cole o código. Esta tela muda sozinha quando o pagamento cair.</p></div>';
+            var antes = s ? s.status + '|' + s.until : '', feito = false, vezes = 0, cx;
+            // pergunta ao servidor até o pagamento cair; a tela muda sozinha
+            var olhar = function (avisa) {
+              return B.api('subPlans', { slug: g.slug }).then(function (n) {
+                var m = n.mine;
+                if (feito || !m || !m.access || m.status + '|' + m.until === antes) { if (avisa && !feito) B.toast('O banco ainda não confirmou. Costuma levar menos de um minuto.', 'info', 4000); return; }
+                feito = true; if (cx && cx.close) cx.close(); B.toast('Pagamento confirmado.', 'ok', 2600); reload();
+              }, function () { });
+            };
+            var ronda = setInterval(function () {
+              if (feito || !d.body.contains(cx && cx.el || null) || ++vezes > 90) { clearInterval(ronda); return; }
+              if (!d.hidden) olhar();
+            }, 8000);
+            cx = B.modal({ title: 'Pagar com Pix', body: body, actions: [{ label: 'Copiar código', onClick: function () { B.copy ? B.copy(x.pix.qr_code) : navigator.clipboard.writeText(x.pix.qr_code); return false; } }, { label: 'Já paguei', kind: 'primary', onClick: function () {
               if (w.BrasaDemo && B.demo) w.BrasaDemo.pay(x.order_id, 'approved');
-              reload();
+              olhar(true); return false;
             } }] });
           }, function (e2) { t.classList.remove('is-loading'); B.fail(e2); });
         }
@@ -654,12 +695,12 @@
       '<section class="sx-lib__main">' +
       '<div class="sx-lib__hero">' + (hero ? img(hero, '') : B.art(cur)) + '<div class="sx-lib__shade"></div>' +
       '<div class="sx-lib__logo">' + B.esc(cur.title) + '</div></div>' +
-      '<div class="sx-lib__bar"><button type="button" class="sx-btn sx-btn--green sx-btn--play" data-play="' + B.esc(cur.slug) + '">' + B.icon('play') + X.play.toUpperCase() + '</button>' +
-      '<div class="sx-lib__stat"><span>PLATAFORMA</span><strong>Navegador</strong></div>' +
+      '<div class="sx-lib__bar"><button type="button" class="sx-btn sx-btn--green sx-btn--play" data-play="' + B.esc(cur.slug) + '">' + B.icon(paraPC(cur) ? 'download' : 'play') + (paraPC(cur) ? 'BAIXAR' : X.play.toUpperCase()) + '</button>' +
+      '<div class="sx-lib__stat"><span>PLATAFORMA</span><strong>' + (paraPC(cur) ? 'Windows' : 'Navegador') + '</strong></div>' +
       (cur.sub ? '<div class="sx-lib__stat"><span>ASSINATURA</span><strong>' + SUB_ST[cur.sub.status] + '</strong></div><a class="sx-lib__store" href="#/assinatura/' + B.esc(cur.slug) + '">Gerenciar</a>' : cur.owned ? '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>' + (cur.price > 0 ? 'Comprado' : 'Na conta') + '</strong></div>' : '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>Liberado (ADM)</strong></div>') +
       '<span class="grow"></span><a class="sx-lib__store" href="#/jogo/' + B.esc(cur.slug) + '">Página na loja ' + B.icon('right') + '</a></div>' +
       '<div class="sx-lib__body"><div class="sx-box"><h3>Sobre</h3><p>' + B.esc(cur.short_desc || '') + '</p></div>' +
-      '<div class="sx-box"><h3>Dica</h3><p>' + (AREA === 'apps' ? (cur.sub ? 'Você entra no sistema com o mesmo e-mail e senha da sua conta BRASA. Nada para instalar.' : 'O acesso e o passo a passo de instalação foram para o seu e-mail na compra. Guarde aquele e-mail.') : 'O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.') + '</p></div></div>' +
+      '<div class="sx-box"><h3>Dica</h3><p>' + (AREA === 'apps' ? (cur.sub ? 'Você entra no sistema com o mesmo e-mail e senha da sua conta BRASA. Nada para instalar.' : 'O acesso e o passo a passo de instalação foram para o seu e-mail na compra. Guarde aquele e-mail.') : paraPC(cur) ? 'O botão Baixar abre a página do download. O jogo roda em computador com Windows.' : 'O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.') + '</p></div></div>' +
       '</section></div>';
   }
 
@@ -687,7 +728,13 @@
         B.loginDone(r); m.close();
         try { history.replaceState(null, '', location.pathname + '#/biblioteca'); } catch (x) {}
         S.games = null;
-        return load(true).then(function () { B.toast(AREA === 'apps' ? 'Senha criada.' : 'Senha criada. Bom jogo.', 'ok', 2600); B.router.go('/biblioteca', { replace: true }); });
+        return load(true).then(function () {
+          B.toast(AREA === 'apps' ? 'Senha criada.' : 'Senha criada. Bom jogo.', 'ok', 2600);
+          // quem só tem um sistema vai direto para ele, sem parar na biblioteca
+          var mine = owned().filter(function (x) { return x.playable && (!x.sub || x.sub.access); });
+          if (AREA === 'apps' && mine.length === 1) return openApp(mine[0]);
+          B.router.go('/biblioteca', { replace: true });
+        });
       }, function (e) { btn.classList.remove('is-loading'); B.fail(e); });
     });
   }
@@ -711,6 +758,7 @@
         .on('/buscar', page('store', pageSearch))
         .on('/em-breve', page('store', pageSoon))
         .on('/assinatura/:slug', page('library', pageSub))
+        .on('/comecar/:slug', page('store', pageStart))
         .on('/biblioteca', page('library', function () { pageLibrary({}); }))
         .on('/biblioteca/:slug', page('library', pageLibrary))
         .otherwise(function () { B.router.go('/', { replace: true }); });

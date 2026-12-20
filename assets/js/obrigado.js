@@ -146,8 +146,8 @@
       '<p class="t-tag ty-course">' + B.esc(o.course_title) + '</p>' +
       '<p class="ty-p">' + (game ? 'O jogo já está na sua biblioteca.' : 'Seu acesso está liberado.') + ' O acesso também foi para <b>' + B.esc(o.email_masked) + '</b>.</p>' +
       bumpBlock(o) +
-      '<div class="ty-actions"><a class="btn btn--primary btn--lg btn--block" href="' + B.esc(href) + '">' + (game ? (tok ? 'Criar minha senha e jogar' : 'Entrar e jogar') : tok ? 'Criar minha senha e assistir' : 'Entrar e assistir') + '</a></div>' +
-      '<p class="ty-help">' + (tok ? (game ? 'Você cria a senha agora e já abre a sua biblioteca.' : 'Você cria a senha agora e já entra no curso.') : 'Entre com o e-mail da compra e a sua senha de sempre.') + '</p>' + orderLine());
+      '<div class="ty-actions"><a class="btn btn--primary btn--lg btn--block" href="' + B.esc(href) + '">' + (game ? (tok ? 'Criar minha senha e jogar' : 'Entrar e jogar') : store ? (tok ? 'Criar minha senha e abrir' : 'Entrar e abrir') : tok ? 'Criar minha senha e assistir' : 'Entrar e assistir') + '</a></div>' +
+      '<p class="ty-help">' + (tok ? (game ? 'Você cria a senha agora e já abre a sua biblioteca.' : store ? 'Você cria a senha agora e o sistema já aparece na sua conta.' : 'Você cria a senha agora e já entra no curso.') : 'Entre com o e-mail da compra e a sua senha de sempre.') + '</p>' + orderLine());
     if (!S.embers) S.embers = B.embers(B.$('#tyStage', root), { count: w.innerWidth < 760 ? 30 : 56 });
     purchase(r);
   }

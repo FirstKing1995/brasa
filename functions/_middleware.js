@@ -31,7 +31,22 @@ function robots(host, area) {
   return new Response(lines.join('\n') + '\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 
+// o arquivo _headers não vale para respostas que passam por aqui, então repetimos os cabeçalhos
+const SEGURANCA = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+};
 export async function onRequest(ctx) {
+  const r = await rotear(ctx);
+  const out = new Response(r.body, r);
+  Object.keys(SEGURANCA).forEach(k => out.headers.set(k, SEGURANCA[k]));
+  return out;
+}
+
+async function rotear(ctx) {
   const url = new URL(ctx.request.url);
   const host = url.hostname.toLowerCase();
   const path = url.pathname;

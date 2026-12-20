@@ -50,17 +50,19 @@ var BrasaLogic = (function () {
     CrmOutbox: ['id', 'ts', 'event', 'payload', 'tries', 'last_error', 'sent_at'],
     GameSaves: ['id', 'created_at', 'updated_at', 'user_id', 'product', 'data'],
     GameScores: ['id', 'created_at', 'updated_at', 'user_id', 'product', 'board', 'name', 'score', 'detail', 'team'],
-    Subscriptions: ['id', 'created_at', 'updated_at', 'user_id', 'email', 'name', 'course_id', 'plan', 'cycle', 'price', 'status', 'trial_ends', 'period_end', 'method', 'mp_preapproval_id', 'last_paid_at', 'canceled_at', 'founder', 'notified', 'addons', 'tenant']
+    Subscriptions: ['id', 'created_at', 'updated_at', 'user_id', 'email', 'name', 'course_id', 'plan', 'cycle', 'price', 'status', 'trial_ends', 'period_end', 'method', 'mp_preapproval_id', 'last_paid_at', 'canceled_at', 'founder', 'notified', 'addons', 'tenant'],
+    // códigos de entrada (links de e-mail e passagem da loja para o sistema): só o hash fica guardado
+    AccessCodes: ['id', 'created_at', 'updated_at', 'hash', 'user_id', 'product', 'kind', 'user_key', 'expires_at', 'used_at']
   };
   var NUM = {};
   ['created_at', 'updated_at', 'paid_at', 'order', 'trial_days', 'trial_ends', 'period_end', 'last_paid_at', 'canceled_at', 'price', 'anchor_price', 'max_installments', 'guarantee_days', 'access_days',
     'aff_commission', 'aff_cookie_days', 'lp_updated_at', 'ads_updated_at', 'scarcity_until', 'release_days', 'release_at', 'duration_min', 'xp',
     'expires_at', 'position', 'completed_at', 'discount', 'amount', 'installments', 'fee', 'net', 'commission', 'ts', 'value',
-    'max_uses', 'uses', 'hours', 'streak', 'last_seen', 'reset_exp', 'count', 'checked_at', 'seller_commission', 'seller_max_discount', 'bump_price', 'upsell_price', 'upsell_minutes', 'bump_amount', 'starts_at', 'ends_at', 'priority', 'clicks', 'next_at', 'last_at', 'released_at', 'tries', 'sent_at', 'spend', 'impressions', 'reach', 'link_clicks', 'lp_views', 'checkouts', 'purchases', 'purchase_value', 'bump_support_months', 'support_until'].forEach(function (k) { NUM[k] = 1; });
+    'max_uses', 'uses', 'hours', 'streak', 'last_seen', 'reset_exp', 'count', 'checked_at', 'seller_commission', 'seller_max_discount', 'bump_price', 'upsell_price', 'upsell_minutes', 'bump_amount', 'starts_at', 'ends_at', 'priority', 'clicks', 'next_at', 'last_at', 'released_at', 'tries', 'sent_at', 'spend', 'impressions', 'reach', 'link_clicks', 'lp_views', 'checkouts', 'purchases', 'purchase_value', 'bump_support_months', 'support_until', 'used_at'].forEach(function (k) { NUM[k] = 1; });
   NUM.score = 1;
   var BOOL = {};
   ['featured', 'show_title', 'free_preview', 'aff_enabled', 'aff_auto', 'active', 'liked', 'read_admin', 'read_user', 'recovery_sent', 'capi_sent', 'bump_enabled', 'upsell_enabled', 'done', 'founder'].forEach(function (k) { BOOL[k] = 1; });
-  var ID_PREFIX = { Users: 'u', Courses: 'c', Seasons: 's', Lessons: 'l', Enrollments: 'e', Progress: 'p', Orders: 'o', Affiliations: 'a', Clicks: 'k', Commissions: 'm', Payouts: 'y', Coupons: 'q', Messages: 'g', Certificates: 'x', Logs: 'z', Templates: 't', Emails: 'w', Banners: 'b', Leads: 'd', Activities: 'v', Offers: 'f', Intents: 'i', AdStats: 'n', Subscriptions: 'r' };
+  var ID_PREFIX = { Users: 'u', Courses: 'c', Seasons: 's', Lessons: 'l', Enrollments: 'e', Progress: 'p', Orders: 'o', Affiliations: 'a', Clicks: 'k', Commissions: 'm', Payouts: 'y', Coupons: 'q', Messages: 'g', Certificates: 'x', Logs: 'z', Templates: 't', Emails: 'w', Banners: 'b', Leads: 'd', Activities: 'v', Offers: 'f', Intents: 'i', AdStats: 'n', Subscriptions: 'r', AccessCodes: 'j' };
 
   var DEFAULT_CONFIG = {
     brand_name: 'BRASA',
@@ -133,6 +135,7 @@ var BrasaLogic = (function () {
     aff_sale: 'Afiliado: venda confirmada', aff_approved: 'Afiliado: afiliação aprovada', aff_rejected: 'Afiliado: afiliação recusada',
     payout: 'Comissão paga', support_reply: 'Resposta do suporte',
     seller_sale: 'Vendedor: venda fechada', offer: 'Condição especial enviada pelo vendedor', launch: 'Estreia de curso (lista de espera)',
+    app_link: 'Sistema: link novo para entrar', sub_courtesy: 'Assinatura: cortesia liberada pelo ADM',
     sub_trial: 'Assinatura: teste grátis começou', sub_trial_end: 'Assinatura: fim do teste grátis', sub_paid: 'Assinatura: pagamento confirmado',
     sub_due: 'Assinatura: mensalidade vencendo ou vencida', sub_suspended: 'Assinatura: acesso suspenso', sub_canceled: 'Assinatura: cancelada'
   };
@@ -151,6 +154,7 @@ var BrasaLogic = (function () {
     seller_sale: ['primeiro_nome', 'curso', 'valor', 'comissao_frase', 'marca'],
     offer: ['primeiro_nome', 'curso', 'valor', 'valor_oferta', 'validade', 'vendedor', 'marca'],
     launch: ['primeiro_nome', 'nome', 'curso', 'valor', 'marca'],
+    app_link: ['primeiro_nome', 'produto', 'validade_link', 'cta_acesso', 'marca'], sub_courtesy: ['primeiro_nome', 'produto', 'prazo', 'instrucao_acesso', 'cta_acesso', 'marca'],
     sub_trial: ['primeiro_nome', 'produto', 'plano', 'dias', 'data_limite', 'marca'], sub_trial_end: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'],
     sub_paid: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'], sub_due: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'],
     sub_suspended: ['primeiro_nome', 'produto', 'plano', 'valor', 'marca'], sub_canceled: ['primeiro_nome', 'produto', 'data_limite', 'marca']
@@ -175,7 +179,7 @@ var BrasaLogic = (function () {
     link_checkout: 'Link do checkout', link_curso: 'Link da página de vendas', curso_concluido: 'Último curso concluído',
     vendedor: 'Primeiro nome de quem vende', origem: 'Origem do lead', metodo: 'Forma de pagamento', link_recuperacao: 'Link para concluir o pagamento',
     itens: 'Itens liberados na compra', instrucao_acesso: 'Instrução de acesso conforme o caso', cta_acesso: 'Texto do botão de acesso',
-    codigo_html: 'Código em destaque', plano: 'Plano da assinatura', data_limite: 'Data limite (fim do teste ou do período pago)', dias: 'Dias de teste grátis', motivo: 'Motivo do pagamento não concluído', produto: 'Produto do order bump', comissao: 'Valor da comissão',
+    codigo_html: 'Código em destaque', plano: 'Plano da assinatura', data_limite: 'Data limite (fim do teste ou do período pago)', prazo: 'Prazo da cortesia', validade_link: 'Por quanto tempo o link vale', dias: 'Dias de teste grátis', motivo: 'Motivo do pagamento não concluído', produto: 'Produto do order bump', comissao: 'Valor da comissão',
     quantidade: 'Quantidade de vendas', mensagem: 'Texto da resposta', comissao_info: 'Frase sobre a comissão do vendedor', comissao_frase: 'Frase com a comissão da venda'
   };
   var SAMPLE_VARS = {
@@ -191,8 +195,8 @@ var BrasaLogic = (function () {
   function W(audience, key, title, body, order) { return { channel: 'wa', audience: audience, key: key, title: title, subject: '', heading: '', body: body, cta: '', order: order }; }
   var DEFAULT_TEMPLATES = [
     E('welcome', 'Seu acesso a {curso} está liberado', 'Bem-vindo, {primeiro_nome}.', 'Pagamento confirmado. Já está na sua estante:\n\n{itens}\n\n{instrucao_acesso}', '{cta_acesso}', 1),
-    E('access', 'Seu acesso à {marca} está pronto', 'Crie sua senha, {primeiro_nome}.', 'Seus cursos já estão liberados. Falta só criar a sua senha. Leva menos de um minuto.', 'Criar senha e entrar', 2),
-    E('code', 'Seu código de acesso: {codigo}', 'Código de acesso', 'Use este código para criar uma nova senha. Ele vale por 30 minutos.\n\n{codigo_html}\n\nSe não foi você que pediu, ignore este e-mail.', '', 3),
+    E('access', 'Seu acesso à {marca} está pronto', 'Crie sua senha, {primeiro_nome}.', 'Seu acesso já está liberado. Falta só criar a sua senha. Leva menos de um minuto.', 'Criar senha e entrar', 2),
+    E('code', 'Seu código de acesso: {codigo}', 'Código de acesso', 'Use este código para criar uma nova senha. Ele vale por 30 minutos.\n\n{codigo_html}\n\nSe não foi você que pediu, ignore este e-mail.', 'Criar a senha nova', 3),
     E('recovery', 'Sua vaga em {curso} ainda está aqui', '{primeiro_nome}, faltou só o pagamento.', 'Você começou a garantir **{curso}**, mas o pagamento não foi concluído{motivo}.\n\nSe ainda faz sentido para você, é só gerar um novo pagamento. Leva um minuto.', 'Concluir minha inscrição', 4),
     E('inactive', '{primeiro_nome}, sua próxima aula está te esperando', 'Bora voltar?', 'Faz {dias_sem_acessar} dias que você não aparece por aqui. Você parou em **{episodio_atual}**, de {curso_atual}.\n\nDez minutos hoje já colocam você de volta no ritmo.', 'Continuar de onde parei', 5),
     E('bump_delivery', 'Seu adicional: {produto}', 'Aqui está: {produto}', 'Obrigado por adicionar **{produto}** à sua compra de {curso}.\n\nO acesso é pelo botão abaixo. Guarde este e-mail.', 'Acessar agora', 6),
@@ -203,9 +207,11 @@ var BrasaLogic = (function () {
     E('support_reply', 'Nova resposta do suporte', 'Você tem uma resposta', '{mensagem}', 'Responder', 11),
     E('seller_sale', 'Venda fechada: {curso}', 'Fechou, {primeiro_nome}.', '**{curso}** foi pago com a sua condição especial: {valor}.\n\n{comissao_frase}', 'Abrir área comercial', 13),
     E('offer', 'Condição especial para {curso}', '{primeiro_nome}, separei uma condição para você', '**{curso}** por **{valor_oferta}** (de {valor}).\n\nA condição vale até {validade} e é só sua.\n\n{vendedor}', 'Garantir com desconto', 14),
-    E('sub_trial', 'Seu teste do {produto} começou', 'Pode usar, {primeiro_nome}.', 'Seu teste grátis do **{produto}** está ativo por {dias} dias, até {data_limite}. Não pedimos cartão.\n\nConfigure o seu negócio, compartilhe o link com os clientes e veja como fica a rotina. Antes do fim do teste a gente avisa.', 'Abrir o {produto}', 16),
+    E('sub_trial', 'Seu teste do {produto} começou', 'Pode usar, {primeiro_nome}.', 'Seu teste grátis do **{produto}** está ativo por {dias} dias, até {data_limite}. Não pedimos cartão.\n\nConfigure o seu negócio, compartilhe o link com os clientes e veja como fica a rotina. Antes do fim do teste a gente avisa.\n\nO botão abaixo já abre o sistema com a sua conta. Ele entra uma vez só e vale por {validade_link}; depois disso, é só usar o seu e-mail e a sua senha.', 'Abrir o {produto}', 16),
+    E('sub_courtesy', 'Seu acesso ao {produto} está liberado', 'Pode usar, {primeiro_nome}.', 'O **{produto}** está liberado para você {prazo}, sem cobrança.\n\n{instrucao_acesso}', '{cta_acesso}', 15),
+    E('app_link', 'Seu link para entrar no {produto}', 'Aqui está, {primeiro_nome}.', 'Este é o seu link novo para entrar no **{produto}**. Ele entra uma vez só e vale por {validade_link}.\n\nSe não foi você que pediu, ignore este e-mail. Ninguém entra sem o link.', '{cta_acesso}', 15),
     E('sub_trial_end', 'Seu teste do {produto} termina em {data_limite}', '{primeiro_nome}, o teste está acabando.', 'O teste grátis do **{produto}** vai até {data_limite}. Para continuar sem perder nada, escolha o seu plano.\n\nO plano {plano} sai por **{valor}** e você pode cancelar quando quiser.', 'Escolher o plano', 17),
-    E('sub_paid', 'Pagamento confirmado: {produto}', 'Tudo certo, {primeiro_nome}.', 'Recebemos o pagamento do **{produto}** (plano {plano}, {valor}).\n\nSeu acesso está garantido até {data_limite}.', 'Abrir minha assinatura', 18),
+    E('sub_paid', 'Pagamento confirmado: {produto}', 'Tudo certo, {primeiro_nome}.', 'Recebemos o pagamento do **{produto}** (plano {plano}, {valor}).\n\nSeu acesso está garantido até {data_limite}.', 'Abrir o {produto}', 18),
     E('sub_due', 'Sua mensalidade do {produto} vence em {data_limite}', '{primeiro_nome}, chegou a mensalidade.', 'A mensalidade do **{produto}** (plano {plano}, {valor}) vence em {data_limite}.\n\nPague pelo Pix em um minuto ou deixe no cartão para não se preocupar mais.', 'Pagar agora', 19),
     E('sub_suspended', 'Seu acesso ao {produto} está pausado', '{primeiro_nome}, pausamos o seu acesso.', 'Não recebemos a mensalidade do **{produto}**, então o acesso está pausado. Seus dados continuam guardados.\n\nAssim que o pagamento cair, tudo volta como estava.', 'Reativar agora', 20),
     E('sub_canceled', 'Assinatura cancelada: {produto}', 'Cancelado, {primeiro_nome}.', 'Sua assinatura do **{produto}** foi cancelada. Você ainda usa até {data_limite}.\n\nSeus dados ficam guardados por 90 dias. Se quiser voltar, é só assinar de novo.', 'Ver minha assinatura', 21),
@@ -652,6 +658,17 @@ var BrasaLogic = (function () {
       var game = area === 'jogos', app = area === 'apps';
       var url = first ? home + '?primeiro=' + u.first_token : home + (game || app ? '#/biblioteca/' : '#/curso/') + course.slug;
       return withArea(area, function () {
+      // sistema por assinatura: o botão abre o próprio sistema, já na conta (ou na tela de criar a senha)
+      if (app && course.billing === 'subscription' && course.game_url) {
+        var en = owns(u.id, course.id);
+        return sendTpl('sub_courtesy', u.email, {
+          nome: u.name, primeiro_nome: firstName(u.name), produto: course.title,
+          prazo: en && en.expires_at ? 'até ' + fmtDate(en.expires_at) : 'sem prazo para acabar',
+          instrucao_acesso: (first ? 'O botão abaixo abre o sistema e pede só para você criar a sua senha.' : 'O botão abaixo já abre o sistema com a sua conta.') + ' Ele entra uma vez só e vale por ' + linkLife(u) + '; depois disso, é só usar o seu e-mail e a sua senha.',
+          cta_acesso: (first ? 'Criar senha e abrir o ' : 'Abrir o ') + course.title
+        }, appLink(u, course), u.id);
+      }
+      if (app && course.game_url && !first) url = course.game_url;
       var items = [course.title];
       if (order && order.bump_title) items.push(order.bump_title);
       sendTpl('welcome', u.email, {
@@ -1340,7 +1357,9 @@ var BrasaLogic = (function () {
       if (u && u.status !== 'blocked') {
         var code = rand(6, '0123456789');
         T('Users').update(u.id, { reset_code: env.sha256(code + u.salt), reset_exp: now() + 30 * 60000 });
-        sendTpl('code', u.email, { nome: u.name, primeiro_nome: firstName(u.name), codigo: code, codigo_html: codeHtml(code) }, '', u.id);
+        var pc = trim(req.product) ? idx().bySlug[trim(req.product)] : null;
+        var back = pc && pc.billing === 'subscription' && pc.game_url ? safe(function () { return appLink(u, pc, 'senha'); }, 'app-link') : '';
+        sendTpl('code', u.email, { nome: u.name, primeiro_nome: firstName(u.name), codigo: code, codigo_html: codeHtml(code) }, back || '', u.id);
         if (env.isDemo) out.demo_code = code;
       }
       return out;
@@ -2349,8 +2368,7 @@ var BrasaLogic = (function () {
       auth(req, 'admin');
       var u = T('Users').get(trim(req.user_id)); need(u, 'Pessoa não encontrada.', 'NOT_FOUND');
       if (!u.pass_hash) {
-        var link = linkAccess(u);
-        sendTpl('access', u.email, { nome: u.name, primeiro_nome: firstName(u.name) }, link, u.id);
+        var link = sendAccess(u);
         return { sent: true, kind: 'first_access', link: env.isDemo ? link : '' };
       }
       var code = rand(6, '0123456789');
@@ -2622,11 +2640,38 @@ var BrasaLogic = (function () {
     }
     function linkAccess(u) {
       var site = siteUrl();
+      var home = areaUrl(homeArea(u));
       if (!u.pass_hash) {
         if (!u.first_token) u = T('Users').update(u.id, { first_token: rand(32) });
-        return areaUrl('cursos') + '?primeiro=' + u.first_token;
+        return home + '?primeiro=' + u.first_token;
       }
-      return areaUrl('cursos');
+      return home;
+    }
+    // produtos que a pessoa tem hoje (matrículas, cortesias e assinaturas)
+    function productsOf(u) {
+      var I = idx(), seen = {}, out = [];
+      Object.keys(enrollMap(u.id)).concat(T('Subscriptions').where(function (s) { return s.user_id === u.id && subState(s).access; }).map(function (s) { return s.course_id; }))
+        .forEach(function (id) { if (I.byId[id] && !seen[id]) { seen[id] = 1; out.push(I.byId[id]); } });
+      return out;
+    }
+    // quem só tem produtos de uma área volta para a casa dela; nos outros casos, cursos
+    function homeArea(u) {
+      var areas = {}; productsOf(u).forEach(function (c) { areas[areaOfCourse(c)] = 1; });
+      var k = Object.keys(areas);
+      if (!k.length) k = splitList(u.areas);
+      return k.length === 1 ? k[0] : 'cursos';
+    }
+    // e-mail de acesso para quem ainda não tem senha: quem só tem um sistema cai direto nele
+    function sendAccess(u) {
+      var p = productsOf(u), c = p.length === 1 && p[0].billing === 'subscription' && p[0].game_url ? p[0] : null;
+      if (c) {
+        var l = appLink(u, c);
+        withArea('apps', function () { sendTpl('app_link', u.email, { nome: u.name, primeiro_nome: firstName(u.name), produto: c.title, validade_link: linkLife(u), cta_acesso: 'Criar senha e abrir o ' + c.title }, l, u.id); });
+        return l;
+      }
+      var link = linkAccess(u);
+      withArea(p.length ? homeArea(u) : '', function () { sendTpl('access', u.email, { nome: u.name, primeiro_nome: firstName(u.name) }, link, u.id); });
+      return link;
     }
     function ctxStudent(u) {
       var I = idx(), rows = progressRows(u.id), ens = enrollMap(u.id), v = baseVars();
@@ -2920,7 +2965,7 @@ var BrasaLogic = (function () {
       rateLimit('br-rs:' + email, 3, 3600);
       var u = findUserByEmail(email);
       if (u && u.status !== 'blocked') {
-        if (!u.pass_hash) sendTpl('access', u.email, { nome: u.name, primeiro_nome: firstName(u.name) }, linkAccess(u), u.id);
+        if (!u.pass_hash) sendAccess(u);
         else {
           var code = rand(6, '0123456789');
           T('Users').update(u.id, { reset_code: env.sha256(code + u.salt), reset_exp: now() + 30 * 60000 });
@@ -3089,38 +3134,48 @@ var BrasaLogic = (function () {
       return { nome: u.name, primeiro_nome: firstName(u.name), produto: c.title, plano: p ? p.name : s.plan, valor: money(s.price),
         data_limite: fmtDate(subState(s).until || s.period_end || s.trial_ends) };
     }
-    function subNotify(s, key, tag, c) {
+    function subNotify(s, key, tag, c, url) {
       if (splitList(s.notified).indexOf(tag) > -1) return false;
       var u = T('Users').get(s.user_id); if (!u) return false;
-      safe(function () { sendTpl(key, u.email, subMailVars(s, c, u), subPayLink(c), u.id); }, 'mail-sub');
+      safe(function () { withArea('apps', function () { sendTpl(key, u.email, subMailVars(s, c, u), url ? url(u, c) : subPayLink(c), u.id); }); }, 'mail-sub');
       T('Subscriptions').update(s.id, { notified: splitList(s.notified).concat([tag]).slice(-12).join(',') });
       return true;
     }
+    // assinatura da pessoa; sem assinatura valendo, a cortesia do ADM aparece no lugar
+    function mySub(u, c) {
+      var s = subOf(u.id, c.id);
+      if (s && subState(s).access) return subOut(s, c);
+      var en = owns(u.id, c.id);
+      if (en && en.source === 'manual') return courtesyOut(en, c);
+      return s ? subOut(s, c) : null;
+    }
+    function foundersLeft(c) { return Math.max(0, SUB_FOUNDERS - T('Subscriptions').where(function (s) { return s.course_id === c.id; }).length); }
     A.subPlans = function (req) {
       var I = idx(), c = subProduct(I, req.slug, req.id);
       need(c && VISIBLE[c.status], 'Produto não encontrado.', 'NOT_FOUND');
-      var u = userFromToken(req.token), s = u ? subOf(u.id, c.id) : null;
-      return { product: c.slug, title: c.title, trial_days: Number(c.trial_days) || 14, plans: plansOf(c), status: c.status, mine: s ? subOut(s, c) : null };
+      var u = userFromToken(req.token);
+      return { product: c.slug, title: c.title, trial_days: Number(c.trial_days) || 14, plans: plansOf(c), status: c.status, mine: u ? mySub(u, c) : null, founders_total: SUB_FOUNDERS, founders_left: foundersLeft(c) };
     };
     A.subMine = function (req) {
       var u = auth(req), I = idx();
       return { subs: T('Subscriptions').where(function (s) { return s.user_id === u.id; }).map(function (s) { return subOut(s, I.byId[s.course_id]); }) };
     };
-    A.subStart = function (req) {
-      var u = auth(req), I = idx(), c = subProduct(I, req.slug, req.id);
+    A.subStart = function (req) { return startTrial(auth(req), req); };
+    function startTrial(u, req) {
+      var I = idx(), c = subProduct(I, req.slug, req.id);
       need(c && c.status === 'published', 'Este sistema ainda não está disponível.', 'NOT_FOUND');
       var p = planOf(c, trim(req.plan)) || plansOf(c)[0];
       need(p, 'Este sistema ainda não tem planos.', 'NOT_READY');
       var old = subOf(u.id, c.id);
       if (old) return { sub: subOut(old, c), existed: true };
-      var days = Number(c.trial_days) || 14;
-      var founders = T('Subscriptions').where(function (s) { return s.course_id === c.id; }).length < SUB_FOUNDERS;
+      var days = Number(c.trial_days) || 14, founders = foundersLeft(c) > 0;
       var s = T('Subscriptions').insert({ user_id: u.id, email: u.email, name: u.name, course_id: c.id, plan: p.id, cycle: 'monthly', price: p.monthly,
         status: 'trial', trial_ends: now() + days * DAY, period_end: 0, method: '', founder: founders, notified: '' });
       safe(function () { markArea(T('Users').get(u.id), 'apps'); }, 'area');
-      safe(function () { sendTpl('sub_trial', u.email, Object.assign(subMailVars(s, c, u), { dias: String(days) }), c.demo_url || subPayLink(c), u.id); }, 'mail-sub');
+      // o botão do e-mail abre o sistema de verdade (nunca a demonstração), já com a conta
+      safe(function () { withArea('apps', function () { sendTpl('sub_trial', u.email, Object.assign(subMailVars(s, c, u), { dias: String(days), validade_link: linkLife(u) }), appLink(u, c), u.id); }); }, 'mail-sub');
       return { sub: subOut(s, c), existed: false };
-    };
+    }
     // escolhe plano e ciclo e gera o pagamento: Pix (um período) ou cartão recorrente
     A.subPay = function (req) {
       var u = auth(req), I = idx(), c = subProduct(I, req.slug, req.id);
@@ -3132,7 +3187,7 @@ var BrasaLogic = (function () {
       var keep = s && s.founder && s.plan === p.id && s.cycle === cycle && s.price > 0;
       var price = keep ? s.price : (cycle === 'yearly' ? p.yearly : p.monthly);
       var patch = { plan: p.id, cycle: cycle, price: price };
-      if (!s) s = T('Subscriptions').insert(Object.assign({ user_id: u.id, email: u.email, name: u.name, course_id: c.id, status: 'trial', trial_ends: now(), period_end: 0, founder: false, notified: '' }, patch));
+      if (!s) s = T('Subscriptions').insert(Object.assign({ user_id: u.id, email: u.email, name: u.name, course_id: c.id, status: 'trial', trial_ends: now(), period_end: 0, founder: foundersLeft(c) > 0, notified: '' }, patch));
       else s = T('Subscriptions').update(s.id, patch);
       var desc = c.title + ' · plano ' + p.name + (cycle === 'yearly' ? ' (anual)' : ' (mensal)');
       try {
@@ -3177,7 +3232,7 @@ var BrasaLogic = (function () {
       if (!s || !c) return upd;
       s = subPaid(s, cur.amount);
       if (s.method !== methodOf(p, cur.method) && !s.mp_preapproval_id) s = T('Subscriptions').update(s.id, { method: methodOf(p, cur.method) });
-      subNotify(s, 'sub_paid', 'paid:' + s.period_end, c);
+      subNotify(s, 'sub_paid', 'paid:' + s.period_end, c, appLink);
       if (cfg().notify_sales) safe(function () {
         send(adminEmail(), 'Assinatura paga · ' + c.title + ' · ' + money(cur.amount), mailLayout('Assinatura paga', '<p><strong style="color:#f0e6d2">' + esc(c.title) + '</strong> · plano ' + esc(s.plan) + ' · ' + money(cur.amount) + '</p><p>' + esc(s.name) + ' · ' + esc(s.email) + '</p>', { url: siteUrl() + 'admin.html#/vendas', label: 'Abrir vendas' }), { key: 'admin_sale' });
       }, 'mail-admin');
@@ -3267,6 +3322,91 @@ var BrasaLogic = (function () {
       return Object.assign({ valid: true, user: { id: u.id, name: u.name, first_name: firstName(u.name), email: u.email, phone: u.phone }, product: slug, expires_at: p.e }, a);
     };
 
+    /* ---------- entrar no sistema por link ----------
+       O link leva um código de uso único no # do endereço (não vai para servidor, histórico de rede nem
+       Referer). Aqui só fica o hash. O código vale só para um sistema e para a senha atual da conta, e é
+       trocado pelo passe do sistema, nunca pela sessão inteira do BRASA.
+       Quem ainda não tem senha cria a senha antes de entrar. Link usado ou vencido: accountRelink manda
+       outro para o e-mail da conta, sem mostrar o endereço. */
+    var LINK_MIN = 60, LINK_NEW_MIN = 24 * 60, LINK_PASS_MIN = 30, LINK_JUMP_MIN = 2, LINK_KEEP_DAYS = 30;
+    function codeHash(code) { return env.sha256('entrar:' + code + ':' + pepper()); }
+    function linkLife(u) { return u.pass_hash ? '1 hora' : '24 horas'; }
+    // kind: 'entrar' (link de e-mail), 'senha' (esqueci a senha), 'loja' (botão Abrir, com a pessoa já na conta)
+    function issueCode(u, c, kind) {
+      var code = rand(40), min = kind === 'loja' ? LINK_JUMP_MIN : kind === 'senha' ? LINK_PASS_MIN : u.pass_hash ? LINK_MIN : LINK_NEW_MIN;
+      // a passagem da loja dura 2 minutos: fica só na memória do servidor, sem ocupar a planilha
+      if (kind === 'loja' && env.cache) { env.cache.put('ent:' + codeHash(code), JSON.stringify({ user_id: u.id, product: c.slug, kind: kind, user_key: tokenKey(u), expires_at: now() + min * 60000 }), min * 60); return code; }
+      T('AccessCodes').insert({ hash: codeHash(code), user_id: u.id, product: c.slug, kind: kind || 'entrar', user_key: tokenKey(u), expires_at: now() + min * 60000, used_at: 0 });
+      return code;
+    }
+    // endereço que abre o sistema já na conta; sem sistema no ar, a biblioteca da loja de apps
+    function appLink(u, c, kind) {
+      if (!c.game_url) return areaUrl('apps') + '#/biblioteca/' + encodeURIComponent(c.slug);
+      return c.game_url.split('#')[0] + '#entrar=' + issueCode(u, c, kind);
+    }
+    function codeRow(code) {
+      code = trim(code);
+      if (!/^[a-z0-9]{40}$/.test(code)) return null;
+      var h = codeHash(code), quick = env.cache ? J(env.cache.get('ent:' + h), null) : null;
+      if (quick && quick.user_id) return Object.assign({ id: '', quick: 'ent:' + h, used_at: 0 }, quick);
+      return T('AccessCodes').find(function (x) { return x.hash === h; });
+    }
+    A.accountEnter = function (req) {
+      var slug = trim(req.product), pw = String(req.password || '');
+      return env.lock(function () {
+        memo = {}; // relê as linhas dentro da trava: dois toques no mesmo link não entram duas vezes
+        var row = codeRow(req.code), u = row ? T('Users').get(row.user_id) : null;
+        need(row && u && u.status !== 'blocked' && row.product === slug, 'Este link não é válido. Entre com o seu e-mail e a sua senha.', 'LINK_BAD');
+        if (row.used_at || row.expires_at < now() || row.user_key !== tokenKey(u)) {
+          var e = err(row.used_at ? 'Este link já foi usado.' : 'Este link venceu.', 'LINK_OLD');
+          e.data = { email_masked: maskEmail(u.email), can_relink: row.kind !== 'loja' };
+          throw e;
+        }
+        var must = !u.pass_hash || row.kind === 'senha';
+        if (must && !pw) return { need_password: true, first: !u.pass_hash, first_name: firstName(u.name), email_masked: maskEmail(u.email) };
+        if (must) {
+          need(pw.length >= 6, 'A senha precisa ter pelo menos 6 caracteres.');
+          var salt = rand(16);
+          u = T('Users').update(u.id, { salt: salt, pass_hash: hashPw(pw, salt), first_token: '', reset_code: '', reset_exp: 0 });
+        }
+        if (row.quick) env.cache.del(row.quick); else T('AccessCodes').update(row.id, { used_at: now() });
+        u = T('Users').update(u.id, { last_seen: now() });
+        safe(function () { markArea(u, 'apps'); }, 'area');
+        var c = idx().bySlug[slug], pass = makeAccountPass(u, slug);
+        return Object.assign({ pass: pass }, A.accountCheck({ pass: pass, product: c ? c.slug : slug }));
+      });
+    };
+    A.accountRelink = function (req) {
+      var row = codeRow(req.code), u = row && row.kind !== 'loja' ? T('Users').get(row.user_id) : null, c = row ? idx().bySlug[row.product] : null;
+      need(u && c && u.status !== 'blocked' && row.product === trim(req.product), 'Não dá para renovar este link. Entre com o seu e-mail e a sua senha.', 'LINK_BAD');
+      rateLimit('lk:' + u.id, 3, 1800);
+      withArea('apps', function () {
+        sendTpl('app_link', u.email, { nome: u.name, primeiro_nome: firstName(u.name), produto: c.title, validade_link: row.kind === 'senha' ? '30 minutos' : linkLife(u),
+          cta_acesso: (row.kind === 'senha' || !u.pass_hash ? 'Criar a senha e abrir o ' : 'Abrir o ') + c.title }, appLink(u, c, row.kind), u.id);
+      });
+      return { sent: true, email_masked: maskEmail(u.email) };
+    };
+    // botão Abrir da loja: a pessoa já entrou aqui, então o sistema abre sem pedir a senha de novo
+    A.accountTicket = function (req) {
+      var u = auth(req), c = idx().bySlug[trim(req.product)];
+      need(c && areaOfCourse(c) === 'apps', 'Produto não encontrado.', 'NOT_FOUND');
+      need(c.game_url, 'Este sistema ainda não está disponível.', 'NOT_READY');
+      if (c.billing !== 'subscription') return { url: c.game_url };
+      need(productAccess(u, c).access, 'A sua assinatura não está ativa.', 'NOT_OWNED');
+      return { url: appLink(u, c, 'loja') };
+    };
+    // teste grátis começado de dentro do sistema, com o passe dele (sem voltar para a loja)
+    A.accountTrial = function (req) {
+      var p = readAccountPass(req.pass), slug = trim(req.product), u = p ? T('Users').get(p.u) : null;
+      need(u && u.status !== 'blocked' && tokenKey(u) === p.k && p.p && p.p === slug, 'Sua sessão terminou. Entre de novo.', 'AUTH');
+      return startTrial(u, { slug: slug, plan: req.plan });
+    };
+    function cleanCodes() {
+      var lim = now() - LINK_KEEP_DAYS * DAY, n = 0;
+      T('AccessCodes').where(function (x) { return x.created_at < lim || (x.kind === 'loja' && x.expires_at < now() - DAY); }).slice(0, 60).forEach(function (x) { T('AccessCodes').remove(x.id); n++; });
+      return n;
+    }
+
     /* ---------- motor dos sistemas: o servidor do produto pergunta se o dono está em dia ----------
        A chave nasce aqui e o servidor do Brasa grava num arquivo do Drive do dono (env.shareMotorKey);
        os motores dos sistemas, na mesma conta Google, leem de lá. Ninguém precisa copiar a chave. */
@@ -3315,7 +3455,7 @@ var BrasaLogic = (function () {
       o.can_play = o.owned || !!(u && hasRole(u, 'admin'));
       o.in_list = !!(u && list(u).indexOf(c.id) > -1);
       o.is_new = t - (c.released_at || c.created_at) < 30 * DAY;
-      if (c.billing === 'subscription' && u) { var sb = subOf(u.id, c.id); if (sb) { o.sub = subOut(sb, c); o.owned = true; } }
+      if (c.billing === 'subscription' && u) { var sb = mySub(u, c); if (sb) { o.sub = sb; o.owned = true; } }
       return o;
     }
     A.games = function (req) {
@@ -3845,6 +3985,7 @@ var BrasaLogic = (function () {
       // anúncios: puxa os números da Meta a cada 6 horas (últimos 3 dias, que a Meta ainda ajusta)
       if (env.cache && !env.cache.get('ads:auto')) { env.cache.put('ads:auto', '1', 21600); res.ads = safe(function () { return adsSync(3); }, 'ads') || {}; }
       res.subs = safe(subUpkeep, 'assinaturas') || {};
+      res.codes = safe(cleanCodes, 'codigos') || 0;
       res.crm_out = safe(function () { var r = crmFlush(); crmCleanup(); return r; }, 'crm-out') || {};
       return res;
     }

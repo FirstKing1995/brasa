@@ -8,6 +8,8 @@
      BrasaConta.passe()         // texto que o servidor do produto confere com a ação accountCheck
      BrasaConta.sair()
      BrasaConta.entrar({ titulo, texto, fechar: true })   // tela opcional com "Agora não" (devolve null se fechar)
+   Links de e-mail e o botão Abrir da loja chegam com #entrar=CODIGO: uso único e prazo curto. O exigir()
+   troca o código pelo passe, pede só a senha quando ela ainda não existe e oferece outro link se venceu.
    O produto nunca vê a senha: a tela de entrar conversa direto com o BRASA e guarda só um passe
    que vale para este produto por 30 dias. Com ?demo=1 (ou data-demo) entra uma conta de demonstração. */
 (function (w, d) {
@@ -18,6 +20,7 @@
   var API = attr('data-api', 'https://script.google.com/macros/s/AKfycbwYKNFZ3p5aLAUWiOKdCXCmlkWLGzMvPu9st4gQgpfCldQqgx425UWtisZflOouFajLXg/exec');
   var LOJA = AREA === 'jogos' ? 'https://jogos.obrasa.com.br/' : 'https://apps.obrasa.com.br/';
   var DEMO = attr('data-demo', '') === '1' || /[?&]demo=/.test(location.search);
+  var RX_LINK = /(?:^#|&)entrar=([a-z0-9]{40})(?=&|$)/, LINK = '';
   var CHAVE = 'brasa_conta_' + (PRODUTO || 'geral'), VISTO = CHAVE + '_visto', DIA = 864e5;
 
   function ler(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
@@ -28,7 +31,40 @@
     b.action = action; b.area = AREA;
     return fetch(API, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
       .then(function (r) { return r.json(); })
-      .then(function (r) { if (!r.ok) { var e = new Error(r.error || 'Não deu certo agora.'); e.code = r.code; throw e; } return r.data; });
+      .then(function (r) { if (!r.ok) { var e = new Error(r.error || 'Não deu certo agora.'); e.code = r.code || 'ERRO'; e.data = r.data; throw e; } return r.data; });
+  }
+
+  /* ---------- link de entrada ---------- */
+  // o código sai da barra de endereço assim que é lido: não fica no histórico nem vai junto num print
+  function lerLink() {
+    var m = RX_LINK.exec(location.hash || ''); if (!m) return;
+    LINK = m[1];
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+  }
+  lerLink();
+  // app instalado já aberto: o link só troca o #, então recarrega para entrar com ele
+  w.addEventListener('hashchange', function () { if (RX_LINK.test(location.hash)) location.reload(); });
+  function mascara(e) { var p = String(e || '').split('@'); return p.length < 2 ? e : p[0].slice(0, 2) + '***@' + p[1]; }
+  function aceitar(r) {
+    var n = { pass: r.pass, expires_at: r.expires_at, user: r.user, access: !!r.access, admin: !!r.admin, sub: r.sub || null };
+    gravar(CHAVE, n); gravar(VISTO, Date.now()); LINK = '';
+    return n;
+  }
+  function abrirLink() {
+    var code = LINK, antes = sessao();
+    return api('accountEnter', { code: code, product: PRODUTO }).then(function (r) {
+      if (r.need_password) return tela({ modo: 'criarSenha', code: code, info: r });
+      if (antes && antes.user && r.user && antes.user.email !== r.user.email) toast('Agora você está na conta ' + r.user.email + '.');
+      return aceitar(r);
+    }, function (e) {
+      if (!e.code) throw e; // sem internet: guarda o código para tentar de novo
+      LINK = '';
+      // link velho da mesma conta que já está neste aparelho: entra direto
+      if (antes && e.data && e.data.email_masked && mascara(antes.user && antes.user.email) === e.data.email_masked) return conferir().then(function (s) { return s || tela({ modo: 'linkVelho', code: code, info: e.data, aviso: e.message }); });
+      if (e.code === 'LINK_OLD') return tela({ modo: 'linkVelho', code: code, info: e.data || {}, aviso: e.message });
+      if (antes) return conferir();
+      return tela({ aviso: e.message });
+    });
   }
 
   /* ---------- sessão ---------- */
@@ -90,17 +126,26 @@
         if (modo === 'codigo') h += '<h2>Confira o seu e-mail</h2><p>Digite o código que chegou em ' + esc(email) + ' e a senha nova.</p>' +
           '<form data-f="codigo"><label>Código</label><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required><label>Senha nova</label><input name="password" type="password" autocomplete="new-password" minlength="6" required>' +
           '<div class="bcx__e"></div><button class="bcx__b">Salvar e entrar</button></form><div class="bcx__r"><button class="bcx__l" data-m="esqueci">Mandar outro código</button></div>';
+        if (modo === 'criarSenha') h += '<h2>' + (opts.info.first ? 'Falta só a sua senha' : 'Crie a senha nova') + '</h2><p>' + (opts.info.first_name ? 'Olá, ' + esc(opts.info.first_name) + '. ' : '') + 'Ela vale para a conta ' + esc(opts.info.email_masked) + ', em ' + esc(NOME) + ' e em tudo do BRASA.</p>' +
+          '<form data-f="criarSenha"><label>Senha (mínimo 6 caracteres)</label><input name="password" type="password" autocomplete="new-password" minlength="6" required><label>Repita a senha</label><input name="password2" type="password" autocomplete="new-password" minlength="6" required>' +
+          '<div class="bcx__e" role="alert"></div><button class="bcx__b">Salvar e abrir ' + esc(NOME) + '</button></form>';
+        if (modo === 'linkVelho') h += '<h2>' + esc(opts.aviso || 'Este link venceu.') + '</h2><p>Por segurança, cada link entra uma vez só e dura pouco.' + (opts.info.can_relink ? ' Podemos mandar outro para ' + esc(opts.info.email_masked) + '.' : ' Entre com o seu e-mail e a sua senha.') + '</p>' +
+          (opts.info.can_relink ? '<form data-f="relink"><div class="bcx__e" role="alert"></div><button class="bcx__b">Mandar outro link</button></form>' : '') +
+          '<div class="bcx__r"><button class="bcx__l" data-m="entrar">Entrar com a senha</button></div>';
+        if (modo === 'linkEnviado') h += '<h2>Confira o seu e-mail</h2><p>Mandamos um link novo para ' + esc(opts.info.email_masked) + '. Abra neste aparelho: ele já entra em ' + esc(NOME) + '.</p>' +
+          '<div class="bcx__r"><button class="bcx__l" data-m="entrar">Entrar com a senha</button></div>';
         if (modo === 'assinar') {
           var s = opts.sessao || {}, st = s.sub && s.sub.status;
           h += '<h2>' + (st === 'trial_over' ? 'Seu teste grátis terminou' : st === 'suspended' ? 'Seu acesso está pausado' : 'Falta ativar ' + esc(NOME)) + '</h2>' +
-            '<p>' + (st === 'suspended' ? 'Seus dados continuam guardados. Assim que o pagamento cair, tudo volta como estava.' : st === 'trial_over' ? 'Escolha um plano para continuar de onde parou. Nada foi apagado.' : 'Você entrou como ' + esc((s.user || {}).first_name || '') + '. Comece o teste grátis ou escolha um plano na loja.') + '</p>' +
-            '<a class="bcx__b" href="' + esc(LOJA + '#/assinatura/' + encodeURIComponent(PRODUTO)) + '">' + (st ? 'Escolher o plano' : 'Começar o teste grátis') + '</a>' +
+            '<p>' + (st === 'suspended' ? 'Seus dados continuam guardados. Assim que o pagamento cair, tudo volta como estava.' : st === 'trial_over' ? 'Escolha um plano para continuar de onde parou. Nada foi apagado.' : 'Você entrou como ' + esc((s.user || {}).first_name || '') + '. Comece agora o teste grátis, sem cartão.') + '</p>' +
+            (st ? '<a class="bcx__b" href="' + esc(LOJA + '#/assinatura/' + encodeURIComponent(PRODUTO)) + '">Escolher o plano</a>' : '<form data-f="testar"><div class="bcx__e" role="alert"></div><button class="bcx__b">Começar o teste grátis</button></form>') +
             '<div class="bcx__r"><button class="bcx__l" data-m="trocar">Entrar com outra conta</button></div>';
         }
         if (opts.fechar) h += '<div class="bcx__r"><button class="bcx__l" data-m="fechar">' + esc(opts.fechar === true ? 'Agora não' : opts.fechar) + '</button></div>';
         h += '<div class="bcx__n">Ao continuar, você aceita os <a href="https://obrasa.com.br/termos.html" target="_blank" rel="noopener">Termos de uso</a> e a <a href="https://obrasa.com.br/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a> do Brasa. Você pode pedir para apagar os seus dados quando quiser.</div></div>';
         veu.innerHTML = h;
         var f = veu.querySelector('form'), i = f && f.querySelector('input:not([value]),input[value=""]');
+        if (opts.aviso && modo === 'entrar' && f) { erro(f, opts.aviso); opts.aviso = ''; }
         if (i) setTimeout(function () { i.focus(); }, 30);
       }
       function erro(f, t) { var e = f.querySelector('.bcx__e'); if (e) e.textContent = t; }
@@ -121,15 +166,30 @@
         bt.disabled = true; erro(f, '');
         var tipo = f.getAttribute('data-f'), p;
         if (tipo === 'entrar') p = api('login', { email: v.email, password: v.password }).then(function (r) { return guardar(r.token, r.joined_area ? 'Sua conta BRASA agora vale também em ' + NOME + '. A senha é a mesma.' : ''); });
+        else if (tipo === 'criarSenha') {
+          if (v.password !== v.password2) { bt.disabled = false; erro(f, 'As duas senhas não são iguais.'); return; }
+          p = api('accountEnter', { code: opts.code, product: PRODUTO, password: v.password }).then(aceitar);
+        }
+        else if (tipo === 'relink') p = api('accountRelink', { code: opts.code, product: PRODUTO }).then(function () { modo = 'linkEnviado'; pinta(); return 'fica'; });
+        else if (tipo === 'testar') p = api('accountTrial', { pass: (sessao() || {}).pass, product: PRODUTO }).then(function (r) { return conferir().then(function (s) { if (!s || s.access) return s; location.href = LOJA + '#/assinatura/' + encodeURIComponent(PRODUTO); return 'fica'; }); });
         else if (tipo === 'criar') p = api('register', { name: v.name, email: v.email, password: v.password }).then(function (r) { return guardar(r.token); });
-        else if (tipo === 'esqueci') p = api('forgot', { email: v.email }).then(function () { modo = 'codigo'; pinta(); return 'fica'; });
+        else if (tipo === 'esqueci') p = api('forgot', { email: v.email, product: PRODUTO }).then(function () { modo = 'codigo'; pinta(); return 'fica'; });
         else p = api('reset', { email: email, code: v.code, password: v.password }).then(function (r) { return guardar(r.token); });
         p.then(function (s) { if (s !== 'fica') fim(s); }, function (e) {
           bt.disabled = false;
+          if (e.code === 'LINK_OLD') { opts.info = e.data || {}; opts.aviso = e.message; modo = 'linkVelho'; pinta(); return; }
+          if (e.code === 'NO_PASSWORD') { modo = 'esqueci'; pinta(); erro(veu.querySelector('form'), 'Falta criar a sua senha. Toque em Enviar código.'); return; }
           if (e.code === 'EXISTS') { modo = 'entrar'; pinta(); erro(veu.querySelector('form'), e.message); return; }
           erro(f, e.message || 'Não deu certo agora. Tente de novo.');
         });
       });
+      // pagou ou assinou em outra aba: ao voltar para cá, confere e abre sozinho
+      function voltou() {
+        if (!veu.parentNode) { d.removeEventListener('visibilitychange', voltou); return; }
+        if (d.hidden || modo !== 'assinar') return;
+        conferir().then(function (s) { if (s && s.access && veu.parentNode) fim(s); });
+      }
+      d.addEventListener('visibilitychange', voltou);
       pinta();
       d.body.appendChild(veu);
     });
@@ -138,12 +198,12 @@
   function exigir(opts) {
     opts = opts || {};
     if (DEMO && !sessao()) gravar(CHAVE, { pass: 'demo', expires_at: Date.now() + 30 * DIA, user: { id: 'demo', name: 'Conta de demonstração', first_name: 'Demonstração', email: 'demo@obrasa.com.br' }, access: true, sub: { status: 'trial', plan: 'solo' } });
-    var s = sessao(), recente = Date.now() - (Number(ler(VISTO)) || 0) < 10 * 60000;
-    var p = s ? (recente ? Promise.resolve(s) : conferir()) : Promise.resolve(null);
+    var s = sessao(), recente = s && s.access && Date.now() - (Number(ler(VISTO)) || 0) < 10 * 60000;
+    var p = LINK && !DEMO ? abrirLink() : s ? (recente ? Promise.resolve(s) : conferir()) : Promise.resolve(null);
     return p.then(function (s2) { return s2 || tela(); }).then(function (s3) {
       if (!s3) return exigir(opts);
       if (!PRODUTO || s3.access || opts.semAssinatura) return s3;
-      return tela({ modo: 'assinar', sessao: s3 }).then(function () { return exigir(opts); });
+      return tela({ modo: 'assinar', sessao: s3 }).then(function (s4) { return s4 && s4.access ? s4 : exigir(opts); });
     });
   }
 
