@@ -70,6 +70,8 @@
   }
   // jogo com a etiqueta "Para PC" é baixado e instalado; os outros abrem no navegador
   function paraPC(g) { return AREA !== 'apps' && (g.tags || []).some(function (t) { return B.slug(t) === 'para-pc'; }); }
+  function paraAndroid(g) { return paraPC(g) && (g.tags || []).some(function (t) { return B.slug(t) === 'para-android'; }); }
+  function platTxt(g) { return paraAndroid(g) ? 'Windows e Android (para baixar)' : 'Windows (para baixar)'; }
   function tagList(g, n) { return (g.tags || []).slice(0, n || 99); }
   function allTags() {
     var count = {};
@@ -382,7 +384,7 @@
       (p.length ? '<div class="sx-slide__shots">' + p.map(function (u) { return '<a href="#/jogo/' + B.esc(g.slug) + '" tabindex="-1">' + img(u, '') + '</a>'; }).join('') + '</div>' : '<p class="sx-slide__desc">' + B.esc(g.short_desc || '') + '</p>') +
       '<div class="sx-slide__status">' + (g.owned ? 'Na sua biblioteca' : live(g) ? 'Já disponível' : 'Em breve') + '</div>' +
       '<div class="sx-tags">' + tagList(g, 4).map(function (t) { return '<span>' + B.esc(t) + '</span>'; }).join('') + '</div>' +
-      '<div class="sx-slide__foot"><span class="sx-plat" title="' + (paraPC(g) ? 'Windows, para baixar' : 'Roda no navegador') + '">' + MONITOR + '</span>' + priceBox(g) + '</div>' +
+      '<div class="sx-slide__foot"><span class="sx-plat" title="' + (paraPC(g) ? (paraAndroid(g) ? 'Windows e Android, para baixar' : 'Windows, para baixar') : 'Roda no navegador') + '">' + MONITOR + '</span>' + priceBox(g) + '</div>' +
       '</div></div>';
   }
   function carousel(n) {
@@ -444,7 +446,8 @@
     if (it.type === 'video') {
       var id = ytId(it.url);
       if (id) return '<iframe src="https://www.youtube-nocookie.com/embed/' + B.esc(id) + '?rel=0&modestbranding=1" title="Trailer de ' + B.esc(g.title) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>';
-      return '<video src="' + B.esc(B.safeUrl(it.url)) + '" controls playsinline preload="metadata"></video>';
+      var pst = pics(g)[0] || cover(g);
+      return '<video src="' + B.esc(B.safeUrl(it.url)) + '"' + (pst ? ' poster="' + B.esc(B.safeUrl(pst)) + '"' : '') + ' controls playsinline preload="metadata"></video>';
     }
     return img(it.url, 'Imagem de ' + g.title);
   }
@@ -474,7 +477,7 @@
       '<dl class="sx-facts">' +
       '<div><dt>Data de lançamento</dt><dd>' + (live(g) ? B.esc(dateLabel(g.released_at || g.created_at)) : 'Em breve') + '</dd></div>' +
       (g.developer ? '<div><dt>' + (AREA === 'apps' ? 'Feito por' : 'Desenvolvedora') + '</dt><dd><span class="sx-link">' + B.esc(g.developer) + '</span></dd></div>' : '') +
-      '<div><dt>Plataforma</dt><dd>' + (paraPC(g) ? 'Windows (para baixar)' : 'Navegador (computador e celular)') + '</dd></div>' +
+      '<div><dt>Plataforma</dt><dd>' + (paraPC(g) ? platTxt(g) : 'Navegador (computador e celular)') + '</dd></div>' +
       '</dl>' +
       (tagList(g).length ? '<div class="sx-side__tagsl">Marcadores populares deste ' + X.item + ':</div><div class="sx-tags sx-tags--link">' + tagList(g, 6).map(function (t) { return '<a href="#/genero/' + encodeURIComponent(B.slug(t)) + '">' + B.esc(t) + '</a>'; }).join('') + '</div>' : '') +
       '</aside></div>' +
@@ -484,8 +487,8 @@
       '<section class="sx-about"><h2>' + X.about + '</h2>' + B.nl2br(g.description || g.short_desc || '') + '</section>' +
       '</div><aside class="sx-cols__side">' +
       '<div class="sx-box"><h3>' + X.how + '</h3><ul class="sx-feat">' +
-      '<li>' + MONITOR + (paraPC(g) ? 'Para computador com Windows' : 'Roda no navegador, sem instalar nada') + '</li>' +
-      '<li>' + (paraPC(g) ? B.icon('download') + 'Baixe e jogue no computador. Não roda no celular' : B.icon('phone') + 'Funciona no computador e no celular') + '</li>' +
+      '<li>' + MONITOR + (paraPC(g) ? (paraAndroid(g) ? 'Para computador com Windows e celular Android' : 'Para computador com Windows') : 'Roda no navegador, sem instalar nada') + '</li>' +
+      '<li>' + (paraPC(g) ? B.icon('download') + (paraAndroid(g) ? 'Baixe e jogue no computador ou no celular Android' : 'Baixe e jogue no computador. Não roda no celular') : B.icon('phone') + 'Funciona no computador e no celular') + '</li>' +
       (AREA === 'apps' ? '<li>' + B.icon('shield') + (g.billing === 'subscription' ? 'Mensalidade sem fidelidade: cancele quando quiser' : g.price > 0 ? 'Pagamento único: o sistema fica com você' : 'Grátis para usar') + '</li>' + (g.billing === 'subscription' ? '<li>' + B.icon('check') + 'Teste grátis de ' + (g.trial_days || 14) + ' dias, sem cartão</li><li>' + B.icon('user') + 'Entra com a sua conta BRASA</li>' : '')
         : '<li>' + B.icon('user') + 'Um jogador</li><li>' + B.icon('shield') + (g.price > 0 ? 'Compra única, sem assinatura' : 'Grátis para jogar') + '</li>') +
       '</ul></div>' +
@@ -513,7 +516,7 @@
     var n = g.max_installments || 1;
     // jogo grátis com endereço aberto: joga na hora, sem conta (a biblioteca fica como opção)
     if (free && g.demo_url) return '<div class="sx-buy"><h2>' + (AREA === 'apps' ? 'Usar ' : paraPC(g) ? 'Baixar ' : 'Jogar ') + B.esc(g.title) + '</h2>' +
-      '<p class="sx-buy__note">' + (paraPC(g) ? 'Grátis, para computador com Windows. O botão abre a página do download, sem cadastro.' : 'Grátis. Abre no navegador do computador ou do celular, sem cadastro.') + '</p>' +
+      '<p class="sx-buy__note">' + (paraPC(g) ? (paraAndroid(g) ? 'Grátis, para Windows e Android. O botão abre a página do download, sem cadastro.' : 'Grátis, para computador com Windows. O botão abre a página do download, sem cadastro.') : 'Grátis. Abre no navegador do computador ou do celular, sem cadastro.') + '</p>' +
       '<div class="sx-buy__act">' + priceBox(g) + '<button type="button" class="sx-btn sx-btn--blue" data-buy="' + B.esc(g.slug) + '">Adicionar à biblioteca</button>' +
       '<button type="button" class="sx-btn sx-btn--green" data-demo="' + B.esc(g.slug) + '">' + B.icon(paraPC(g) ? 'download' : 'play') + (paraPC(g) ? 'Baixar' : X.playNow) + '</button></div></div>';
     return '<div class="sx-buy"><h2>' + (free ? (AREA === 'apps' ? 'Usar ' : paraPC(g) ? 'Baixar ' : 'Jogar ') : 'Comprar ') + B.esc(g.title) + '</h2>' +
@@ -696,11 +699,11 @@
       '<div class="sx-lib__hero">' + (hero ? img(hero, '') : B.art(cur)) + '<div class="sx-lib__shade"></div>' +
       '<div class="sx-lib__logo">' + B.esc(cur.title) + '</div></div>' +
       '<div class="sx-lib__bar"><button type="button" class="sx-btn sx-btn--green sx-btn--play" data-play="' + B.esc(cur.slug) + '">' + B.icon(paraPC(cur) ? 'download' : 'play') + (paraPC(cur) ? 'BAIXAR' : X.play.toUpperCase()) + '</button>' +
-      '<div class="sx-lib__stat"><span>PLATAFORMA</span><strong>' + (paraPC(cur) ? 'Windows' : 'Navegador') + '</strong></div>' +
+      '<div class="sx-lib__stat"><span>PLATAFORMA</span><strong>' + (paraPC(cur) ? (paraAndroid(cur) ? 'Windows e Android' : 'Windows') : 'Navegador') + '</strong></div>' +
       (cur.sub ? '<div class="sx-lib__stat"><span>ASSINATURA</span><strong>' + SUB_ST[cur.sub.status] + '</strong></div><a class="sx-lib__store" href="#/assinatura/' + B.esc(cur.slug) + '">Gerenciar</a>' : cur.owned ? '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>' + (cur.price > 0 ? 'Comprado' : 'Na conta') + '</strong></div>' : '<div class="sx-lib__stat"><span>SITUAÇÃO</span><strong>Liberado (ADM)</strong></div>') +
       '<span class="grow"></span><a class="sx-lib__store" href="#/jogo/' + B.esc(cur.slug) + '">Página na loja ' + B.icon('right') + '</a></div>' +
       '<div class="sx-lib__body"><div class="sx-box"><h3>Sobre</h3><p>' + B.esc(cur.short_desc || '') + '</p></div>' +
-      '<div class="sx-box"><h3>Dica</h3><p>' + (AREA === 'apps' ? (cur.sub ? 'Você entra no sistema com o mesmo e-mail e senha da sua conta BRASA. Nada para instalar.' : 'O acesso e o passo a passo de instalação foram para o seu e-mail na compra. Guarde aquele e-mail.') : paraPC(cur) ? 'O botão Baixar abre a página do download. O jogo roda em computador com Windows.' : 'O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.') + '</p></div></div>' +
+      '<div class="sx-box"><h3>Dica</h3><p>' + (AREA === 'apps' ? (cur.sub ? 'Você entra no sistema com o mesmo e-mail e senha da sua conta BRASA. Nada para instalar.' : 'O acesso e o passo a passo de instalação foram para o seu e-mail na compra. Guarde aquele e-mail.') : paraPC(cur) ? (paraAndroid(cur) ? 'O botão Baixar abre a página do download. O jogo roda em computador com Windows e em celular Android.' : 'O botão Baixar abre a página do download. O jogo roda em computador com Windows.') : 'O jogo abre nesta mesma aba e lembra que você tem acesso por 90 dias neste aparelho. Para jogar em outro aparelho, entre na biblioteca por lá e toque em Jogar.') + '</p></div></div>' +
       '</section></div>';
   }
 
