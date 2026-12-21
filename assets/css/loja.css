@@ -301,7 +301,7 @@
   .sx-tabs__body { grid-template-columns: 1fr; }
   .sx-peek { display: none; }
   .sx-list { padding-right: 0; }
-  .sx-glance, .sx-cols { grid-template-columns: 1fr; }
+  .sx-glance, .sx-cols { grid-template-columns: minmax(0, 1fr); }
   .sx-side__cap { display: none; }
   .sx-side { padding-top: 4px; }
   .sx-lib { grid-template-columns: 1fr; }
@@ -321,11 +321,22 @@
   .sx-row { grid-template-columns: 120px minmax(0, 1fr); padding-right: 8px; }
   .sx-row__cap { width: 120px; height: 45px; }
   .sx-row__price { grid-column: 2; justify-content: flex-start; padding-bottom: 8px; }
-  .sx-buy__act { position: static; margin-top: 14px; width: fit-content; }
+  .sx-buy__act { position: static; margin-top: 14px; width: auto; max-width: 100%; flex-wrap: wrap; }
+  .sx-buy__act .sx-price { flex: 1 0 100%; justify-content: flex-start; }
+  .sx-buy__act .sx-btn { flex: 1 1 auto; justify-content: center; white-space: normal; text-align: center; }
   .sx-buy { padding-bottom: 16px; }
   .sx-app__title { font-size: 2.2rem; }
   .sx-lib__bar, .sx-lib__body { padding-inline: 16px; }
   .sx-lib__logo { left: 16px; }
+}
+@media (max-width: 420px) {
+  .sx-top__in { gap: 10px; }
+  .sx-logo .brand__name { font-size: 1.2rem; }
+  .sx-top__nav { gap: 10px; }
+  .sx-top__nav a { font-size: .8rem; letter-spacing: .04em; }
+  .sx-top__me { margin-left: auto; flex: none; }
+  .sx-login { font-size: 0; gap: 0; padding: 6px 8px; }
+  .sx-login .i { width: 18px; height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sx-car__track { transition: none; }
