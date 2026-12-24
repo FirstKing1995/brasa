@@ -200,7 +200,7 @@
     if (st.seasons) out.push(stat('layers', st.seasons, plural(st.seasons, 'temporada', 'temporadas')));
     if (st.lessons) out.push(stat('play', st.lessons, plural(st.lessons, 'episódio', 'episódios')));
     if (st.minutes) out.push(stat('clock', durShort(st.minutes), 'de conteúdo'));
-    out.push(stat('award', 'Incluso', 'certificado'));
+    if (c.kind !== 'game') out.push(stat('award', 'Incluso', 'certificado'));
     out.push(stat('unlock', Number(c.access_days) > 0 ? c.access_days + ' dias' : 'Vitalício', 'acesso'));
     return '<section class="lp-stats" aria-label="O curso em números"><div class="wrap wrap--mid"><ul class="lp-stats__list">' + out.join('') + '</ul></div></section>';
   }
