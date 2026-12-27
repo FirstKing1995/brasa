@@ -34,10 +34,11 @@
 
   /* ---------------- dados ---------------- */
   function load(force) {
-    if (S.games && !force) return Promise.resolve(S.games);
+    if (S.games && !S.previa && !force) return Promise.resolve(S.games);
     if (S.pending && !force) return S.pending;
     S.pending = B.api('games', { area: AREA }).then(function (r) {
       S.games = r.games || [];
+      S.previa = false;
       S.user = r.user || null;
       if (S.user) B.session.setUser(S.user); else if (B.session.token()) B.session.clear();
       S.pending = null;
@@ -95,6 +96,16 @@
   }
 
   /* ---------------- estrutura ---------------- */
+  function footer() {
+    return '<footer class="sx-foot"><div class="sx-wrap sx-foot__in">' +
+      '<a class="brand" href="#/">' + B.brandMark() + '</a>' +
+      '<p>' + X.foot + '</p>' +
+      '<div class="sx-foot__links"><a href="' + BLOG + '">Blog</a><a href="/sobre">Sobre</a><a href="/contato">Contato</a>' +
+      (B.brand.support_email ? '<span>' + B.icon('mail') + B.esc(B.brand.support_email) + '</span>' : '') +
+      (B.brand.terms_url ? '<a href="' + B.esc(B.safeUrl(B.brand.terms_url)) + '" target="_blank" rel="noopener">Termos de uso</a>' : '') +
+      (B.brand.privacy_url ? '<a href="' + B.esc(B.safeUrl(B.brand.privacy_url)) + '" target="_blank" rel="noopener">Privacidade</a>' : '') +
+      '</div><p class="sx-foot__copy">© ' + new Date().getFullYear() + ' ' + X.name + '</p></div></footer>';
+  }
   function mountShell() {
     root.innerHTML =
       '<header class="sx-top"><div class="sx-wrap sx-top__in">' +
@@ -110,14 +121,7 @@
       '<form class="sx-search" id="sxSearch" role="search"><input type="search" name="q" placeholder="buscar" aria-label="' + X.search + '" autocomplete="off"><button type="submit" aria-label="Buscar">' + B.icon('search') + '</button></form>' +
       '</div></div>' +
       '<main id="sxMain" class="sx-main" tabindex="-1"></main>' +
-      '<footer class="sx-foot"><div class="sx-wrap sx-foot__in">' +
-      '<a class="brand" href="#/">' + B.brandMark() + '</a>' +
-      '<p>' + X.foot + '</p>' +
-      '<div class="sx-foot__links"><a href="' + BLOG + '">Blog</a>' +
-      (B.brand.support_email ? '<span>' + B.icon('mail') + B.esc(B.brand.support_email) + '</span>' : '') +
-      (B.brand.terms_url ? '<a href="' + B.esc(B.safeUrl(B.brand.terms_url)) + '" target="_blank" rel="noopener">Termos de uso</a>' : '') +
-      (B.brand.privacy_url ? '<a href="' + B.esc(B.safeUrl(B.brand.privacy_url)) + '" target="_blank" rel="noopener">Privacidade</a>' : '') +
-      '</div><p class="sx-foot__copy">© ' + new Date().getFullYear() + ' ' + X.name + '</p></div></footer>';
+      footer();
     main = B.$('#sxMain');
     paintUser();
     B.$('#sxSearch').addEventListener('submit', function (e) {
@@ -165,8 +169,13 @@
     return function (params, q) {
       setNav(key);
       main.onclick = null;
-      if (!S.games) loading();
-      load().then(function () { d.title = X.title + ' · ' + X.name; fn(params, q); }, fail);
+      function mostra() { d.title = X.title + ' · ' + X.name; fn(params, q); }
+      // catálogo gravado na página: a loja abre preenchida e só redesenha se o servidor trouxer algo diferente
+      var pode = key !== 'library' && !B.demo && !/^#\/comecar/.test(location.hash);
+      if (pode && !S.games && Array.isArray(w.BRASA_VITRINE)) { S.games = w.BRASA_VITRINE; S.previa = true; }
+      var antes = pode && S.previa ? JSON.stringify(S.games) : '', onde = location.hash;
+      if (antes) mostra(); else if (!S.games || S.previa) loading();
+      load().then(function () { if (location.hash === onde && (!antes || S.user || JSON.stringify(S.games) !== antes)) mostra(); }, function (e) { if (!antes) fail(e); });
     };
   }
 
@@ -750,10 +759,9 @@
     B.demoBar(AREA === 'apps' ? '' : 'jogos');
     var first = B.qs('primeiro');
     if (first) { B.session.clear(); setTimeout(function () { firstAccess(first); }, 400); }
-    return (first ? Promise.resolve() : B.ensureDemoLogin()).then(B.loadBrand).then(function (boot) {
+    // monta a loja na hora; a marca (rodapé, pixel) chega do servidor logo depois
+    function monta() {
       mountShell();
-      var px = boot && boot.pixel_id;
-      if (px) { B.pixel.init([px]); B.pixel.track('PageView'); }
       B.router
         .on('/', page('store', pageHome))
         .on('/jogo/:slug', page('store', pageGame))
@@ -766,6 +774,19 @@
         .on('/biblioteca/:slug', page('library', pageLibrary))
         .otherwise(function () { B.router.go('/', { replace: true }); });
       B.router.start('/');
-    });
+    }
+    function marca(boot) {
+      var pe = B.$('.sx-foot', root); if (pe) pe.outerHTML = footer();
+      var px = boot && boot.pixel_id;
+      if (px) {
+        B.pixel.init([px]); B.pixel.track('PageView');
+        // a página do jogo pode ter sido desenhada antes de o pixel existir
+        var m = location.hash.match(/^#\/jogo\/([^?]+)/), g = m && bySlug(decodeURIComponent(m[1]));
+        if (g) B.pixel.track('ViewContent', { content_ids: [g.id], content_type: 'product', value: g.price, currency: 'BRL' });
+      }
+    }
+    if (B.demo) return (first ? Promise.resolve() : B.ensureDemoLogin()).then(B.loadBrand).then(function (boot) { monta(); marca(boot); });
+    monta();
+    return B.loadBrand().then(marca, function () {});
   });
 })(window, document);
