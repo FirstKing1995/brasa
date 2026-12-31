@@ -1,7 +1,8 @@
 /* =====================================================================
    BRASA · obrigado.js — confirmação do pagamento.
-   obrigado.html?o=ID  (também aceita o que o Mercado Pago devolve:
-   payment_id, collection_id, status, external_reference).
+   obrigado.html?o=ID  (também aceita o que quem cobra devolve no endereço:
+   InfinitePay: order_nsu, transaction_nsu, slug, receipt_url;
+   Mercado Pago: payment_id, collection_id, external_reference).
    Consulta `order` a cada 4 s por até ~3 min e mostra o estado.
    ===================================================================== */
 (function (w, d) {
@@ -10,11 +11,16 @@
   if (!B || !root) return;
 
   var POLL_MS = 4000, MAX_MS = 180000;
-  var S = { id: '', pay: '', t0: 0, timer: 0, embers: null, view: '', busy: false, order: null, last: null, upTimer: 0 };
+  var S = { id: '', pay: '', tx: '', fat: '', receipt: '', t0: 0, timer: 0, embers: null, view: '', busy: false, order: null, last: null, upTimer: 0 };
 
   function qp(k) { var v = B.qs(k); return v && v !== 'null' && v !== 'undefined' ? String(v).trim() : ''; }
-  function home() { return /^(jogos|apps|livros|cursos)\./.test(location.hostname) ? '/' : B.base + 'index.html'; }
+  // antes de saber o produto, a casa deste endereço; depois, a da área dele
+  function home() { return S.order ? B.areaPage(S.order) : B.base || './'; }
   function lpUrl(slug, checkout) { return B.base + 'lp.html?c=' + encodeURIComponent(slug) + (checkout ? '&checkout=1' : ''); }
+  // assinatura volta para a página dela; o resto, para a página de vendas
+  function backUrl(o, checkout) { return o.subscription && o.product_url ? B.safeUrl(o.product_url) : lpUrl(o.course_slug, checkout); }
+  function byIP(o) { return o.provider === 'infinitepay'; }
+  function receipt() { return S.receipt ? '<p class="ty-help"><a href="' + B.esc(S.receipt) + '" target="_blank" rel="noopener">Ver o comprovante</a></p>' : ''; }
 
   function help() {
     var br = (B.boot0 && B.boot0.brand) || {}, bits = [];
@@ -34,7 +40,7 @@
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   }
 
-  // adicional do pedido (order bump): produto com link de entrega ou curso extra
+  // adicional do pedido (order bump): entrega por link ou outro produto do BRASA
   function bumpBlock(o) {
     var b = o.bump;
     if (!b) return '';
@@ -42,7 +48,7 @@
       return '<a class="ty-bump" href="' + B.esc(B.safeUrl(b.delivery)) + '" target="_blank" rel="noopener">' + B.icon('gift') +
         '<span class="min0"><small>Seu adicional do pedido</small><b>' + B.esc(b.title) + '</b></span><span class="ty-bump__go">Abrir' + B.icon('external') + '</span></a>';
     }
-    if (b.type === 'course') return '<p class="ty-p ty-also">' + B.icon('check') + '<span>Junto com ele: <b>' + B.esc(b.title) + '</b>, já na sua estante.</span></p>';
+    if (b.type === 'course') return '<p class="ty-p ty-also">' + B.icon('check') + '<span>Junto com ele: <b>' + B.esc(b.title) + '</b>, já liberado na sua conta.</span></p>';
     return '';
   }
   function stopPoll() { clearTimeout(S.timer); S.timer = 0; }
@@ -83,31 +89,34 @@
       '<h1 class="t-1 ty-h">Ainda aguardando o pagamento</h1>' +
       '<p class="ty-p">Ainda não recebemos a confirmação. Se você já pagou, ela pode levar alguns minutos para chegar. Quando chegar, o acesso vai para <b>' + B.esc(o.email_masked || 'o e-mail da compra') + '</b>.</p>' +
       '<div class="ty-actions"><button type="button" class="btn btn--primary btn--lg btn--block" data-again>Verificar de novo</button>' +
-      (o.course_slug ? '<a class="btn btn--ghost btn--block" href="' + B.esc(lpUrl(o.course_slug)) + '">Voltar à página do curso</a>' : '') + '</div>' +
+      (o.pay_url ? '<a class="btn btn--ghost btn--block" href="' + B.esc(B.safeUrl(o.pay_url)) + '">Ainda não paguei: abrir o pagamento</a>' : '') +
+      (o.course_slug ? '<a class="btn btn--' + (o.pay_url ? 'link' : 'ghost') + ' btn--block" href="' + B.esc(backUrl(o)) + '">' + (o.subscription ? 'Ver a minha assinatura' : 'Voltar à página do ' + B.words(o).noun) + '</a>' : '') + '</div>' +
       orderLine() + help());
   }
 
   function viewRejected() {
     stopEmbers();
-    var o = S.order || {};
-    d.title = 'O pagamento não foi aprovado | ' + B.brand.name;
+    var o = S.order || {}, late = o.status === 'expired', t = late ? 'O pagamento não foi concluído a tempo' : 'O pagamento não foi aprovado';
+    d.title = t + ' | ' + B.brand.name;
     paint('rejected',
-      '<div class="ty-bad">' + B.icon('alert') + '</div>' +
-      '<h1 class="t-1 ty-h">O pagamento não foi aprovado</h1>' +
-      '<p class="ty-p">O banco ou o Mercado Pago não aprovou esta cobrança. Confira os dados do cartão, ou escolha outra forma de pagamento, e tente de novo.</p>' +
+      '<div class="ty-bad">' + B.icon(late ? 'clock' : 'alert') + '</div>' +
+      '<h1 class="t-1 ty-h">' + t + '</h1>' +
+      '<p class="ty-p">' + (late ? 'O pagamento deste pedido venceu e nada foi liberado. Abra outro para continuar. Se você já pagou, espere alguns minutos: o acesso ainda libera sozinho.'
+        : 'O banco ou ' + (byIP(o) ? 'a InfinitePay' : 'o Mercado Pago') + ' não aprovou esta cobrança. Confira os dados do cartão, ou escolha outra forma de pagamento, e tente de novo.') + '</p>' +
       '<div class="ty-actions">' +
-      (o.course_slug ? '<a class="btn btn--primary btn--lg btn--block" href="' + B.esc(lpUrl(o.course_slug, true)) + '">Tentar de novo</a>' : '') +
-      '<a class="btn btn--ghost btn--block" href="' + B.esc(home()) + '">Ver todos os cursos</a></div>' + orderLine() + help());
+      (o.course_slug ? '<a class="btn btn--primary btn--lg btn--block" href="' + B.esc(backUrl(o, true)) + '">' + (late ? 'Abrir outro pagamento' : 'Tentar de novo') + '</a>' : '') +
+      '<a class="btn btn--ghost btn--block" href="' + B.esc(home()) + '">Ver todos os ' + B.words(o).plural + '</a></div>' + orderLine() + help());
   }
 
   function viewReversed(status) {
     stopEmbers();
+    var w1 = B.words(S.order);
     d.title = 'Pedido encerrado | ' + B.brand.name;
     paint('reversed',
       '<div class="ty-bad">' + B.icon('ban') + '</div>' +
       '<h1 class="t-1 ty-h">' + (status === 'chargeback' ? 'Este pedido foi contestado' : 'Este pedido foi reembolsado') + '</h1>' +
-      '<p class="ty-p">O acesso ao curso foi encerrado. Se isso não era esperado, fale com o suporte e informe o número do pedido.</p>' +
-      '<div class="ty-actions"><a class="btn btn--primary btn--lg btn--block" href="' + B.esc(home()) + '">Ver todos os cursos</a></div>' + orderLine() + help());
+      '<p class="ty-p">O acesso ao ' + w1.noun + ' foi encerrado. Se isso não era esperado, fale com o suporte e informe o número do pedido.</p>' +
+      '<div class="ty-actions"><a class="btn btn--primary btn--lg btn--block" href="' + B.esc(home()) + '">Ver todos os ' + w1.plural + '</a></div>' + orderLine() + help());
   }
 
   function viewMissing() {
@@ -136,20 +145,31 @@
     stopUp();
     var o = r.order, tok = r.first_token;
     d.title = 'Pagamento confirmado | ' + B.brand.name;
-    // cada área tem a sua página: jogos, sistemas e apps ou cursos
-    var k = o.course_kind, game = k === 'game', page = game ? 'jogos.html' : (k === 'system' || k === 'app') ? 'apps.html' : 'index.html', store = page !== 'index.html';
-    var href = tok ? B.base + page + '?primeiro=' + encodeURIComponent(tok)
-      : B.base + page + (store ? '#/biblioteca/' : '#/curso/') + encodeURIComponent(o.course_slug || '');
+    // cada tipo de produto tem a sua página e as suas palavras; a do livro não tem login, então a senha é criada na dos cursos
+    var k = B.kindWord(o), w1 = B.words(o);
+    if (o.subscription) return viewSubPaid(o);
+    var href = tok ? (k === 'livro' ? B.base + 'index.html' : B.areaPage(o)) + '?primeiro=' + encodeURIComponent(tok) : B.productPage(o, true);
     paint('approved',
       '<div class="ty-rune" aria-hidden="true">ᚠ</div>' +
       '<h1 class="t-hero ty-title">Pagamento confirmado</h1>' +
       '<p class="t-tag ty-course">' + B.esc(o.course_title) + '</p>' +
-      '<p class="ty-p">' + (game ? 'O jogo já está na sua biblioteca.' : 'Seu acesso está liberado.') + ' O acesso também foi para <b>' + B.esc(o.email_masked) + '</b>.</p>' +
+      '<p class="ty-p">O ' + w1.noun + ' já está ' + w1.kept + '. O acesso também foi para <b>' + B.esc(o.email_masked) + '</b>.</p>' +
       bumpBlock(o) +
-      '<div class="ty-actions"><a class="btn btn--primary btn--lg btn--block" href="' + B.esc(href) + '">' + (game ? (tok ? 'Criar minha senha e jogar' : 'Entrar e jogar') : store ? (tok ? 'Criar minha senha e abrir' : 'Entrar e abrir') : tok ? 'Criar minha senha e assistir' : 'Entrar e assistir') + '</a></div>' +
-      '<p class="ty-help">' + (tok ? (game ? 'Você cria a senha agora e já abre a sua biblioteca.' : store ? 'Você cria a senha agora e o sistema já aparece na sua conta.' : 'Você cria a senha agora e já entra no curso.') : 'Entre com o e-mail da compra e a sua senha de sempre.') + '</p>' + orderLine());
+      '<div class="ty-actions"><a class="btn btn--primary btn--lg btn--block" href="' + B.esc(href) + '">' + (tok ? w1.first : ({ curso: 'Entrar e assistir', jogo: 'Entrar e jogar', livro: 'Entrar e ler' }[k] || 'Entrar e abrir')) + '</a></div>' +
+      '<p class="ty-help">' + (tok ? ({ curso: 'Você cria a senha agora e já entra no curso.', jogo: 'Você cria a senha agora e já abre a sua biblioteca.' }[k] || 'Você cria a senha agora e o ' + w1.noun + ' já aparece na sua conta.') : 'Entre com o e-mail da compra e a sua senha de sempre.') + '</p>' + receipt() + orderLine());
     if (!S.embers) S.embers = B.embers(B.$('#tyStage', root), { count: w.innerWidth < 760 ? 30 : 56 });
     purchase(r);
+  }
+  // mensalidade ou anuidade de um sistema: a pessoa já tem conta, então só volta para a assinatura
+  function viewSubPaid(o) {
+    paint('approved',
+      '<div class="ty-rune" aria-hidden="true">ᚠ</div>' +
+      '<h1 class="t-hero ty-title">Pagamento confirmado</h1>' +
+      '<p class="t-tag ty-course">' + B.esc(o.course_title) + '</p>' +
+      '<p class="ty-p">Sua assinatura está em dia. Mandamos a confirmação para <b>' + B.esc(o.email_masked) + '</b>, com um botão que já abre o sistema.</p>' +
+      '<div class="ty-actions"><a class="btn btn--primary btn--lg btn--block" href="' + B.esc(B.safeUrl(o.product_url)) + '">Ver a minha assinatura</a></div>' + receipt() + orderLine());
+    if (!S.embers) S.embers = B.embers(B.$('#tyStage', root), { count: w.innerWidth < 760 ? 30 : 56 });
+    purchase({ order: o, pixel_ids: S.last && S.last.pixel_ids });
   }
 
   /* ---------- oferta única logo depois da compra ---------- */
@@ -170,7 +190,7 @@
       '<strong class="t-num">' + B.fmt.money(up.price) + '</strong>' + (off ? '<em class="t-num">−' + off + '%</em>' : '') + '</div>' +
       '<p class="ty-up__timer">' + B.icon('clock') + '<span>Esta condição some em <b class="t-num" data-upleft>' + clock((up.expires_at - Date.now()) / 1000) + '</b> e não volta.</span></p>' +
       '<div class="ty-actions"><button type="button" class="btn btn--primary btn--lg btn--block" data-upsell>Quero por ' + B.fmt.money(up.price) + '</button>' +
-      '<button type="button" class="btn btn--link btn--block ty-up__no" data-noup>Não, obrigado. Quero ir para o meu curso</button></div>' +
+      '<button type="button" class="btn btn--link btn--block ty-up__no" data-noup>Não, obrigado. Quero ir para o meu ' + B.words(o).noun + '</button></div>' +
       '</div>' + orderLine());
     if (!S.embers) S.embers = B.embers(B.$('#tyStage', root), { count: w.innerWidth < 760 ? 24 : 44 });
     stopUp();
@@ -207,7 +227,10 @@
 
   /* ---------- consulta ---------- */
   function apply(r) {
-    S.order = r.order;
+    S.order = r.order; S.id = r.order.id;
+    if (B.casaJogos(r.order)) return;
+    // o servidor já guardou a transação: tira do endereço o que a InfinitePay mandou, para recarregar sem confundir
+    if (S.tx) { S.tx = S.fat = ''; try { history.replaceState(null, '', location.pathname + '?o=' + encodeURIComponent(S.id)); } catch (e) {} }
     var st = r.order.status;
     if (st === 'approved') return viewApproved(r);
     if (st === 'rejected' || st === 'expired' || st === 'failed') { stopPoll(); return viewRejected(); }
@@ -218,9 +241,10 @@
     S.timer = setTimeout(check, POLL_MS);
   }
 
+  function ask() { return B.api('order', { order_id: S.id, payment_id: S.pay || undefined, transaction_nsu: S.tx || undefined, slug: S.tx ? S.fat : undefined }); }
   function check() {
     stopPoll();
-    return B.api('order', { order_id: S.id, payment_id: S.pay || undefined }).then(apply, function (e) {
+    return ask().then(apply, function (e) {
       if (e && e.code === 'NOT_FOUND') return viewMissing();
       if (Date.now() - S.t0 >= MAX_MS) return viewError(e);
       if (S.view !== 'processing') viewProcessing();
@@ -238,7 +262,7 @@
     B.on(root, 'click', '[data-again]', function (ev, btn) {
       if (S.busy) return;
       S.busy = true; btn.classList.add('is-loading');
-      B.api('order', { order_id: S.id, payment_id: S.pay || undefined }).then(function (r) {
+      ask().then(function (r) {
         S.busy = false;
         if (r.order.status === 'pending') { btn.classList.remove('is-loading'); B.toast('Ainda sem confirmação. Tente de novo em alguns minutos.', 'info', 3600); S.order = r.order; return; }
         apply(r);
@@ -253,8 +277,12 @@
     B.demoBar('lp');
     shell();
     wire();
-    S.id = qp('o') || qp('external_reference');
+    // sem número no endereço, vale o último pedido aberto neste navegador (até 24 horas)
+    var last = B.store.get('pedido') || {};
+    S.id = qp('o') || qp('order_nsu') || qp('external_reference') || (Date.now() - last.at < 24 * 3600e3 ? last.id : '');
     S.pay = qp('payment_id') || qp('collection_id');
+    S.tx = qp('transaction_nsu') || qp('transaction_id'); S.fat = qp('slug') || qp('invoice_slug');
+    if (/^https:\/\/([\w-]+\.)*infinitepay\.(io|com\.br)\//.test(qp('receipt_url'))) S.receipt = qp('receipt_url');
     // marca e suporte em segundo plano; o pedido não espera por isso
     B.loadBrand().then(function () {
       var hd = B.$('.ty__top .brand', root); if (hd) hd.innerHTML = B.brandMark();

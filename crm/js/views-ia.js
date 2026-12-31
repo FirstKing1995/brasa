@@ -9,18 +9,18 @@
   var dados = null, aba = 'equipe', filtroAp = 'pendente', conversaAssist = [];
 
   var PAPEIS = {
-    vendas: ['Vendas', 'Atende quem chega com interesse e conduz até a matrícula'],
+    vendas: ['Vendas', 'Atende quem chega com interesse e conduz até a compra'],
     recuperacao: ['Recuperação', 'Carrinho abandonado, Pix vencido e aluno parado'],
     suporte: ['Suporte', 'Acesso, senha, pagamento, cancelamento, reembolso e reclamações'],
-    consultor: ['Consultoria', 'Ajuda o aluno a aplicar o método das aulas (chat da área do aluno)'],
+    consultor: ['Consultoria', 'Ajuda o aluno a aplicar o método das aulas (chat da área de cursos)'],
     sucesso: ['Sucesso do cliente', 'Acompanha a jornada, ouve a experiência e transforma em melhorias'],
     social: ['Social media', 'Dá o tom das respostas aos comentários do Instagram']
   };
-  var CANAIS = { whatsapp: 'WhatsApp', instagram: 'Instagram', site: 'Chat do site', aluno: 'Área do aluno' };
+  var CANAIS = { whatsapp: 'WhatsApp', instagram: 'Instagram', site: 'Chat do site', aluno: 'Chat da conta no BRASA' };
   var ESFORCOS = [['low', 'Rápida e econômica (recomendado)'], ['medium', 'Equilibrada'], ['high', 'Pensa mais antes de responder']];
   var SUGESTOES = [
     { nome: 'Luna', papel: 'vendas', canais: 'whatsapp, instagram, site', cor: '#C9592F', desconto_max: 10,
-      personalidade: 'Calorosa, segura e objetiva. Fala como uma consultora que já ajudou muita gente a escolher o curso certo. Faz perguntas curtas para entender o momento da pessoa antes de indicar qualquer coisa. Não força a venda: mostra o caminho e convida.' },
+      personalidade: 'Calorosa, segura e objetiva. Fala como uma consultora que já ajudou muita gente a escolher o produto certo. Faz perguntas curtas para entender o momento da pessoa antes de indicar qualquer coisa. Não força a venda: mostra o caminho e convida.' },
     { nome: 'Mel', papel: 'recuperacao', canais: 'whatsapp, instagram', cor: '#E2A72E', desconto_max: 15,
       personalidade: 'Leve e prestativa. Puxa assunto sem cobrar: quer entender o que travou (dúvida, preço, momento) e resolver. Se for preço, mostra parcelamento e garantia antes de pensar em condição especial.' },
     { nome: 'Tati', papel: 'suporte', canais: 'whatsapp, aluno, site, instagram', cor: '#86B7B2', desconto_max: 0,
@@ -66,7 +66,7 @@
     var semCanal = !d.canais.whatsapp && !d.canais.instagram && !d.canais.site;
 
     var h = '';
-    if (!ligada) h += '<div class="aviso info" style="margin-bottom:14px">' + ic('robo') + '<div><b>Monte sua equipe com IA: vendas, recuperação, suporte e consultoria.</b> Elas respondem em segundos, de dia e de noite, conhecem os cursos e as aulas do BRASA, vendem com os links oficiais, resolvem acesso e senha, pedem sua aprovação para reembolso e exceções, e chamam uma pessoa quando precisa. ' +
+    if (!ligada) h += '<div class="aviso info" style="margin-bottom:14px">' + ic('robo') + '<div><b>Monte sua equipe com IA: vendas, recuperação, suporte e consultoria.</b> Elas respondem em segundos, de dia e de noite, conhecem os produtos e as aulas do BRASA, vendem com os links oficiais, resolvem acesso e senha, pedem sua aprovação para reembolso e exceções, e chamam uma pessoa quando precisa. ' +
       'Para ligar: crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>, cole abaixo, teste e marque "Ligada".</div></div>';
     if (k.IA_ERRO) h += '<div class="aviso" style="margin-bottom:14px">' + ic('alerta') + '<div><b>Último erro:</b> ' + esc(k.IA_ERRO) + '</div></div>';
     if (semCanal) h += '<div class="aviso" style="margin-bottom:14px">' + ic('alerta') + '<div>Nenhum canal pronto para a equipe IA: ligue o WhatsApp por API (Evolution, WAHA ou oficial da Meta), o Instagram ou o chat do site em Integrações. No modo "link" do WhatsApp elas não conseguem enviar sozinhas.</div></div>';
@@ -93,14 +93,14 @@
       '<div class="campo"><label>Limite de respostas por dia</label><input class="inp" id="ia-limite" type="number" min="1" max="5000" value="' + esc(k.IA_LIMITE_DIA || 300) + '"><small class="muted">Trava de segurança de custo.</small></div>' +
       '</div>' +
       '<div class="ia-canais">' + Object.keys(CANAIS).map(function (c) { return '<span class="chip' + (d.canais[c] ? ' sel' : '') + '">' + ic(d.canais[c] ? 'check' : 'x') + CANAIS[c] + (d.canais[c] ? '' : ' (desligado)') + '</span>'; }).join('') + '</div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" id="ia-salvar">' + ic('check') + ' Salvar</button><button class="btn" id="ia-testar" data-carregando=" Testando...">' + ic('raio') + ' Testar chave</button><button class="btn" id="ia-base" data-carregando=" Buscando...">' + ic('atualizar') + ' Atualizar cursos do BRASA</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" id="ia-salvar">' + ic('check') + ' Salvar</button><button class="btn" id="ia-testar" data-carregando=" Testando...">' + ic('raio') + ' Testar chave</button><button class="btn" id="ia-base" data-carregando=" Buscando...">' + ic('atualizar') + ' Atualizar produtos do BRASA</button></div>' +
       '<p class="small muted" style="margin:12px 0 0">Os agentes dizem que são assistentes virtuais da equipe quando alguém pergunta com sinceridade, falam só do BRASA (regra do WhatsApp para robôs de empresa), não prometem renda, não pedem cartão nem CPF e só vendem pelos links oficiais. A cada resposta elas releem a conversa inteira e os dados do contato no CRM.</p>' +
       '</div></div>';
 
     // equipe
     h += '<h3 style="margin:22px 0 10px">Equipe</h3>';
     if (!ags.length) {
-      h += '<div class="card"><div class="vazio">' + ic('robo') + '<h3>Nenhum agente ainda</h3><p>Comece com a equipe sugerida: Luna (vendas), Mel (recuperação), Tati (suporte), Clara (sucesso do cliente) e Iara (consultoria na área do aluno). Você pode editar tudo depois.</p>' +
+      h += '<div class="card"><div class="vazio">' + ic('robo') + '<h3>Nenhum agente ainda</h3><p>Comece com a equipe sugerida: Luna (vendas), Mel (recuperação), Tati (suporte), Clara (sucesso do cliente) e Iara (consultoria para alunos dos cursos). Você pode editar tudo depois.</p>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri" id="ia-sugeridas" data-carregando=" Criando...">' + ic('plus') + ' Criar a equipe sugerida</button><button class="btn" id="ia-nova2">Criar do zero</button></div></div></div>';
     } else {
       h += '<div class="ia-grade">' + ags.map(cartao).join('') + '</div>';
@@ -119,7 +119,7 @@
       C.comBotao(this, function () { return C.api('ia.testar', { chave: chave, modelo: modelo }).then(function (r) { C.toast('Funcionando: ' + r.modelo + ' respondeu "' + r.resposta + '"', 'ok'); }); });
     };
     C.$('#ia-base').onclick = function () {
-      C.comBotao(this, function () { return C.api('ia.atualizarBase').then(function (r) { C.toast(r.cursos ? r.cursos + ' cursos carregados da ' + (r.marca || 'BRASA') : 'Nenhum curso recebido. Confira a ligação com o BRASA em Integrações.', r.cursos ? 'ok' : 'aviso'); }); });
+      C.comBotao(this, function () { return C.api('ia.atualizarBase').then(function (r) { C.toast(r.cursos ? r.cursos + ' produtos carregados do ' + (r.marca || 'BRASA') : 'Nenhum produto recebido. Confira a ligação com o BRASA em Integrações.', r.cursos ? 'ok' : 'aviso'); }); });
     };
     var bs = C.$('#ia-sugeridas');
     if (bs) bs.onclick = function () {
@@ -176,12 +176,18 @@
       C.$$('[data-dec]', box).forEach(function (b) {
         var a = l.filter(function (x) { return x.id === b.dataset.id; })[0], sim = b.dataset.dec === 'sim';
         b.onclick = function () {
-          var aviso = a.tipo === 'missao' ? (sim ? 'O executor no seu PC vai rodar esta missão com o Claude Code na próxima vez que estiver ligado.' : 'A missão é cancelada.') : a.tipo === 'ajuste_agente' ? (sim ? 'A regra entra nas instruções do agente a partir da próxima conversa.' : 'Nada muda no agente.') : sim && a.tipo === 'reembolso' ? 'O dinheiro volta para o cliente pelo Mercado Pago e o acesso ao curso é retirado. <b>Não dá para desfazer.</b>' : sim ? 'O cliente recebe a mensagem combinada.' : 'O cliente recebe a mensagem de recusa.';
+          var aviso = a.tipo === 'missao' ? (sim ? 'O executor no seu PC vai rodar esta missão com o Claude Code na próxima vez que estiver ligado.' : 'A missão é cancelada.') : a.tipo === 'ajuste_agente' ? (sim ? 'A regra entra nas instruções do agente a partir da próxima conversa.' : 'Nada muda no agente.') : sim && a.tipo === 'reembolso' ? 'O cliente perde o acesso e recebe a mensagem combinada. Se a compra foi pela InfinitePay, o próximo passo mostra como devolver o dinheiro. <b>Não dá para desfazer.</b>' : sim ? 'O cliente recebe a mensagem combinada.' : 'O cliente recebe a mensagem de recusa.';
           C.pedirTexto(sim ? 'Aprovar: ' + a.titulo : 'Recusar: ' + a.titulo, 'Observação interna (opcional)', '', { botao: sim ? 'Aprovar' : 'Recusar' }).then(function (nota) {
             if (nota === null) return;
             C.confirmar(aviso, { titulo: sim ? 'Confirmar aprovação' : 'Confirmar recusa', botao: sim ? 'Aprovar' : 'Recusar', perigo: sim && a.tipo === 'reembolso' }).then(function (okk) {
               if (!okk) return;
-              C.comBotao(b, function () { return C.api('aprovacao.decidir', { id: a.id, aprovar: sim, nota: nota }).then(function (r) { C.toast((sim ? 'Aprovado' : 'Recusado') + (r.resultado ? ': ' + r.resultado : ''), 'ok'); pintarAprovacoes(); }); });
+              C.comBotao(b, function () {
+                var decidir = function (devolvido) { return C.api('aprovacao.decidir', { id: a.id, aprovar: sim, nota: nota, devolvido: devolvido }).then(function (r) { C.toast((sim ? 'Aprovado' : 'Recusado') + (r.resultado ? ': ' + r.resultado : ''), 'ok'); pintarAprovacoes(); }); };
+                return decidir(false).catch(function (e) {
+                  if (!sim || a.tipo !== 'reembolso' || !/InfinitePay não deixa devolver/.test(e.message)) throw e;
+                  return C.confirmar(esc(e.message), { titulo: 'Devolva o dinheiro primeiro', botao: 'Já devolvi, aprovar', perigo: true }).then(function (feito) { if (feito) return decidir(true); });
+                });
+              });
             });
           });
         };
@@ -248,8 +254,8 @@
         '<div class="campo"><label>Cor</label><input class="inp inp-cor" id="ag-cor" type="color" value="' + esc(a.cor || '#C9592F') + '"></div></div>' +
         '<div class="campo"><label>Canais</label><div class="chips">' + Object.keys(CANAIS).map(function (c) { return '<button type="button" class="chip' + (canais.indexOf(c) >= 0 ? ' sel' : '') + '" data-canal="' + c + '">' + CANAIS[c] + '</button>'; }).join('') + '</div></div>' +
         '<div class="campo"><label>Personalidade e jeito de falar</label><textarea class="inp" id="ag-pers" rows="4" maxlength="3000" placeholder="Ex.: Calorosa e objetiva. Fala como uma consultora experiente. Usa frases curtas e faz uma pergunta por vez.">' + esc(a.personalidade) + '</textarea></div>' +
-        '<div class="campo"><label>Regras da empresa para ela (opcional)</label><textarea class="inp" id="ag-regras" rows="3" maxlength="4000" placeholder="Ex.: Em lançamento, sempre falar do bônus de quem compra nas primeiras 48h. Não falar de cursos de outras empresas.">' + esc(a.regras) + '</textarea></div>' +
-        '<div class="campo"><label>Conhecimento extra (opcional)</label><textarea class="inp" id="ag-conh" rows="4" maxlength="20000" placeholder="Políticas, perguntas frequentes, campanhas do mês, respostas prontas. Os cursos já vêm do BRASA sozinhos.">' + esc(a.conhecimento) + '</textarea></div>' +
+        '<div class="campo"><label>Regras da empresa para ela (opcional)</label><textarea class="inp" id="ag-regras" rows="3" maxlength="4000" placeholder="Ex.: Em lançamento, sempre falar do bônus de quem compra nas primeiras 48h. Não falar de produtos de outras empresas.">' + esc(a.regras) + '</textarea></div>' +
+        '<div class="campo"><label>Conhecimento extra (opcional)</label><textarea class="inp" id="ag-conh" rows="4" maxlength="20000" placeholder="Políticas, perguntas frequentes, campanhas do mês, respostas prontas. Os produtos já vêm do BRASA sozinhos.">' + esc(a.conhecimento) + '</textarea></div>' +
         '<label class="check"><input type="checkbox" id="ag-ativo"' + (a.ativo !== 'NAO' ? ' checked' : '') + '> Ativa (atende os canais marcados)</label>',
       pe: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="ag-ok">' + ic('check') + ' Salvar</button>',
       aoAbrir: function (el) {
@@ -267,13 +273,13 @@
   }
 
   /* --------------------------------------------------- conversa de teste */
-  var NOMES_FERR = { detalhes_do_curso: 'consultou o curso', link_de_compra: 'gerou link de compra', passar_para_humano: 'passaria para a equipe', anotar: 'anotou no CRM', mover_no_funil: 'moveria no funil', agendar_retorno: 'agendaria um retorno' };
+  var NOMES_FERR = { detalhes_do_curso: 'consultou o produto', link_de_compra: 'gerou link de compra', passar_para_humano: 'passaria para a equipe', anotar: 'anotou no CRM', mover_no_funil: 'moveria no funil', agendar_retorno: 'agendaria um retorno' };
   function simular(a) {
     var conversa = [], custo = 0;
     C.modal({
       titulo: 'Testar conversa com ' + a.nome, tamanho: 'largo',
       corpo: '<p class="small muted" style="margin:0 0 10px">Você faz o papel do cliente. Nada é gravado nem enviado: as ferramentas que mexem no CRM só são simuladas. Cada resposta usa a API (custo de alguns centavos).</p>' +
-        '<div class="ia-sim" id="sim-msgs"><div class="dia-sep">Comece como um cliente: "oi, vi o anúncio do curso"</div></div>' +
+        '<div class="ia-sim" id="sim-msgs"><div class="dia-sep">Comece como um cliente: "oi, vi o anúncio de vocês"</div></div>' +
         '<div style="display:flex;gap:8px;margin-top:10px"><textarea class="inp" id="sim-txt" rows="2" placeholder="Mensagem do cliente"></textarea><button class="btn verde ic" id="sim-env" aria-label="Enviar" data-carregando=" ">' + ic('enviar') + '</button></div>' +
         '<div class="small muted" id="sim-custo" style="margin-top:6px"></div>',
       pe: '<button class="btn" id="sim-limpar">Recomeçar</button><button class="btn pri" data-fechar>Fechar</button>',

@@ -65,6 +65,8 @@ async function rotear(ctx) {
       const r = await serve(ctx, ENTRY[area], url);
       return r;
     }
+    // o BRASA Jogos fala só de jogos: Sobre e Contato próprios
+    if (area === 'jogos' && /^\/(sobre|contato)(\.html)?$/.test(path)) return serve(ctx, '/jogos-' + path.slice(1).replace('.html', ''), url);
     const pa = PAGE_AREA[path];
     // a página de outra área vai para o endereço dela; a da própria área volta para a raiz
     if (pa) return moved(pa === area ? '/' + url.search : areaUrl(pa, '/' + url.search), 302);
@@ -75,6 +77,8 @@ async function rotear(ctx) {
     if (path === '/robots.txt') return robots(host, '');
     if (path === '/sitemap.xml') return serve(ctx, '/blog/sitemap-raiz.xml', url);
     if (path === '/') return serve(ctx, '/inicio', url);
+    // a página BRASA Lab é antiga (sistemas de venda única, jogos "em breve"): quem tem o link cai na página da empresa
+    if (path.startsWith('/lab')) return moved('/', 302);
     const pa = PAGE_AREA[path];
     if (pa) return moved(areaUrl(pa, '/' + url.search));
     const b = path.match(/^\/blog\/(jogos|cursos|apps|livros)(\/.*)?$/);

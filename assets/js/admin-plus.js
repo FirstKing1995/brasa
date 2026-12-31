@@ -139,7 +139,7 @@
         <div class="dbx__it"><span class="dbx__l">Aceitação do bump</span><b class="dbx__v t-num">${B.fmt.pct(k.bump_rate || 0)}</b><span class="dbx__s">${plural(k.bumps || 0, 'aceite', 'aceites')}</span></div>
         <div class="dbx__it dbx__it--hero"><span class="dbx__l">Receita extra</span><b class="dbx__v t-num">${moneyK(extra)}</b><span class="dbx__s">bump + oferta pós-compra</span></div>
       </div>
-      <p class="hint dbx__foot">${(k.bumps || k.upsells) ? plural(k.upsells || 0, 'oferta pós-compra aceita', 'ofertas pós-compra aceitas') + ' no período.' : 'Ainda sem ofertas aceitas. Ligue o order bump ou a oferta pós-compra na aba Oferta de um curso.'}</p>
+      <p class="hint dbx__foot">${(k.bumps || k.upsells) ? plural(k.upsells || 0, 'oferta pós-compra aceita', 'ofertas pós-compra aceitas') + ' no período.' : 'Ainda sem ofertas aceitas. Ligue o order bump ou a oferta pós-compra na aba Oferta de um produto.'}</p>
     </section>`);
   };
 
@@ -173,7 +173,7 @@
     </div>`);
   };
   hooks.settingsAffBump = function (h) {
-    return str(h.csw('aff_on_bump', { l: 'Comissão também sobre o order bump', hint: 'Ligado, o afiliado ganha comissão sobre o total, incluindo o bump. Desligado, só sobre o curso principal.' }));
+    return str(h.csw('aff_on_bump', { l: 'Comissão também sobre o order bump', hint: 'Ligado, o afiliado ganha comissão sobre o total, incluindo o bump. Desligado, só sobre o produto principal.' }));
   };
   /* ---------- CRM: o BRASA avisa o BRASA CRM e o CRM pede condições especiais ---------- */
   function crmStatusHTML(st) {
@@ -209,7 +209,7 @@
     setTimeout(paintCrmStatus, 60);
     var crmUrl = (B.base || '') + 'crm/';
     return str(h.panel('comercial', 'CRM', 'O comercial da casa roda no BRASA CRM: WhatsApp, funil, robôs e vendedores.', H`
-      <div class="note">${ic('info')}<span>O BRASA avisa o CRM sozinho: compra, cadastro em curso grátis, Pix gerado e vencido, cartão recusado, carrinho abandonado, reembolso, aluno parado, curso concluído e estreia para a lista de espera. O vendedor trabalha o lead lá e gera a condição especial com o link do checkout daqui. <a href="${crmUrl}" target="_blank" rel="noopener">Abrir o BRASA CRM</a>.</span></div>
+      <div class="note">${ic('info')}<span>O BRASA avisa o CRM sozinho: compra, cadastro em produto grátis, pagamento que não foi concluído, carrinho abandonado, reembolso, aluno de curso parado, curso concluído e estreia para a lista de espera. O vendedor trabalha o lead lá e gera a condição especial com o link do checkout daqui. <a href="${crmUrl}" target="_blank" rel="noopener">Abrir o BRASA CRM</a>.</span></div>
       <div class="field"><label>Situação</label><div class="set-eff" id="crm-status">${crmStatusHTML(null)}</div></div>
       ${h.secretField('CRM_WEBHOOK_URL', 'Endereço de vendas do CRM', 'No BRASA CRM: Integrações > Plataforma BRASA > Endereço de vendas do CRM (tem src=vendas). Fica guardado no servidor e nunca volta para a tela.')}
       <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -218,7 +218,7 @@
         <button type="button" class="btn btn--sm btn--ghost" data-crm-act="key">${ic('key')}Gerar chave da ponte</button>
       </div>
       <p class="hint">Salve as configurações antes de testar. A chave da ponte deixa o CRM criar condições especiais aqui; cada vendedor é reconhecido pelo e-mail que usa no CRM.</p>
-      ${h.cf('crm_inactive_days', { l: 'Aluno parado depois de', t: 'number', post: 'dias', attrs: 'min="0" max="365" step="1" inputmode="numeric"', hint: 'Quem tem acesso pago e não entra nesse prazo vai para o CRM como aluno parado. Zero desliga.' })}
+      ${h.cf('crm_inactive_days', { l: 'Aluno parado depois de', t: 'number', post: 'dias', attrs: 'min="0" max="365" step="1" inputmode="numeric"', hint: 'Só para cursos: quem tem acesso pago e não entra nesse prazo vai para o CRM como aluno parado. Zero desliga.' })}
       <div class="grid-2">
         ${h.cf('seller_default_commission', { l: 'Comissão do vendedor', t: 'number', post: '%', attrs: 'min="0" max="90" step="1" inputmode="numeric"' })}
         ${h.cf('seller_default_max_discount', { l: 'Desconto máximo', t: 'number', post: '%', attrs: 'min="0" max="100" step="1" inputmode="numeric"' })}
@@ -242,14 +242,14 @@
 
   function catOf(id) { return ((OFF && OFF.cats) || []).filter(function (c) { return c.id === id; })[0] || null; }
   function offeredOpts(current) {
-    var out = [['', 'Escolha o curso']], seen = {};
+    var out = [['', 'Escolha o produto']], seen = {};
     ((OFF && OFF.cats) || []).forEach(function (c) {
       if (c.id === OFF.selfId || c.status !== 'published') return;
       seen[c.id] = 1; out.push([c.id, c.title + ' · ' + money(c.price)]);
     });
     if (current && current !== OFF.selfId && !seen[current]) {
       var c = catOf(current);
-      out.push([current, c ? c.title + (c.status !== 'published' ? ' (não publicado: não aparece)' : '') : 'Curso removido']);
+      out.push([current, c ? c.title + (c.status !== 'published' ? ' (não publicado: não aparece)' : '') : 'Produto removido']);
     }
     return out;
   }
@@ -263,7 +263,7 @@
   }
   function noteHtml(p) {
     if (p.type === 'product') return p.set ? H`<span class="offx__ok">Soma <b>${money(p.special)}</b> ao pedido de quem marcar a caixa.</span>` : H`<span class="offx__warn">Informe o preço do produto.</span>`;
-    if (!p.oc) return H`<span class="t-faint">Escolha o curso para ver o preço normal e a economia.</span>`;
+    if (!p.oc) return H`<span class="t-faint">Escolha o produto para ver o preço normal e a economia.</span>`;
     if (!p.set) return H`<span>Sem preço especial, cobra o preço normal: <b>${money(p.normal)}</b>.</span>`;
     if (p.special > p.normal) return H`<span class="offx__warn">O preço especial (${money(p.special)}) está acima do preço normal (${money(p.normal)}).</span>`;
     if (p.special === p.normal) return H`<span>Mesmo valor do preço normal: sem desconto.</span>`;
@@ -271,7 +271,7 @@
   }
   function bumpPv(d) {
     var p = priceInfo(d, 'bump'), prod = p.type === 'product';
-    var title = String(d.bump_title || '').trim() || (p.oc ? p.oc.title : (prod ? 'Nome do produto' : 'Escolha o curso oferecido'));
+    var title = String(d.bump_title || '').trim() || (p.oc ? p.oc.title : (prod ? 'Nome do produto' : 'Escolha o produto oferecido'));
     var text = String(d.bump_text || '').trim() || (p.oc ? (p.oc.short_desc || '') : (prod ? 'Diga em uma frase o que a pessoa recebe.' : ''));
     var art = d.bump_image ? H`<img src="${B.safeUrl(d.bump_image)}" alt="">` : (p.oc ? raw(B.art(p.oc, { title: false, mark: false })) : H`<span class="co-bump__icon">${ic('gift')}</span>`);
     return H`<label class="co-bump"><span class="co-bump__bar"><span class="check"><input type="checkbox" aria-label="Marcar para ver o estado ligado da prévia"></span><span class="co-bump__cta">Sim, quero adicionar ao pedido</span><span class="co-bump__tag">Só agora</span></span><span class="co-bump__body"><span class="co-bump__art">${art}</span><span class="co-bump__txt"><strong>${title}</strong>${text ? H`<small>${text}</small>` : ''}<span class="co-bump__price">${p.normal > p.special && p.special > 0 ? H`<s class="t-num">${money(p.normal)}</s>` : ''}<b class="t-num">+ ${money(p.special)}</b></span></span></span></label>`;
@@ -282,16 +282,16 @@
     var title = String(d.upsell_title || '').trim() || 'Oferta única para quem acabou de entrar';
     var text = String(d.upsell_text || '').trim() || (oc ? (oc.short_desc || '') : '');
     return H`<div class="upp">
-      <div class="upp__ok">${ic('check')}<span><b>Pagamento confirmado.</b> ${String(d.title || '').trim() || 'Este curso'} já está liberado.</span></div>
+      <div class="upp__ok">${ic('check')}<span><b>Pagamento confirmado.</b> ${String(d.title || '').trim() || 'Este ' + B.words(d).noun} já está liberado.</span></div>
       <p class="upp__tag t-tag">Espera, tem mais</p>
       <h5 class="upp__h">${title}</h5>
       <div class="upp__art">${oc ? raw(B.art(oc, { title: false })) : H`<span class="upp__ph">${ic('image')}</span>`}</div>
-      <div class="upp__course">${oc ? oc.title : 'Escolha o curso oferecido'}</div>
+      <div class="upp__course">${oc ? oc.title : 'Escolha o produto oferecido'}</div>
       ${text ? H`<p class="upp__p">${text}</p>` : ''}
       <div class="upp__price">${p.normal > p.special && p.special > 0 ? H`<s class="t-num">${money(p.normal)}</s>` : ''}<strong class="t-num">${money(p.special)}</strong>${p.off ? H`<em class="t-num">−${p.off}%</em>` : ''}</div>
       <p class="upp__timer">${ic('clock')}<span>Esta condição some em <b class="t-num">${B.fmt.clock(mins * 60)}</b> e não volta.</span></p>
       <span class="btn btn--primary btn--block upp__btn" aria-hidden="true">Quero por ${money(p.special)}</span>
-      <span class="upp__no">Não, obrigado. Quero ir para o meu curso</span>
+      <span class="upp__no">Não, obrigado. Quero ir para o meu ${B.words(d).noun}</span>
     </div>`;
   }
   function onlyBlocks(panel, type) {
@@ -305,17 +305,17 @@
     var hid = function (c) { return c ? '' : raw('hidden'); };
     return str(H`
       <section class="panel stack offx" id="offx-bump" style="--gap:16px">
-        ${A.panelHead('Order bump', '', 'Uma caixa de marcação no checkout, logo acima do pagamento: com um clique, a pessoa leva outro curso ou produto no mesmo pedido.')}
-        ${sw({ l: 'Oferecer order bump neste curso', f: 'bump_enabled', v: bOn })}
+        ${A.panelHead('Order bump', '', 'Uma caixa de marcação no checkout, logo acima do pagamento: com um clique, a pessoa leva mais um produto no mesmo pedido.')}
+        ${sw({ l: 'Oferecer order bump neste ' + B.words(d).noun, f: 'bump_enabled', v: bOn })}
         <div class="offx__body" data-offx-body ${hid(bOn)}>
           <div class="offx__pv"><h4 class="t-hud-sub">Como o comprador vê</h4><div class="offx__pvbox" id="offx-bump-pv">${bumpPv(d)}</div></div>
           <div class="offx__form stack" style="--gap:16px">
-          ${fld({ l: 'O que oferecer', f: 'bump_type', t: 'select', v: bt, opts: [['course', 'Outro curso da plataforma'], ['product', 'Produto avulso, com link de entrega']] })}
-          <div data-offx-only="course" ${hid(bt === 'course')}>${fld({ l: 'Curso oferecido', f: 'bump_course_id', t: 'select', v: d.bump_course_id, opts: offeredOpts(d.bump_course_id), hint: 'Só cursos publicados aparecem para o comprador, e o próprio curso não entra na lista. Quem já tem o curso não vê o bump.' })}</div>
-          ${fld({ l: 'Título', f: 'bump_title', v: d.bump_title, ph: 'Ex.: Pack de 30 criativos editáveis', attrs: 'maxlength="120" autocomplete="off"', hint: 'Em branco, o bump de curso usa o nome do curso. No produto avulso o título é obrigatório.' })}
-          ${fld({ l: 'Texto', f: 'bump_text', t: 'textarea', rows: 3, v: d.bump_text, attrs: 'maxlength="400"', hint: 'Uma ou duas frases. Em branco, o bump de curso usa a descrição curta do curso.' })}
+          ${fld({ l: 'O que oferecer', f: 'bump_type', t: 'select', v: bt, opts: [['course', 'Outro produto do BRASA'], ['product', 'Produto avulso, com link de entrega']] })}
+          <div data-offx-only="course" ${hid(bt === 'course')}>${fld({ l: 'Produto oferecido', f: 'bump_course_id', t: 'select', v: d.bump_course_id, opts: offeredOpts(d.bump_course_id), hint: 'Só produtos publicados aparecem para o comprador, e o próprio produto não entra na lista. Quem já tem não vê o bump.' })}</div>
+          ${fld({ l: 'Título', f: 'bump_title', v: d.bump_title, ph: 'Ex.: Pack de 30 criativos editáveis', attrs: 'maxlength="120" autocomplete="off"', hint: 'Em branco, usa o nome do produto escolhido. No produto avulso o título é obrigatório.' })}
+          ${fld({ l: 'Texto', f: 'bump_text', t: 'textarea', rows: 3, v: d.bump_text, attrs: 'maxlength="400"', hint: 'Uma ou duas frases. Em branco, usa a descrição curta do produto escolhido.' })}
           <div class="offx__prices">
-            ${fld({ l: 'Preço especial', f: 'bump_price', t: 'number', v: d.bump_price, pre: 'R$', ph: bp.normal ? String(bp.normal) : '0', attrs: 'min="0" step="0.01" inputmode="decimal"', hint: 'Em curso, em branco ou zero cobra o preço normal. Em produto avulso, é obrigatório.' })}
+            ${fld({ l: 'Preço especial', f: 'bump_price', t: 'number', v: d.bump_price, pre: 'R$', ph: bp.normal ? String(bp.normal) : '0', attrs: 'min="0" step="0.01" inputmode="decimal"', hint: 'Em branco ou zero cobra o preço normal. Em produto avulso, é obrigatório.' })}
             <div class="field" data-offx-only="course" ${hid(bt === 'course')}><label>Preço normal</label><div class="offx__normal t-num" id="offx-bump-normal">${bp.oc ? money(bp.normal) : '—'}</div></div>
           </div>
           <div class="offx__note" id="offx-bump-note" role="status">${noteHtml(bp)}</div>
@@ -326,18 +326,18 @@
         </div>
       </section>
       <section class="panel stack offx" id="offx-upsell" style="--gap:16px">
-        ${A.panelHead('Oferta pós-compra', '', 'Logo depois que o pagamento é aprovado, a pessoa vê uma oferta única de outro curso, com tempo limitado, e pode comprar com um clique.')}
+        ${A.panelHead('Oferta pós-compra', '', B.payIP() ? 'Logo depois que o pagamento é aprovado, a pessoa vê uma oferta única de outro produto, com tempo limitado, e segue para pagar na InfinitePay.' : 'Logo depois que o pagamento é aprovado, a pessoa vê uma oferta única de outro produto, com tempo limitado, e pode comprar com um clique.')}
         ${sw({ l: 'Fazer oferta depois da compra', f: 'upsell_enabled', v: uOn })}
         <div class="offx__body" data-offx-body ${hid(uOn)}>
           <div class="offx__form stack" style="--gap:16px">
-          ${fld({ l: 'Curso oferecido', f: 'upsell_course_id', t: 'select', v: d.upsell_course_id, opts: offeredOpts(d.upsell_course_id), hint: 'Só cursos publicados aparecem. Quem já tem o curso não vê a oferta.' })}
+          ${fld({ l: 'Produto oferecido', f: 'upsell_course_id', t: 'select', v: d.upsell_course_id, opts: offeredOpts(d.upsell_course_id), hint: 'Só produtos publicados aparecem. Quem já tem não vê a oferta.' })}
           <div class="offx__prices">
-            ${fld({ l: 'Preço especial', f: 'upsell_price', t: 'number', v: d.upsell_price, pre: 'R$', ph: up.normal ? String(up.normal) : '0', attrs: 'min="0" step="0.01" inputmode="decimal"', hint: 'Em branco ou zero cobra o preço normal do curso.' })}
+            ${fld({ l: 'Preço especial', f: 'upsell_price', t: 'number', v: d.upsell_price, pre: 'R$', ph: up.normal ? String(up.normal) : '0', attrs: 'min="0" step="0.01" inputmode="decimal"', hint: 'Em branco ou zero cobra o preço normal.' })}
             <div class="field"><label>Preço normal</label><div class="offx__normal t-num" id="offx-upsell-normal">${up.oc ? money(up.normal) : '—'}</div></div>
           </div>
           <div class="offx__note" id="offx-upsell-note" role="status">${noteHtml(up)}</div>
           ${fld({ l: 'Título da oferta', f: 'upsell_title', v: d.upsell_title, ph: 'Oferta única para quem acabou de entrar', attrs: 'maxlength="120" autocomplete="off"', hint: 'Em branco usa o texto padrão.' })}
-          ${fld({ l: 'Texto', f: 'upsell_text', t: 'textarea', rows: 3, v: d.upsell_text, attrs: 'maxlength="400"', hint: 'Em branco usa a descrição curta do curso oferecido.' })}
+          ${fld({ l: 'Texto', f: 'upsell_text', t: 'textarea', rows: 3, v: d.upsell_text, attrs: 'maxlength="400"', hint: 'Em branco usa a descrição curta do produto oferecido.' })}
           ${fld({ l: 'Validade da oferta', f: 'upsell_minutes', t: 'number', v: d.upsell_minutes, post: 'min', attrs: 'min="5" max="1440" step="1" inputmode="numeric"', hint: 'Quanto tempo a oferta fica de pé depois do pagamento, de 5 a 1440 minutos. Vazio vale 15.' })}
           </div>
           <div class="offx__pv offx__pv--up"><h4 class="t-hud-sub">Como o comprador vê</h4><div class="offx__pvbox" id="offx-upsell-pv">${upsellPv(d)}</div></div>
@@ -374,10 +374,10 @@
         if (!String(d.bump_title || '').trim()) return 'Dê um nome ao produto do order bump.';
         if (!(Number(d.bump_price) > 0)) return 'Informe o preço do order bump.';
         if (String(d.bump_delivery || '').trim() && !/^https?:\/\//i.test(String(d.bump_delivery).trim())) return 'O link de entrega do bump precisa começar com https://';
-      } else if (!d.bump_course_id || d.bump_course_id === self) return 'Escolha o curso oferecido no order bump (diferente deste).';
+      } else if (!d.bump_course_id || d.bump_course_id === self) return 'Escolha o produto oferecido no order bump (diferente deste).';
     }
     if (d.upsell_enabled) {
-      if (!d.upsell_course_id || d.upsell_course_id === self) return 'Escolha o curso da oferta pós-compra (diferente deste).';
+      if (!d.upsell_course_id || d.upsell_course_id === self) return 'Escolha o produto da oferta pós-compra (diferente deste).';
       var m = d.upsell_minutes;
       if (m !== '' && m != null && (Number(m) < 5 || Number(m) > 1440)) return 'A validade da oferta pós-compra vai de 5 a 1440 minutos.';
     }
@@ -387,7 +387,7 @@
   /* =====================================================================
      MENSAGENS (/mensagens): modelos de WhatsApp e de e-mail
      ===================================================================== */
-  var AUD = [['student', 'Alunos'], ['affiliate', 'Afiliados'], ['order', 'Pedidos']];
+  var AUD = [['student', 'Clientes'], ['affiliate', 'Afiliados'], ['order', 'Pedidos']];
   var AUD_HINT = {
     student: 'Para quem já comprou: acesso, lembrete de quem parou, boas-vindas.',
     affiliate: 'Para quem divulga: resultado do mês, comissão, ranking.',
@@ -464,7 +464,7 @@
     }
     function waPane() {
       var list = data.wa || [];
-      return H`<div class="note">${ic('info')}<span>Estes modelos aparecem quando você toca em <b>WhatsApp</b> em Alunos, Afiliados, Vendas e Comercial. O que está entre chaves, como <code>{primeiro_nome}</code>, vira o dado real de cada pessoa.</span></div>
+      return H`<div class="note">${ic('info')}<span>Estes modelos aparecem quando você toca em <b>WhatsApp</b> em Clientes, Afiliados e Vendas. O que está entre chaves, como <code>{primeiro_nome}</code>, vira o dado real de cada pessoa. Onde o nome diz curso (<code>{curso}</code>, <code>{cursos}</code>, <code>{link_curso}</code>), entra o produto da pessoa, seja curso, jogo, sistema, app ou livro.</span></div>
         ${AUD.map(function (a) {
           var items = list.filter(function (t) { return t.audience === a[0]; });
           return H`<section class="mx-group" aria-label="Modelos para ${a[1]}">
@@ -633,13 +633,13 @@
   };
 
   /* =====================================================================
-     BANNERS (/banners): avisos e ofertas dentro da área do aluno
+     BANNERS (/banners): avisos e ofertas dentro da área de cursos
      ===================================================================== */
   var PLACE = [['home_top', 'Topo da home'], ['home_middle', 'Meio da home'], ['lesson', 'Abaixo da aula']];
-  var BN_AUD = [['all', 'Todos os alunos'], ['not_affiliate', 'Quem ainda não é afiliado'], ['affiliate', 'Só afiliados'], ['owns', 'Quem tem um curso'], ['not_owns', 'Quem ainda não tem um curso'], ['completed', 'Quem concluiu um curso']];
-  var BN_ACT = [['link', 'Abrir um link'], ['affiliate', 'Convidar para virar afiliado'], ['course', 'Abrir a página de um curso'], ['checkout', 'Levar direto para a compra']];
+  var BN_AUD = [['all', 'Todos os alunos'], ['not_affiliate', 'Quem ainda não é afiliado'], ['affiliate', 'Só afiliados'], ['owns', 'Quem tem um produto'], ['not_owns', 'Quem ainda não tem um produto'], ['completed', 'Quem concluiu um curso']];
+  var BN_ACT = [['link', 'Abrir um link'], ['affiliate', 'Convidar para virar afiliado'], ['course', 'Abrir a página de um produto'], ['checkout', 'Levar direto para a compra']];
   var BN_KICK = { affiliate: 'Indique e ganhe', checkout: 'Condição para você', course: 'Novo na casa', link: '' };
-  var BN_DOCS = { primeiro_nome: 'Primeiro nome do aluno', curso: 'Nome do curso do banner', preco: 'Preço do curso', comissao: 'Comissão de afiliado', marca: 'Nome da plataforma' };
+  var BN_DOCS = { primeiro_nome: 'Primeiro nome do aluno', curso: 'Nome do produto do banner', preco: 'Preço do produto', comissao: 'Comissão de afiliado', marca: 'Nome da plataforma' };
   var BN_BLANK = { active: true, title: '', text: '', cta_label: 'Saiba mais', action: 'link', url: '', course_id: '', coupon: '', image: '', placement: 'home_middle', audience: 'all', audience_course_id: '', starts_at: 0, ends_at: 0, priority: 0 };
   var BN_IDEAS = {
     aff: { title: 'Indique e ganhe até {comissao}', text: 'Vire afiliado da {marca}: você recebe links só seus e ganha comissão em cada venda.', cta_label: 'Quero ser afiliado', action: 'affiliate', audience: 'not_affiliate', placement: 'home_middle' },
@@ -654,7 +654,7 @@
   }
   function bnAudText(b) {
     var c = b.audience_course_title;
-    return { not_affiliate: 'Quem ainda não é afiliado', affiliate: 'Só afiliados', owns: 'Quem tem ' + (c || 'o curso'), not_owns: 'Quem ainda não tem ' + (c || 'o curso'), completed: c ? 'Quem concluiu ' + c : 'Quem concluiu algum curso' }[b.audience] || 'Todos os alunos';
+    return { not_affiliate: 'Quem ainda não é afiliado', affiliate: 'Só afiliados', owns: 'Quem tem ' + (c || 'o produto'), not_owns: 'Quem ainda não tem ' + (c || 'o produto'), completed: c ? 'Quem concluiu ' + c : 'Quem concluiu algum curso' }[b.audience] || 'Todos os alunos';
   }
   function bnValidText(b) {
     if (b.starts_at && b.ends_at) return B.fmt.date(b.starts_at) + ' a ' + B.fmt.date(b.ends_at);
@@ -664,8 +664,8 @@
   }
   function bnActText(b) {
     if (b.action === 'affiliate') return 'Abre o convite para virar afiliado';
-    if (b.action === 'course') return 'Abre a página de ' + (b.course_title || 'um curso');
-    if (b.action === 'checkout') return 'Compra de ' + (b.course_title || 'um curso') + (b.coupon ? ' com o cupom ' + b.coupon : '');
+    if (b.action === 'course') return 'Abre a página de ' + (b.course_title || 'um produto');
+    if (b.action === 'checkout') return 'Compra de ' + (b.course_title || 'um produto') + (b.coupon ? ' com o cupom ' + b.coupon : '');
     return 'Abre ' + trunc(String(b.url || '').replace(/^https?:\/\/(www\.)?/, ''), 40);
   }
   // mesmas variáveis que a plataforma troca na hora de mostrar o banner, com dados de exemplo
@@ -682,7 +682,7 @@
       if (!Object.prototype.hasOwnProperty.call(v, k)) out.push('{' + k + '} não existe e apareceria escrito assim para o aluno.');
       else if (v[k] === '') blank = true;
     });
-    if (blank) out.push('{curso} e {preco} ficam em branco porque o banner não está ligado a nenhum curso. Escolha um curso na ação ou no público.');
+    if (blank) out.push('{curso} e {preco} ficam em branco porque o banner não está ligado a nenhum produto. Escolha um na ação ou no público.');
     return out;
   }
   function bannerPv(b, courses, o) {
@@ -730,7 +730,7 @@
   pages.banners = function (ctx) {
     var root = A.pageEl(), data = null, courses = [], coupons = [], filter = 'all';
     A.setTitle('Banners');
-    var HEAD_SUB = 'Avisos e ofertas que o aluno vê dentro da plataforma, no lugar e para o público que você escolher.';
+    var HEAD_SUB = 'Avisos e ofertas dentro da área de cursos, no lugar e para o público que você escolher.';
     root.innerHTML = str(H`${A.pgHead('Banners', HEAD_SUB)}${A.bandSkel(4)}${skel(220)}`);
     load();
 
@@ -783,7 +783,7 @@
         if (seed.audience === 'not_owns') d0.audience_course_id = first.id;
       }
       var STN = { draft: 'rascunho', coming_soon: 'em breve', archived: 'arquivado' };
-      var cOpts = [['', 'Escolha o curso']].concat(courses.filter(function (c) { return c.status !== 'archived' || c.id === d0.course_id || c.id === d0.audience_course_id; })
+      var cOpts = [['', 'Escolha o produto']].concat(courses.filter(function (c) { return c.status !== 'archived' || c.id === d0.course_id || c.id === d0.audience_course_id; })
         .map(function (c) { return [c.id, c.title + (STN[c.status] ? ' · ' + STN[c.status] : '')]; }));
       var qOpts = [['', 'Sem cupom']].concat(coupons.filter(function (q) { return q.active || q.code === d0.coupon; })
         .map(function (q) { return [q.code, q.code + ' · ' + (q.type === 'fixed' ? money(q.value) : B.fmt.pct(q.value, 2)) + (q.course_id ? ' · ' + q.course_title : '')]; }));
@@ -795,13 +795,13 @@
           <form class="mx-ed__form stack" style="--gap:14px" novalidate>
             ${fld({ l: 'Título', n: 'title', v: d0.title, req: true, attrs: 'maxlength="120" autocomplete="off"', ph: 'Ex.: Indique e ganhe até {comissao}' })}
             ${fld({ l: 'Texto', n: 'text', t: 'textarea', rows: 3, v: d0.text, attrs: 'maxlength="400"', hint: 'Opcional. Uma ou duas frases bastam.' })}
-            <div class="field"><label>Variáveis (toque para inserir no cursor)</label>${varChips(Object.keys(BN_DOCS), BN_DOCS)}<div class="hint">Funcionam no título, no texto e no botão. Cada aluno vê o próprio nome e o curso do banner.</div></div>
+            <div class="field"><label>Variáveis (toque para inserir no cursor)</label>${varChips(Object.keys(BN_DOCS), BN_DOCS)}<div class="hint">Funcionam no título, no texto e no botão. Cada aluno vê o próprio nome e o produto do banner.</div></div>
             <div class="grid-2">
               ${fld({ l: 'Texto do botão', n: 'cta_label', v: d0.cta_label, attrs: 'maxlength="40" autocomplete="off"', ph: 'Saiba mais' })}
               ${fld({ l: 'Ao tocar no botão', n: 'action', t: 'select', v: d0.action, opts: BN_ACT })}
             </div>
             <div data-bn-show="link">${fld({ l: 'Endereço do link', n: 'url', t: 'url', v: d0.url, req: true, ph: 'https://', attrs: 'inputmode="url" autocomplete="off"', hint: 'Abre em outra aba. Precisa começar com https://.' })}</div>
-            <div data-bn-show="course checkout">${fld({ l: 'Curso', n: 'course_id', t: 'select', v: d0.course_id, opts: cOpts, req: true, hint: 'Só aparece para quem ainda pode ver o curso. Se o aluno já tem o curso, a compra não é oferecida.' })}</div>
+            <div data-bn-show="course checkout">${fld({ l: 'Produto', n: 'course_id', t: 'select', v: d0.course_id, opts: cOpts, req: true, hint: 'Se a pessoa já tem o produto, a compra não é oferecida.' })}</div>
             <div data-bn-show="checkout">${fld({ l: 'Cupom aplicado na compra', n: 'coupon', t: 'select', v: d0.coupon, opts: qOpts, hint: 'Opcional. Só cupons ativos aparecem. Crie ou edite em Cupons.' })}</div>
             <div class="field imgf" data-bn-img>
               <label>Imagem de fundo</label>
@@ -810,7 +810,7 @@
                 <div class="imgf__ctl">
                   <div class="row" style="--gap:8px"><button class="btn btn--sm" type="button" data-bn="img-up">${ic('upload')}Enviar imagem</button><button class="btn btn--sm btn--ghost" type="button" data-bn="img-rm" ${img ? '' : raw('hidden')}>${ic('trash')}Remover</button></div>
                   <input class="input" type="url" data-bn-url inputmode="url" autocomplete="off" placeholder="${/^data:/i.test(img) ? 'Imagem enviada. Cole um endereço para trocar.' : 'ou cole o endereço da imagem'}" value="${/^data:/i.test(img) ? '' : img}" aria-label="Endereço da imagem do banner">
-                  <div class="hint">Opcional. Sem imagem, o banner usa a capa do curso ou o símbolo da casa.</div>
+                  <div class="hint">Opcional. Sem imagem, o banner usa a capa do produto ou o símbolo da casa.</div>
                 </div>
               </div>
             </div>
@@ -820,7 +820,7 @@
               ${fld({ l: 'Prioridade', n: 'priority', t: 'number', v: d0.priority || '', ph: '0', attrs: 'min="0" max="100" step="1" inputmode="numeric"', hint: 'De 0 a 100. Maior aparece primeiro.' })}
             </div>
             ${fld({ l: 'Quem vê', n: 'audience', t: 'select', v: d0.audience, opts: BN_AUD })}
-            <div data-bn-aud>${fld({ l: 'Curso do público', n: 'audience_course_id', t: 'select', v: d0.audience_course_id, opts: cOpts })}</div>
+            <div data-bn-aud>${fld({ l: 'Produto do público', n: 'audience_course_id', t: 'select', v: d0.audience_course_id, opts: cOpts })}</div>
             <div class="grid-2">
               ${fld({ l: 'Começa em', n: 'starts_at', t: 'date', v: B.dateInput(d0.starts_at), hint: 'Vazio começa na hora.' })}
               ${fld({ l: 'Termina em', n: 'ends_at', t: 'date', v: B.dateInput(d0.ends_at), attrs: 'data-end', hint: 'Vazio não tem prazo. Vale até o fim desse dia.' })}
@@ -840,8 +840,8 @@
             var d = collect();
             if (!d.title) return setErr(mm, 'title', 'Dê um título ao banner.');
             if (d.action === 'link' && !/^https?:\/\/\S+/i.test(d.url)) return setErr(mm, 'url', 'Informe o link do botão, começando com https://.');
-            if ((d.action === 'course' || d.action === 'checkout') && !d.course_id) return setErr(mm, 'course_id', 'Escolha o curso do banner.');
-            if ((d.audience === 'owns' || d.audience === 'not_owns') && !d.audience_course_id) return setErr(mm, 'audience_course_id', 'Escolha o curso que define o público.');
+            if ((d.action === 'course' || d.action === 'checkout') && !d.course_id) return setErr(mm, 'course_id', 'Escolha o produto do banner.');
+            if ((d.audience === 'owns' || d.audience === 'not_owns') && !d.audience_course_id) return setErr(mm, 'audience_course_id', 'Escolha o produto que define o público.');
             if (d.starts_at && d.ends_at && d.ends_at < d.starts_at) return setErr(mm, 'ends_at', 'O fim não pode ser antes do começo.');
             if (d.image && !/^(data:|https?:\/\/)/i.test(d.image)) { B.toast('O endereço da imagem precisa começar com https://.', 'bad'); urlIn.focus(); return false; }
             if (b0) d.id = b0.id;
@@ -871,8 +871,8 @@
         var needAud = /^(owns|not_owns|completed)$/.test(d.audience);
         $('[data-bn-aud]', form).hidden = !needAud;
         if (needAud) {
-          audLbl.textContent = { owns: 'Curso que a pessoa precisa ter', not_owns: 'Curso que a pessoa ainda não tem', completed: 'Curso concluído (opcional)' }[d.audience];
-          audSel.options[0].text = d.audience === 'completed' ? 'Qualquer curso' : 'Escolha o curso';
+          audLbl.textContent = { owns: 'Produto que a pessoa precisa ter', not_owns: 'Produto que a pessoa ainda não tem', completed: 'Curso concluído (opcional)' }[d.audience];
+          audSel.options[0].text = d.audience === 'completed' ? 'Qualquer curso' : 'Escolha o produto';
         }
         pv.innerHTML = bannerPv(d, courses);
         var w = bnWarnings(d, courses);
@@ -1018,7 +1018,7 @@
           ${A.kpiTile('Vendas no mês', int(sales), 'fechadas por vendedores')}
           ${A.kpiTile('Receita no mês', moneyK(rev), avail > 0 ? money(avail) + ' de comissão para pagar' : plural(act, 'vendedor ativo', 'vendedores ativos'), 'kpi--hero')}
         </section>
-        <div class="note">${ic('info')}<span><b>Como funciona.</b> Quem quase comprou (carrinho abandonado, Pix vencido, aluno que parou) chega sozinho no <a href="${B.base}crm/" target="_blank" rel="noopener">BRASA CRM</a>. Lá o vendedor conversa no WhatsApp e gera a condição especial com o link do checkout daqui. Cada vendedor é reconhecido pelo e-mail que usa no CRM e aparece nesta lista na primeira condição que criar. A comissão fica <b>a liberar</b> durante a garantia e depois <b>disponível</b> para você pagar. <a href="#/config?s=comercial">Ligação com o CRM em Configurações</a>.</span></div>
+        <div class="note">${ic('info')}<span><b>Como funciona.</b> Quem quase comprou (carrinho abandonado, pagamento não concluído, aluno que parou) chega sozinho no <a href="${B.base}crm/" target="_blank" rel="noopener">BRASA CRM</a>. Lá o vendedor conversa no WhatsApp e gera a condição especial com o link do checkout daqui. Cada vendedor é reconhecido pelo e-mail que usa no CRM e aparece nesta lista na primeira condição que criar. A comissão fica <b>a liberar</b> durante a garantia e depois <b>disponível</b> para você pagar. <a href="#/config?s=comercial">Ligação com o CRM em Configurações</a>.</span></div>
         ${ss.length ? H`
           <div class="list-cap"><span class="t-sm t-muted">${plural(ss.length, 'vendedor', 'vendedores')} · ${act} ${act === 1 ? 'ativo' : 'ativos'}</span></div>
           <div class="sel-wide table-wrap"><table class="table sel-table">

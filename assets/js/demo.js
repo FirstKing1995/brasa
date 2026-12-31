@@ -1,12 +1,12 @@
 /* =====================================================================
    BRASA · demo.js — backend local para o modo demonstração
    Implementa o mesmo `env` que o Apps Script implementa, só que no
-   navegador: banco no localStorage, Mercado Pago e IA simulados.
+   navegador: banco no localStorage, pagamento e IA simulados.
    Só é carregado quando não há API_URL configurada (ou com ?demo=1).
    ===================================================================== */
 (function (w) {
   'use strict';
-  var KEY = 'brasa:demo:db:v10';
+  var KEY = 'brasa:demo:db:v11';
   // ponte com a demo do BRASA CRM (mesma origem): eventos para lá, condições especiais para cá
   var PONTE_CRM = 'brasa_crm_ponte', PONTE_OFERTAS = 'brasa_ponte_ofertas', PONTE_CHAVE = 'demo-ponte-brasa-crm-2026-0000000000000000';
   var seeding = false;
@@ -106,6 +106,16 @@
       del: function (k) { delete memCache[k]; }
     },
     pay: {
+      // InfinitePay: o endereço "demo:link:" abre a página de pagamento simulada
+      link: function (o) {
+        db.__links = db.__links || {}; db.__links[o.nsu] = { amount: o.amount, paid: [] }; dirty = true;
+        return { url: 'demo:link:' + o.nsu };
+      },
+      linkCheck: function (o) {
+        var l = (db.__links || {})[o.nsu], p = l && l.paid.filter(function (x) { return x.tx === o.transaction_nsu && x.slug === o.slug; })[0];
+        return p ? { amount: l.amount, paid_amount: p.paid, method: p.method, installments: p.installments } : null;
+      },
+      linkPing: function () { return 'Conta de demonstração (pagamentos simulados).'; },
       pix: function (o) {
         var id = 'demo' + Math.floor(Math.random() * 1e10);
         var p = { id: id, status: 'pending', status_detail: 'pending_waiting_transfer', external_reference: o.order_id, transaction_amount: o.amount, payment_method_id: 'pix', payment_type_id: 'bank_transfer', installments: 1, fee_details: [{ amount: Math.round(o.amount * 0.0099 * 100) / 100 }], date_of_expiration: o.expires_at };
@@ -201,9 +211,9 @@
     return btoa(s);
   }
 
-  /* ---------- "IA" simulada: escreve a LP a partir dos dados do curso ---------- */
+  /* ---------- "IA" simulada: escreve a LP a partir dos dados do produto ---------- */
   function fakeAI(user) {
-    var m = String(user).match(/Dados do curso \(JSON\):\n([\s\S]*?)\n\nEscreva/);
+    var m = String(user).match(/Dados do (?:produto|curso) \(JSON\):\n([\s\S]*?)\n\nEscreva/);
     if (!m) return '{"ok":"OK"}';
     var d = JSON.parse(m[1]);
     var keys = (String(user).match(/Formato exato da resposta:\n(\{[\s\S]*?\})(\n|$)/) || [])[1] || '';
@@ -213,7 +223,13 @@
       var brief = []; try { brief = JSON.parse((String(user).match(/nesta ordem: (\[[\s\S]*?\])\n/) || [])[1] || '[]'); } catch (e) {}
       return JSON.stringify({ ads: brief.map(function (b) { return { angle: b.angle, hook: b.rascunho_hook }; }) });
     }
-    var t = d.curso, horas = d.totais.horas, aulas = d.totais.aulas, temps = d.totais.temporadas;
+    if (d.tipo !== 'curso') {
+      // jogo, sistema, app e livro: a IA simulada devolve os textos do modelo automático
+      var prod = (db.Courses || []).filter(function (x) { return x.title === d.nome; })[0], tpl = prod ? w.BrasaLogic(env).lpTemplate(prod) : {}, so = {};
+      Object.keys(want).forEach(function (k) { if (tpl[k]) so[k] = tpl[k]; });
+      return JSON.stringify(so);
+    }
+    var t = d.nome, horas = d.totais.horas, aulas = d.totais.aulas, temps = d.totais.temporadas;
     var pl = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
     var promessa = d.promessa || d.subtitulo || t;
     var dores = (d.dores && d.dores.length ? d.dores : ['Você já tentou aprender sozinho e se perdeu no meio de tanto conteúdo solto.', 'Tem a sensação de que está sempre começando do zero.', 'Sabe que precisa mudar a forma como faz, mas não sabe por onde.']).slice(0, 5);
@@ -348,8 +364,8 @@
     trafego.lp_status = 'reviewed'; trafego.lp_updated_at = ago(2);
 
     /* ----- configuração ----- */
-    S.__config = { brand_name: 'BRASA', brand_tagline: 'Cursos para quem quer viver de verdade', support_whatsapp: '(88) 90000-0000', support_email: 'suporte@brasa.demo', pixel_id: '1234567890123456', admin_email: 'admin@brasa.demo', email_sender_name: 'BRASA', github_repo: 'seuusuario/brasa', mp_public_key: 'TEST-demo-0000-0000', card_mode: 'transparent' };
-    S.__secrets = { TOKEN_SECRET: pepper, MP_ACCESS_TOKEN: 'APP_USR-demo', AI_API_KEY: 'sk-ant-demo', GITHUB_TOKEN: 'ghp_demo', CRM_WEBHOOK_URL: 'demo://brasa-crm', CRM_BRIDGE_KEY: PONTE_CHAVE };
+    S.__config = { brand_name: 'BRASA', brand_tagline: 'Cursos para quem quer viver de verdade', support_whatsapp: '(88) 90000-0000', support_email: 'suporte@brasa.demo', pixel_id: '1234567890123456', admin_email: 'admin@brasa.demo', email_sender_name: 'BRASA', github_repo: 'seuusuario/brasa', ip_handle: 'brasa-demo', mp_public_key: 'TEST-demo-0000-0000', card_mode: 'transparent' };
+    S.__secrets = { TOKEN_SECRET: pepper, INFINITEPAY_API_KEY: 'inchk_demonstracao', MP_ACCESS_TOKEN: 'APP_USR-demo', AI_API_KEY: 'sk-ant-demo', GITHUB_TOKEN: 'ghp_demo', CRM_WEBHOOK_URL: 'demo://brasa-crm', CRM_BRIDGE_KEY: PONTE_CHAVE };
 
     /* ----- afiliações ----- */
     function aff(u, c, status, commission, days) { var a = { id: id('a'), created_at: ago(days || 30), updated_at: ago(days || 30), user_id: u.id, course_id: c.id, status: status, commission: commission || 0, pixel_id: '', note: '' }; S.Affiliations.push(a); return a; }
@@ -584,12 +600,22 @@
       save();
       return JSON.parse(JSON.stringify(res));
     },
-    // aprova (ou recusa) o pagamento de um pedido como se o Mercado Pago tivesse avisado
-    pay: function (orderId, status) {
+    // aprova (ou recusa) o pagamento de um pedido como se quem cobra tivesse avisado
+    pay: function (orderId, status, method) {
       load();
       var app = w.BrasaLogic(env);
       var o = (db.Orders || []).filter(function (x) { return x.id === orderId; })[0];
       if (!o) return { ok: false };
+      if (o.provider === 'infinitepay') {
+        // recusa acontece na página da InfinitePay e não chega até aqui: o pedido segue esperando
+        var nsu = 'brasa-' + String(o.id).replace(/^o_/, ''), l = (db.__links || {})[nsu];
+        if (!l || status === 'rejected') return { ok: false };
+        var card = method === 'card', p = { tx: uuid(), slug: 'demo' + Math.floor(Math.random() * 1e8), paid: l.amount, method: card ? 'credit_card' : 'pix', installments: 1 };
+        l.paid.push(p); dirty = true;
+        var rn = app.payNotice({ order_nsu: nsu, transaction_nsu: p.tx, invoice_slug: p.slug, capture_method: p.method, installments: 1, amount: Math.round(l.amount * 100), paid_amount: Math.round(p.paid * 100) });
+        save();
+        return rn;
+      }
       db.__payments = db.__payments || {};
       var pid = o.mp_payment_id && db.__payments[o.mp_payment_id] ? o.mp_payment_id : 'demo' + Math.floor(Math.random() * 1e10);
       var isCard = o.method === 'card';

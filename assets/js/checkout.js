@@ -1,5 +1,5 @@
 /* =====================================================================
-   BRASA · checkout.js — checkout próprio com Mercado Pago.
+   BRASA · checkout.js — checkout próprio (InfinitePay ou Mercado Pago).
 
    B.checkout.open(o)       abre em janela (app, LP, oferta pós-compra)
    B.checkout.mount(el, o)  desenha dentro da página (checkout.html)
@@ -7,6 +7,12 @@
    o = { course, user, aff, coupon, email, name, phone, src, checkout,
          offer, upsell, banner_id, owned, bump,
          onPaid(orderId), onStep(step), onTotal(total) }
+
+   Quem cobra vem do servidor (pay_provider):
+   · InfinitePay: aqui ficam os dados e o resumo; Pix e cartão são escolhidos na
+     página deles, por link. A pessoa volta para obrigado.html, e esta tela
+     também muda sozinha quando o pagamento cai.
+   · Mercado Pago: Pix e cartão nesta tela mesmo, como descrito abaixo.
 
    · Pix: QR Code e copia e cola na tela; o acesso libera sozinho.
    · Cartão: digitado aqui mesmo (Card Payment Brick do Mercado Pago),
@@ -77,9 +83,10 @@
     return true;
   }
   function errBox(html) { return '<div class="co-err" role="alert">' + B.icon('alert') + '<div>' + html + '</div></div>'; }
-  function errText(e) {
+  function errText(e, course) {
     var msg = B.esc((e && e.message) || 'Algo deu errado. Tente de novo.');
-    if (e && e.code === 'OWNED') msg += ' <a href="' + (/^(jogos|apps|livros|cursos)\./.test(location.hostname) ? '/' : B.base + 'index.html') + '">Entrar na sua conta</a>';
+    if (e && e.code === 'OWNED') msg += ' <a href="' + B.esc(B.areaPage(course)) + '">Entrar na sua conta</a>';
+    if (e && e.code === 'SUBSCRIPTION') msg += ' <a href="' + B.esc(B.productPage(course)) + '">Abrir a página</a>';
     return msg;
   }
 
@@ -93,6 +100,10 @@
     var methods = course.methods && course.methods.length ? course.methods.slice() : ['pix', 'card'];
     var maxInst = Math.max(1, Number(course.max_installments || conf.max_installments || 12));
     var transparent = conf.card_mode === 'transparent' && !!conf.mp_public_key;
+    // InfinitePay: o cartão está sempre ligado na página deles
+    var byLink = B.payIP(conf), hasPix = methods.indexOf('pix') > -1, hasCard = byLink || methods.indexOf('card') > -1;
+    var words = B.words(course), isCourse = B.kindWord(course) === 'curso';
+    function parcel(v) { return B.parcel(hasCard ? v : 0, maxInst, conf); }
     var owned = o.owned || [];
     var bump = mode !== 'upsell' && course.bump && !(course.bump.type === 'course' && owned.indexOf(course.bump.course_id) > -1) ? course.bump : null;
     var base = r2(mode === 'upsell' ? o.upsell.price : mode === 'offer' ? o.offer.price : course.price);
@@ -133,10 +144,10 @@
         }).join('') + '</ol>';
     }
     function priceBox() {
-      var p = base;
+      var p = base, x = parcel(p);
       return '<div class="co-price">' + (anchor > p ? '<span class="t-strike t-num">' + B.fmt.money(anchor) + '</span>' : '') +
         '<span class="co-price__big t-num">' + (p > 0 ? B.fmt.money(p) : 'Grátis') + '</span>' +
-        (p > 0 && maxInst > 1 && methods.indexOf('card') > -1 ? '<span class="t-sm t-muted">ou ' + maxInst + 'x de ' + B.fmt.money(B.installment(p, maxInst, conf.installment_rate)) + (conf.installment_rate > 0 ? '*' : '') + '</span>' : '') + '</div>';
+        (x.text ? '<span class="t-sm t-muted">ou ' + x.text + '</span>' : '') + '</div>';
     }
     function head() {
       if (ui.page) return '';
@@ -188,6 +199,8 @@
         B.icon(k) + '<span><strong>' + label + '</strong><small>' + sub + '</small></span></button>';
     }
     function methodsBox() {
+      if (byLink) return '<div class="field co-pay" id="coPay"' + (total() > 0 ? '' : ' hidden') + '><span class="label">Forma de pagamento</span><div class="co-link">' + (hasPix ? B.icon('pix') : '') + B.icon('card') +
+        '<span><strong>' + (hasPix ? 'Pix ou cartão' : 'Cartão') + '</strong><small>Você ' + (hasPix ? 'escolhe e paga' : 'paga') + ' na próxima tela, na página segura da InfinitePay.</small></span></div></div>';
       var h = '<div class="field co-pay" id="coPay"' + (total() > 0 ? '' : ' hidden') + '><span class="label">Forma de pagamento</span><div class="co-methods" role="radiogroup" aria-label="Forma de pagamento">';
       if (methods.indexOf('pix') > -1) h += mbtn('pix', 'Pix', 'Aprovação na hora');
       if (methods.indexOf('card') > -1) h += mbtn('card', 'Cartão de crédito', maxInst > 1 ? 'Em até ' + maxInst + 'x' : 'À vista');
@@ -201,32 +214,34 @@
         '<button type="button" class="btn btn--ghost" data-coupon>Aplicar</button></div></details></div>';
     }
     function lines() {
-      var t = total(), h = '<div class="co-lines">';
+      var t = total(), x = parcel(t), h = '<div class="co-lines">';
       h += '<div class="co-line"><span class="min0">' + B.esc(course.title) + '</span><span class="t-num">' + (base > 0 ? B.fmt.money(base) : 'Grátis') + '</span></div>';
       if (S.coupon) h += '<div class="co-line co-line--off"><span>Cupom ' + B.esc(S.coupon.code) + '</span><span class="t-num">− ' + B.fmt.money(S.coupon.discount) + '</span></div>';
       if (bump && S.bump) h += '<div class="co-line"><span class="min0">' + B.esc(bump.title) + '</span><span class="t-num">' + B.fmt.money(bump.price) + '</span></div>';
       h += '</div><div class="co-total"><span>Total</span><div class="co-total__v"><strong class="t-num">' + (t > 0 ? B.fmt.money(t) : 'Grátis') + '</strong>' +
-        (t > 0 && maxInst > 1 && methods.indexOf('card') > -1 ? '<small class="t-num">ou ' + maxInst + 'x de ' + B.fmt.money(B.installment(t, maxInst, conf.installment_rate)) + (conf.installment_rate > 0 ? '*' : '') + '</small>' : '') + '</div></div>';
+        (x.text ? '<small class="t-num">ou ' + x.text + '</small>' : '') + '</div></div>';
       return h;
     }
     function goLabel() {
       var t = total();
       if (expired()) return 'Condição encerrada';
-      if (t <= 0) return o.src === 'app' ? 'Adicionar à minha estante' : 'Garantir meu acesso';
+      if (t <= 0) return !isCourse ? 'Guardar ' + words.kept : o.src === 'app' ? 'Adicionar à minha estante' : 'Garantir meu acesso';
+      if (byLink) return 'Ir para o pagamento de ' + B.fmt.money(t);
       if (S.method === 'pix') return 'Gerar Pix de ' + B.fmt.money(t);
       return transparent ? 'Continuar para o cartão' : 'Pagar com cartão';
     }
     function trust(extra) {
       var t = total();
       return '<div class="co-trust">' + (course.guarantee_days && mode !== 'upsell' ? '<span>' + B.icon('shield') + course.guarantee_days + ' dias de garantia</span>' : '') +
-        '<span>' + B.icon('lock') + (t > 0 ? 'Pagamento seguro via Mercado Pago' : 'Acesso imediato') + '</span>' + (extra || '') + '</div>' +
-        (conf.installment_rate > 0 && t > 0 && methods.indexOf('card') > -1 && S.step === 'form' ? '<p class="t-xs t-faint co-note">*Parcelado com os juros do cartão. O valor de cada parcela aparece antes de você pagar.</p>' : '');
+        '<span>' + B.icon('lock') + (t > 0 ? 'Pagamento seguro ' + B.payBy(conf) : 'Acesso imediato') + '</span>' + (extra || '') + '</div>' +
+        (parcel(t).note && S.step === 'form' ? '<p class="t-xs t-faint co-note">' + parcel(t).note + '</p>' : '');
     }
+    function formTitle() { return mode === 'upsell' ? 'Oferta única' : total() > 0 ? (isCourse ? 'Finalizar inscrição' : 'Finalizar compra') : isCourse ? 'Garantir acesso' : 'Guardar ' + words.kept; }
 
     /* ---------- passo 1: dados, bump e forma de pagamento ---------- */
     function form(errMsg) {
       stopPoll(); stopPix(); dropBrick(); step('form');
-      title(mode === 'upsell' ? 'Oferta única' : total() > 0 ? (course.kind === 'game' ? 'Finalizar compra' : 'Finalizar inscrição') : (course.kind === 'game' ? 'Adicionar à biblioteca' : 'Garantir acesso'));
+      title(formTitle());
       root.innerHTML = progress(1) + head() + ribbon() + (errMsg ? errBox(errMsg) : '') +
         '<form class="co-form" id="coForm" novalidate>' + who() + bumpBox() + methodsBox() + couponBox() +
         '<div id="coLines">' + lines() + '</div>' +
@@ -314,6 +329,9 @@
       if (mode === 'upsell') { p.upsell_from = o.upsell.from; p.upsell_exp = o.upsell.expires_at; p.upsell_sig = o.upsell.sig; }
       else if (mode === 'offer') p.offer = o.offer.code;
       else if (S.coupon) p.coupon = S.coupon.code;
+      // o pedido que este navegador já abriu: com o número dele o servidor devolve o mesmo link em vez de criar outro
+      var last = byLink && B.store.get('pedido');
+      if (last && last.course === course.id && Date.now() - last.at < 24 * 3600e3) p.retry = last.id;
       return Object.assign(p, extra || {});
     }
 
@@ -336,7 +354,7 @@
       if (t > 0 && S.method === 'card' && transparent) return cardStep();
       var go = B.$('#coGo', root); go.classList.add('is-loading'); go.disabled = true;
       if (t > 0) B.pixel.track('AddPaymentInfo', { value: t, currency: 'BRL', content_ids: [course.id] });
-      B.api('checkout', payload({ method: t > 0 ? S.method : 'pix' })).then(handle, function (er) { form(errText(er)); });
+      B.api('checkout', payload({ method: t > 0 ? S.method : 'pix' })).then(handle, function (er) { form(errText(er, course)); });
     }
 
     // resposta do backend → próximo passo
@@ -372,6 +390,7 @@
           if (st === 'approved') return success();
           if (st === 'rejected' || st === 'expired' || st === 'failed') {
             if (S.step === 'pix') return form('Este Pix não foi pago a tempo. Gere um novo para continuar.');
+            if (S.step === 'redirect') return form('O pagamento não foi concluído a tempo. Abra outro para continuar.');
             return cardStep(B.esc(r.order.message || 'O pagamento não foi aprovado. Tente outro cartão ou pague com Pix.'));
           }
           next();
@@ -429,7 +448,7 @@
         (methods.indexOf('pix') > -1 ? '<button type="button" class="btn btn--ghost btn--block" data-pix>' + B.icon('pix') + 'Pagar com Pix</button>' : '') + '</div>';
       B.$('[data-redirect]', box).addEventListener('click', function (e) {
         e.currentTarget.classList.add('is-loading');
-        B.api('checkout', payload({ method: 'card' })).then(handle, function (er) { cardStep(errText(er)); });
+        B.api('checkout', payload({ method: 'card' })).then(handle, function (er) { cardStep(errText(er, course)); });
       });
       var px = B.$('[data-pix]', box); if (px) px.addEventListener('click', function () { S.method = 'pix'; form(); });
     }
@@ -443,7 +462,7 @@
       return B.api('checkout', payload({ method: 'card', card: card })).then(function (r) {
         setTimeout(function () { handle(r); }, 0);
       }, function (er) {
-        setTimeout(function () { cardStep(errText(er)); }, 0);
+        setTimeout(function () { cardStep(errText(er, course)); }, 0);
       });
     }
 
@@ -538,12 +557,23 @@
       watch(5 * 60000, 5000);
     }
 
-    /* ---------- cartão no ambiente do Mercado Pago ---------- */
+    /* ---------- pagamento na página de quem cobra (InfinitePay, ou Mercado Pago sem o cartão aqui dentro) ----------
+       Quem volta com o botão Voltar do navegador encontra esta tela esperando, com o link à mão. */
     function redirectStep(r) {
-      step('redirect');
-      if (/^demo:/.test(r.card.url)) return demoHosted(r);
-      root.innerHTML = '<div class="empty"><div class="spinner"></div><div class="empty__title">Indo para o Mercado Pago</div><p>Você volta para cá assim que o pagamento for aprovado.</p></div>';
-      setTimeout(function () { location.href = r.card.url; }, 400);
+      dropBrick(); step('redirect');
+      var url = r.pay_url || r.card.url;
+      if (byLink) B.store.set('pedido', { id: r.order_id, course: course.id, at: Date.now() });
+      if (/^demo:/.test(url)) return demoHosted(r);
+      title('Pagamento');
+      root.innerHTML = progress(2) + '<div class="empty co-leave"><div class="spinner"></div><div class="empty__title" data-leave>Abrindo o pagamento</div>' +
+        '<p>Você paga na página segura ' + (byLink ? 'da InfinitePay' : 'do Mercado Pago') + ' e volta para cá.</p></div>' +
+        '<a class="btn btn--primary btn--lg btn--block" href="' + B.esc(B.safeUrl(url)) + '">Abrir a página do pagamento</a>' +
+        '<div class="co-wait"><span class="co-pulse"></span><span>Já pagou? Esta tela muda sozinha quando o pagamento cair.</span></div>' +
+        '<button type="button" class="btn btn--link btn--sm co-back" data-back>' + B.icon('left') + 'Voltar aos meus dados</button>';
+      B.$('[data-back]', root).addEventListener('click', function () { form(); });
+      setTimeout(function () { if (!S.closed && S.step === 'redirect') location.href = B.safeUrl(url); }, 400);
+      setTimeout(function () { var el = B.$('[data-leave]', root); if (el) el.textContent = 'Esperando o pagamento'; }, 5000);
+      watch(60 * 60000, 5000);
     }
 
     /* ---------- simulações (somente na demonstração) ---------- */
@@ -585,12 +615,14 @@
       B.$('[data-no]', box).addEventListener('click', function (e) { e.currentTarget.classList.add('is-loading'); setTimeout(function () { w.BrasaDemo.pay(S.orderId, 'rejected'); }, 500); });
     }
     function demoHosted(r) {
-      title('Mercado Pago');
-      root.innerHTML = '<div class="co-sim__note">' + B.icon('info') + '<span>Demonstração: aqui a pessoa iria para o ambiente do Mercado Pago.</span></div>' +
-        '<div class="co-bank"><div class="co-bank__top"><strong>Mercado Pago</strong><span>' + B.icon('lock') + 'Ambiente seguro</span></div>' +
-        '<p>' + B.esc(course.title) + '<br><b class="t-num">' + B.fmt.money(r.amount) + '</b> em até ' + maxInst + 'x</p>' +
-        '<button type="button" class="btn btn--primary btn--block" data-ok>Pagar com cartão (simulação)</button></div>';
-      B.$('[data-ok]', root).addEventListener('click', function (e) { e.currentTarget.classList.add('is-loading'); setTimeout(function () { w.BrasaDemo.pay(S.orderId); }, 700); });
+      var nome = byLink ? 'InfinitePay' : 'Mercado Pago', x = parcel(r.amount);
+      title(nome);
+      root.innerHTML = progress(2) + '<div class="co-sim__note">' + B.icon('info') + '<span>Demonstração: aqui a pessoa iria para a página ' + (byLink ? 'da ' : 'do ') + nome + '.</span></div>' +
+        '<div class="co-bank"><div class="co-bank__top"><strong>' + nome + '</strong><span>' + B.icon('lock') + 'Página segura</span></div>' +
+        '<p>' + B.esc(course.title) + '<br><b class="t-num">' + B.fmt.money(r.amount) + '</b>' + (x.n > 1 ? ' em até ' + x.n + 'x no cartão' : '') + '</p><div class="row" style="--gap:8px">' +
+        (byLink && hasPix ? '<button type="button" class="btn btn--primary" data-ok="pix">Pagar com Pix (simulação)</button>' : '') +
+        '<button type="button" class="btn btn--' + (byLink && hasPix ? 'ghost' : 'primary') + '" data-ok="card">Pagar com cartão (simulação)</button></div></div>';
+      B.$$('[data-ok]', root).forEach(function (b) { b.addEventListener('click', function () { b.classList.add('is-loading'); setTimeout(function () { w.BrasaDemo.pay(S.orderId, '', b.dataset.ok); }, 700); }); });
       watch(10 * 60000, 1500);
     }
 
@@ -602,7 +634,7 @@
       if (o.src === 'app') B.pixel.track('Purchase', { value: total(), currency: 'BRL', content_ids: [course.id], content_type: 'product' }, S.orderId);
       if (o.onPaid) { var go = o.onPaid(S.orderId); if (go === false) { if (ui.close) ui.close(); return; } }
       title('Tudo certo');
-      root.innerHTML = progress(3) + '<div class="empty co-done"><div class="celebrate__rune" style="font-size:4.4rem">ᚠ</div><div class="empty__title">' + (total() > 0 ? 'Pagamento confirmado' : 'Está na sua estante') + '</div>' +
+      root.innerHTML = progress(3) + '<div class="empty co-done"><div class="celebrate__rune" style="font-size:4.4rem">ᚠ</div><div class="empty__title">' + (total() > 0 ? 'Pagamento confirmado' : 'Está ' + words.kept) + '</div>' +
         '<p>' + B.esc(course.title) + (both ? ' e ' + B.esc(bump.title) : '') + (both ? ' já estão liberados.' : ' já está liberado.') + '</p></div>';
     }
 
@@ -634,7 +666,7 @@
     open: function (o) {
       o = o || {};
       var api = null;
-      var m = B.modal({ title: o.course && o.course.kind === 'game' ? 'Finalizar compra' : 'Finalizar inscrição', body: '<div class="co" id="co"></div>', onClose: function () { if (api) api.destroy(); } });
+      var m = B.modal({ title: B.kindWord(o.course) === 'curso' ? 'Finalizar inscrição' : 'Finalizar compra', body: '<div class="co" id="co"></div>', onClose: function () { if (api) api.destroy(); } });
       api = create(B.$('#co', m.el), o, {
         title: function (t) { var el = B.$('.modal__title', m.el); if (el) el.textContent = t; },
         close: function () { m.close(); }

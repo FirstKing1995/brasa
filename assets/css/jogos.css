@@ -326,15 +326,3 @@ html { background: var(--carvao); scrollbar-gutter: auto; }
   .jg *, .jg *::before, .jg *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---------- pagamento e pedido (checkout.html e obrigado.html no endereço dos jogos) ---------- */
-.ck, .ty { background: var(--carvao); }
-.ck::before, .ty::before, .ty::after, .ty .embers { display: none; }
-.ck .brand > *, .ty .brand > * { display: none; }
-.ck .brand, .ty .brand { width: 118px; height: 64px; background: url(../jogos/logo.svg) 0 50% / contain no-repeat; }
-.ck-top__safe { font: 500 1rem/1 var(--f-body); letter-spacing: 0; text-transform: none; }
-.ck-panel, .ck-sum, .ck-seal, .ck-quote, .ty-card { background: var(--carvao-2); border: 0; border-radius: 0; box-shadow: none; clip-path: var(--corte); }
-.ck-panel::before, .ck-panel::after, .ty-card::before, .ty-card::after { display: none; }
-.ck h1, .ck h2, .ty h1, .ty h2, .ck-title, .ck-price strong { font-family: var(--f-display); font-weight: 900; letter-spacing: 0; }
-.ty-sigil { filter: none; } .ty-rune { text-shadow: none; }
-.ck .btn--primary, .ty .btn--primary { min-height: 54px; border: 0; border-radius: 0; background: var(--gema); color: var(--carvao); box-shadow: none; text-shadow: none; clip-path: var(--corte-p); font: 900 1.5rem/1 var(--f-display); }
-.ck .btn--primary:hover, .ty .btn--primary:hover { background: #ffd84d; }

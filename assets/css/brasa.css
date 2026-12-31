@@ -886,6 +886,11 @@ body::before {
 .co-method:hover { border-color: var(--bronze); }
 .co-method.is-active { border-color: var(--mustard); background: rgba(226, 167, 46, .08); box-shadow: var(--glow-soft); }
 .co-method.is-active svg { color: var(--mustard); }
+/* pagamento por link: só informa, não é botão */
+.co-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-2); border: 1px solid var(--line); background: var(--ink); }
+.co-link svg { width: 24px; height: 24px; color: var(--mustard); flex: none; }
+.co-link strong { display: block; font-family: var(--f-hud); font-size: .9rem; letter-spacing: .04em; }
+.co-link small { display: block; color: var(--ash); font-size: .82rem; line-height: 1.35; }
 .co-coupon summary { cursor: pointer; color: var(--mustard); width: fit-content; }
 .co-total { display: flex; align-items: baseline; justify-content: space-between; padding-top: 12px; border-top: 1px dashed var(--line-2); }
 .co-total span { font-family: var(--f-hud); font-weight: 600; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--dust); }

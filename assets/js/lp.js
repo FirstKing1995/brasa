@@ -1,5 +1,6 @@
 /* =====================================================================
-   BRASA · lp.js — renderizador da página de vendas de cada curso.
+   BRASA · lp.js — renderizador da página de vendas de cada produto
+   (curso, jogo, sistema, app ou livro; as palavras vêm de B.words).
 
    Entrada: lp.html?c=SLUG (ação `landing` da API) ou window.__LANDING__
    (versão estática publicada no GitHub, em c/<slug>/index.html).
@@ -46,7 +47,6 @@
     v = Number(v) || 0;
     return Math.abs(v - Math.round(v)) < 0.005 ? 'R$' + NB + B.fmt.int(v) : B.fmt.money(v).replace(/\s/g, NB);
   }
-  function money(v) { return B.fmt.money(v).replace(/\s/g, NB); }
   // preço grande: símbolo pequeno, inteiro enorme, centavos só se existirem
   function bigPrice(v) {
     v = Number(v) || 0;
@@ -56,6 +56,11 @@
       (cents ? '<span class="lp-cents">,' + pad2(cents) + '</span>' : '');
   }
   function plural(n, one, many) { return Number(n) === 1 ? one : many; }
+  function W() { return B.words(S.c); }
+  function isCourse() { return B.kindWord(S.c) === 'curso'; }
+  // casa da área e página do produto na loja (o servidor manda; sem ele, o endereço da área)
+  function homeUrl() { return (S.data && clean(S.data.home_url)) || (S.c ? B.areaPage(S.c) : B.base || './'); }
+  function shopUrl() { return clean(S.data.product_url) || B.productPage(S.c); }
 
   /* ---------- dados derivados ---------- */
   function bonusList() {
@@ -76,20 +81,22 @@
     var price = Math.max(0, Number(c.price) || 0), anchor = Number(c.anchor_price) || 0;
     var methods = (c.methods && c.methods.length ? c.methods : ck.methods) || ['pix', 'card'];
     var n = Math.max(1, Number(c.max_installments || ck.max_installments) || 1);
-    var rate = Number(ck.installment_rate) || 0;
     var bon = bonusList();
     var bonusTotal = bon.reduce(function (s, b) { return s + b.value; }, 0);
-    var free = price <= 0;
-    var perceived = free ? 0 : (anchor > price ? anchor : price) + bonusTotal;
-    var card = methods.indexOf('card') > -1;
+    // assinatura: o preço é o do plano mais barato, e o botão leva ao teste grátis na página do sistema
+    var sub = c.billing === 'subscription';
+    if (sub) price = (c.plans || []).reduce(function (m, p) { var v = Number(p.monthly) || 0; return v > 0 && (!m || v < m) ? v : m; }, 0);
+    var free = !sub && price <= 0;
+    var perceived = free || sub ? 0 : (anchor > price ? anchor : price) + bonusTotal;
+    var card = methods.indexOf('card') > -1 || B.payIP(ck), par = B.parcel(!free && !sub && card ? price : 0, n, ck);
     return {
-      price: price, free: free, soon: c.status === 'coming_soon',
+      price: price, free: free, sub: sub, trial: Number(c.trial_days) || 14, soon: c.status === 'coming_soon',
+      // grátis com endereço aberto: usa na hora, sem passar pelo checkout
+      direct: free && !clean(c.checkout_url) ? clean(c.demo_url) : '',
       anchor: anchor > price ? anchor : 0,
       bonuses: bon, bonusTotal: bonusTotal, perceived: perceived,
       save: !free && perceived > price ? Math.round((1 - price / perceived) * 100) : 0,
-      pix: methods.indexOf('pix') > -1, card: card, n: n, rate: rate,
-      inst: !free && card && n > 1 ? B.installment(price, n, rate) : 0,
-      star: rate > 0 ? '*' : ''
+      pix: methods.indexOf('pix') > -1, card: card, par: par
     };
   }
 
@@ -100,19 +107,24 @@
     return { live: live, until: until, text: (!S.info.soon && (live || !until)) ? urgency : '' };
   }
 
+  // botão curto da barra e do rodapé do celular
+  function shortCta() { return S.info.sub ? 'Testar grátis' : S.info.free ? W().free : isCourse() ? 'Garantir acesso' : W().get; }
   function ctaText(kind) {
-    if (S.info.free) return 'Quero acessar grátis';
+    if (S.info.free) return W().free;
+    if (S.info.sub) return 'Começar o teste grátis';
     var lp = S.lp, t = '';
     if (kind === 'offer') t = (lp.offer || {}).cta;
     else if (kind === 'final') t = (lp.final_cta || {}).cta;
     else t = (lp.hero || {}).cta;
-    return clean(t) || clean(S.c.cta_text) || (kind === 'final' ? 'Quero entrar agora' : 'Quero começar agora');
+    return clean(t) || clean(S.c.cta_text) || W().get;
   }
 
-  // botão de compra: abre o checkout, ou vai para o checkout externo se existir
+  // botão de compra: abre o checkout, vai para o checkout externo se existir, ou para o teste grátis e o jogo aberto
   function ctaBtn(where, label, mods) {
     mods = mods || '';
     if (S.info.soon) return '<button type="button" class="btn btn--ghost lp-soon ' + mods + '" disabled>Em breve</button>';
+    if (S.info.sub) return '<a class="btn btn--primary ' + mods + '" href="' + B.esc(B.safeUrl(shopUrl())) + '" data-cta="' + where + '">' + B.esc(label) + '</a>';
+    if (S.info.direct) return '<a class="btn btn--primary ' + mods + '" href="' + B.esc(B.safeUrl(S.info.direct)) + '" target="_blank" rel="noopener" data-cta="' + where + '">' + B.esc(label) + '</a>';
     if (clean(S.c.checkout_url)) {
       return '<a class="btn btn--primary ' + mods + '" href="' + B.esc(B.safeUrl(S.c.checkout_url)) + '" target="_blank" rel="noopener" data-cta="' + where + '">' + B.esc(label) + '</a>';
     }
@@ -137,11 +149,13 @@
     var I = S.info;
     if (I.soon) return '<p class="lp-teaser"><span class="chip chip--mustard">Em breve</span></p>';
     if (I.free) return '<p class="lp-teaser"><span class="lp-teaser__now"><b>Grátis</b></span></p>';
+    if (I.sub) return '<p class="lp-teaser"><span class="lp-teaser__now">a partir de <b>' + brl(I.price) + '</b> por mês</span><span class="lp-teaser__inst">depois de ' + I.trial + ' dias grátis</span></p>';
     return '<p class="lp-teaser">' +
       (I.anchor ? '<span class="lp-teaser__was">de <s>' + brl(I.anchor) + '</s></span>' : '') +
       '<span class="lp-teaser__now">' + (I.anchor ? 'por ' : '') + '<b>' + brl(I.price) + '</b></span>' +
-      (I.inst ? '<span class="lp-teaser__inst">ou ' + I.n + 'x de ' + money(I.inst) + I.star + '</span>' : '') + '</p>';
+      (I.par.text ? '<span class="lp-teaser__inst">ou ' + I.par.text + '</span>' : '') + '</p>';
   }
+  function soonLine() { return 'Este ' + W().noun + ' ainda não está à venda.'; }
 
   function countHTML(kind) {
     var oc = offerClock();
@@ -158,9 +172,9 @@
   function barHTML() {
     var I = S.info;
     return '<header class="topbar lp-bar" id="lpBar"><div class="topbar__inner">' +
-      '<a class="brand" href="' + B.esc(B.base + 'index.html') + '" aria-label="' + B.esc(B.brand.name) + ', página inicial">' + B.brandMark() + '</a>' +
+      '<a class="brand" href="' + B.esc(homeUrl()) + '" aria-label="' + B.esc(B.brand.name) + ', página inicial">' + B.brandMark() + '</a>' +
       '<span class="grow"></span>' + countHTML('bar') +
-      (I.soon ? '<span class="chip chip--mustard">Em breve</span>' : ctaBtn('bar', I.free ? 'Acessar grátis' : 'Garantir acesso', 'btn--sm lp-bar__cta')) +
+      (I.soon ? '<span class="chip chip--mustard">Em breve</span>' : ctaBtn('bar', shortCta(), 'btn--sm lp-bar__cta')) +
       '</div></header>';
   }
 
@@ -195,14 +209,16 @@
 
   /* ---------- 3. faixa de números ---------- */
   function statsHTML() {
-    var c = S.c, st = c.stats || {}, out = [];
+    var c = S.c, st = c.stats || {}, out = [], curso = isCourse();
     function stat(ic, n, l) { return '<li class="lp-stat">' + B.icon(ic) + '<b>' + B.esc(n) + '</b><span>' + B.esc(l) + '</span></li>'; }
-    if (st.seasons) out.push(stat('layers', st.seasons, plural(st.seasons, 'temporada', 'temporadas')));
-    if (st.lessons) out.push(stat('play', st.lessons, plural(st.lessons, 'episódio', 'episódios')));
-    if (st.minutes) out.push(stat('clock', durShort(st.minutes), 'de conteúdo'));
-    if (c.kind !== 'game') out.push(stat('award', 'Incluso', 'certificado'));
-    out.push(stat('unlock', Number(c.access_days) > 0 ? c.access_days + ' dias' : 'Vitalício', 'acesso'));
-    return '<section class="lp-stats" aria-label="O curso em números"><div class="wrap wrap--mid"><ul class="lp-stats__list">' + out.join('') + '</ul></div></section>';
+    // jogo e livro não têm aula: a faixa não aparece. Sistema com aulas de configuração mostra as aulas, sem certificado
+    if (!curso && !st.lessons) return '';
+    if (curso && st.seasons) out.push(stat('layers', st.seasons, plural(st.seasons, 'temporada', 'temporadas')));
+    if (st.lessons) out.push(stat('play', st.lessons, curso ? plural(st.lessons, 'episódio', 'episódios') : plural(st.lessons, 'aula de configuração', 'aulas de configuração')));
+    if (st.minutes) out.push(stat('clock', durShort(st.minutes), curso ? 'de conteúdo' : 'de aulas'));
+    if (curso) out.push(stat('award', 'Incluso', 'certificado'));
+    if (!S.info.sub) out.push(stat('unlock', Number(c.access_days) > 0 ? c.access_days + ' dias' : 'Vitalício', 'acesso'));
+    return '<section class="lp-stats" aria-label="Resumo do ' + W().noun + '"><div class="wrap wrap--mid"><ul class="lp-stats__list">' + out.join('') + '</ul></div></section>';
   }
 
   /* ---------- 4. dores ---------- */
@@ -222,7 +238,7 @@
   function ctaRow(where) {
     var I = S.info;
     return '<div class="lp-ctarow">' + ctaBtn(where, ctaText('hero'), 'btn--lg') +
-      (I.soon ? '<p class="lp-ctarow__soon">Este curso ainda não está à venda.</p>' : teaserHTML()) + '</div>';
+      (I.soon ? '<p class="lp-ctarow__soon">' + soonLine() + '</p>' : teaserHTML()) + '</div>';
   }
 
   function promiseHTML() {
@@ -248,13 +264,13 @@
   }
 
   function seasonHTML(s, i) {
-    var lessons = s.lessons || [];
+    var lessons = s.lessons || [], curso = isCourse();
     var mins = lessons.reduce(function (t, l) { return t + (Number(l.duration_min) || 0); }, 0);
     var rel = releaseNote(s);
     return '<details class="lp-season"' + (i === 0 ? ' open' : '') + '>' +
-      '<summary><span class="lp-season__tag">Temporada ' + (s.n || i + 1) + '</span>' +
+      '<summary><span class="lp-season__tag">' + (curso ? 'Temporada ' : 'Parte ') + (s.n || i + 1) + '</span>' +
         '<span class="lp-season__title">' + B.esc(clean(s.title)) + '</span>' +
-        '<span class="lp-season__meta">' + lessons.length + ' ' + plural(lessons.length, 'episódio', 'episódios') + '<span aria-hidden="true"> · </span>' + durShort(mins) + '</span>' +
+        '<span class="lp-season__meta">' + lessons.length + ' ' + (curso ? plural(lessons.length, 'episódio', 'episódios') : plural(lessons.length, 'aula', 'aulas')) + '<span aria-hidden="true"> · </span>' + durShort(mins) + '</span>' +
         B.icon('down', 'lp-chev') + '</summary>' +
       '<div class="lp-season__body">' +
         (clean(s.description) ? '<p class="lp-season__desc">' + B.esc(clean(s.description)) + '</p>' : '') +
@@ -262,11 +278,11 @@
         '<ul class="lp-eps">' + lessons.map(function (l) {
           return '<li class="lp-ep">' +
             '<div class="lp-ep__thumb">' + B.epArt(l, l.label, S.c) + '</div>' +
-            '<div class="lp-ep__main"><span class="lp-ep__label">' + B.esc(l.label || '') + '</span>' +
+            '<div class="lp-ep__main">' + (curso ? '<span class="lp-ep__label">' + B.esc(l.label || '') + '</span>' : '') +
               '<h4 class="lp-ep__title">' + B.esc(clean(l.title)) + '</h4>' +
               (clean(l.description) ? '<p class="lp-ep__desc">' + B.esc(clean(l.description)) + '</p>' : '') + '</div>' +
             '<div class="lp-ep__side">' +
-              (l.free_preview ? '<button type="button" class="btn btn--ghost btn--sm" data-free="' + B.esc(l.id) + '">' + B.icon('play') + 'Assistir grátis</button>' : '') +
+              (l.free_preview && curso ? '<button type="button" class="btn btn--ghost btn--sm" data-free="' + B.esc(l.id) + '">' + B.icon('play') + 'Assistir grátis</button>' : '') +
               '<span class="lp-ep__dur">' + durShort(l.duration_min) + '</span></div>' +
           '</li>';
         }).join('') + '</ul></div></details>';
@@ -299,16 +315,16 @@
         col('no', 'Não é para você', no, 'x') + '</div>');
   }
 
-  /* ---------- 8. instrutor ---------- */
+  /* ---------- 8. instrutor (curso) ou quem fez (jogo, sistema, livro) ---------- */
   function instructorHTML() {
-    var ins = S.lp.instructor || {}, ci = S.c.instructor || {};
+    var ins = S.lp.instructor || {}, ci = S.c.instructor || {}, curso = isCourse(), role = curso ? 'Quem conduz' : 'Quem fez';
     var name = clean(ci.name), text = clean(ins.text) || clean(ci.bio);
-    if (!name && !text) return '';
-    var title = clean(ins.title) || (name ? 'Quem conduz: ' + name : 'Quem conduz');
+    if (!text && (!name || !curso)) return '';
+    var title = clean(ins.title) || (name ? role + ': ' + name : role);
     var sig = name && norm(title).indexOf(norm(name)) < 0;
     var photo = clean(ci.photo);
     var fig = photo
-      ? '<img src="' + B.esc(B.safeUrl(photo)) + '" alt="' + B.esc(name ? 'Foto de ' + name : 'Foto do instrutor') + '" loading="lazy" decoding="async">'
+      ? '<img src="' + B.esc(B.safeUrl(photo)) + '" alt="' + B.esc(name ? 'Foto de ' + name : curso ? 'Foto do instrutor' : 'Foto de quem fez') + '" loading="lazy" decoding="async">'
       : B.avatar({ id: S.c.id, name: name || S.c.title, avatar_color: S.c.color }, 220);
     return sec('instrutor', '',
       '<div class="lp-ins">' +
@@ -341,7 +357,7 @@
     var t = (Array.isArray(S.c.testimonials) ? S.c.testimonials : []).filter(function (x) { return x && clean(x.text) && clean(x.name); });
     if (!t.length) return '';
     return sec('depoimentos', '',
-      head('lpTestT', 'O que os alunos dizem', '') +
+      head('lpTestT', { curso: 'O que os alunos dizem', jogo: 'O que diz quem já jogou', livro: 'O que diz quem já leu' }[B.kindWord(S.c)] || 'O que diz quem já usa', '') +
       '<ul class="lp-quotes">' + t.map(function (x) {
         return '<li class="lp-quote"><blockquote><p>' + B.nl2br(clean(x.text)) + '</p></blockquote>' +
           '<div class="lp-quote__by">' + B.avatar({ id: x.name, name: x.name, avatar: clean(x.photo) }, 44) +
@@ -360,23 +376,25 @@
     if (!I.free && !I.soon && I.perceived > I.price) {
       buy += '<p class="lp-buy__was"><span>Valor total do que você leva</span> <s>' + brl(I.perceived) + '</s></p>';
     }
-    buy += '<p class="lp-buy__just">' + (I.soon ? 'valor previsto' : I.free ? 'acesso' : 'por apenas') + '</p>';
+    buy += '<p class="lp-buy__just">' + (I.soon ? 'valor previsto' : I.free ? 'acesso' : I.sub ? 'a partir de' : 'por apenas') + '</p>';
     buy += I.free
       ? '<p class="lp-buy__price"><span class="lp-int lp-int--word">Grátis</span></p>'
       : '<p class="lp-buy__price"><span class="sr-only">' + B.esc(brl(I.price)) + '</span><span aria-hidden="true">' + bigPrice(I.price) + '</span></p>';
-    if (I.inst && !I.soon) buy += '<p class="lp-buy__inst">ou ' + I.n + 'x de ' + money(I.inst) + I.star + ' no cartão</p>';
+    if (I.sub) buy += '<p class="lp-buy__inst">por mês, depois de ' + I.trial + ' dias grátis</p>';
+    if (I.par.text && !I.soon) buy += '<p class="lp-buy__inst">ou ' + I.par.full + '</p>';
     if (I.save && !I.soon) buy += '<span class="sticker lp-buy__save">Economia de ' + I.save + '%</span>';
     buy += '<div class="lp-buy__cta">' + ctaBtn('offer', ctaText('offer'), 'btn--lg btn--block') + '</div>';
-    if (I.soon) buy += '<p class="lp-buy__fine">Este curso ainda não está à venda. Volte em breve.</p>';
-    if (I.free) buy += '<p class="lp-buy__fine">Sem cartão. O acesso chega no seu e-mail.</p>';
+    if (I.soon) buy += '<p class="lp-buy__fine">' + soonLine() + ' Volte em breve.</p>';
+    if (I.free) buy += '<p class="lp-buy__fine">' + (I.direct ? 'Sem cartão e sem cadastro. Abre na hora.' : 'Sem cartão. O acesso chega no seu e-mail.') + '</p>';
+    if (I.sub && !I.soon) buy += '<p class="lp-buy__fine">O teste não pede cartão. Sem fidelidade: você cancela quando quiser.</p>';
     if (!I.free && !I.soon && (I.pix || I.card)) {
       buy += '<ul class="lp-pay">' +
         (I.pix ? '<li>' + B.icon('pix') + '<span>Pix com liberação na hora</span></li>' : '') +
-        (I.card ? '<li>' + B.icon('card') + '<span>Cartão' + (I.n > 1 ? ' em até ' + I.n + 'x' : '') + '</span></li>' : '') + '</ul>';
+        (I.card ? '<li>' + B.icon('card') + '<span>Cartão' + (I.par.n > 1 ? ' em até ' + I.par.n + 'x' : '') + '</span></li>' : '') + '</ul>';
     }
-    if (!I.free && !I.soon && days > 0) buy += '<p class="lp-buy__guar">' + B.icon('shield') + '<span>' + days + ' ' + plural(days, 'dia', 'dias') + ' de garantia</span></p>';
+    if (!I.free && !I.sub && !I.soon && days > 0) buy += '<p class="lp-buy__guar">' + B.icon('shield') + '<span>' + days + ' ' + plural(days, 'dia', 'dias') + ' de garantia</span></p>';
     if (oc.text || oc.live) buy += '<div class="lp-urgency">' + (oc.text ? '<p>' + B.esc(oc.text) + '</p>' : '') + countHTML('offer') + '</div>';
-    if (I.inst && I.rate > 0 && !I.soon) buy += '<p class="lp-buy__fine">*Parcelas com juros do cartão. O valor exato aparece no Mercado Pago.</p>';
+    if (I.par.note && !I.soon) buy += '<p class="lp-buy__fine">' + B.esc(I.par.note) + '</p>';
     buy += '</div>';
 
     return '<section class="lp-sec lp-sec--offer" id="oferta" aria-labelledby="lpOfferT"><div class="wrap wrap--mid"><div class="lp-offer hud">' +
@@ -410,7 +428,7 @@
 
   function guaranteeHTML() {
     var g = S.lp.guarantee || {}, days = Number(S.c.guarantee_days) || 0;
-    if (S.info.free || days <= 0) return '';
+    if (S.info.free || S.info.sub || days <= 0) return '';
     var title = clean(g.title) || (days + ' ' + plural(days, 'dia', 'dias') + ' de garantia');
     var text = clean(g.text) || ('Você tem ' + days + ' ' + plural(days, 'dia', 'dias') + ' para pedir o seu dinheiro de volta.');
     return sec('garantia', 'ink',
@@ -440,7 +458,7 @@
         '<h2 class="t-hero lp-final__t" id="lpFinalT">' + B.esc(title) + '</h2>' +
         (text ? '<p class="lp-final__p">' + B.esc(text) + '</p>' : '') +
         '<div class="lp-ctarow">' + ctaBtn('final', ctaText('final'), 'btn--lg') +
-          (I.soon ? '<p class="lp-ctarow__soon">Este curso ainda não está à venda.</p>' : teaserHTML()) + '</div>' +
+          (I.soon ? '<p class="lp-ctarow__soon">' + soonLine() + '</p>' : teaserHTML()) + '</div>' +
       '</div></div></section>';
   }
 
@@ -449,7 +467,7 @@
     var dg = clean((S.data.brand || {}).support_whatsapp).replace(/\D/g, '');
     if (!dg) return '';
     if (dg.length <= 11) dg = '55' + dg;
-    return 'https://wa.me/' + dg + '?text=' + encodeURIComponent('Olá! Tenho uma dúvida sobre o curso ' + clean(S.c.title) + '.');
+    return 'https://wa.me/' + dg + '?text=' + encodeURIComponent('Olá! Tenho uma dúvida sobre o ' + W().noun + ' ' + clean(S.c.title) + '.');
   }
 
   function footerHTML() {
@@ -465,13 +483,13 @@
     if (priv) legal += '<li><a href="' + B.esc(B.safeUrl(priv)) + '" target="_blank" rel="noopener">Política de privacidade</a></li>';
     return '<footer class="lp-foot"><div class="wrap wrap--mid">' +
       '<div class="lp-foot__grid">' +
-        '<div class="lp-foot__brand"><a class="brand" href="' + B.esc(B.base + 'index.html') + '">' + B.brandMark() + '</a>' +
+        '<div class="lp-foot__brand"><a class="brand" href="' + B.esc(homeUrl()) + '">' + B.brandMark() + '</a>' +
           (clean(br.tagline) ? '<p>' + B.esc(clean(br.tagline)) + '</p>' : '') + '</div>' +
         (support ? '<div><h2 class="lp-foot__h">Suporte</h2><ul class="lp-foot__list">' + support + '</ul></div>' : '') +
         (legal ? '<div><h2 class="lp-foot__h">Legal</h2><ul class="lp-foot__list">' + legal + '</ul></div>' : '') +
       '</div>' +
       '<div class="lp-foot__base">' +
-        (I.free || I.soon ? '<span></span>' : '<span class="lp-foot__secure">' + B.icon('lock') + 'Pagamento processado com segurança pelo Mercado Pago</span>') +
+        (I.free || I.soon ? '<span></span>' : '<span class="lp-foot__secure">' + B.icon('lock') + 'Pagamento processado com segurança ' + B.payBy(S.data.checkout) + '</span>') +
         '<span>© ' + new Date().getFullYear() + ' ' + B.esc(B.brand.name) + '</span>' +
       '</div></div></footer>';
   }
@@ -481,9 +499,9 @@
     var I = S.info;
     if (I.soon) return '';
     return '<div class="lp-dock" id="lpDock" aria-hidden="true"><div class="lp-dock__price">' +
-      (I.free ? '<b>Grátis</b>' : (I.anchor ? '<s>' + brl(I.anchor) + '</s>' : '') + '<b>' + brl(I.price) + '</b>' +
-        (I.inst ? '<small>ou ' + I.n + 'x de ' + money(I.inst) + I.star + '</small>' : '')) +
-      '</div>' + ctaBtn('dock', I.free ? 'Acessar grátis' : 'Garantir acesso', 'lp-dock__cta') + '</div>';
+      (I.free ? '<b>Grátis</b>' : (I.anchor && !I.sub ? '<s>' + brl(I.anchor) + '</s>' : '') + '<b>' + brl(I.price) + '</b>' +
+        (I.sub ? '<small>por mês, com ' + I.trial + ' dias grátis</small>' : I.par.text ? '<small>ou ' + I.par.text + '</small>' : '')) +
+      '</div>' + ctaBtn('dock', shortCta(), 'lp-dock__cta') + '</div>';
   }
 
   function waHTML() {
@@ -663,6 +681,8 @@
   function show(data) {
     S.data = data; S.c = data.course; S.lp = data.lp || {};
     B.brand = Object.assign({ name: B.cfg.BRAND, tagline: B.cfg.TAGLINE }, B.brand, data.brand || {});
+    if (B.casaJogos(S.c, S.preview)) return;
+    if (d.documentElement.classList.contains('jg-area')) data.brand = Object.assign({}, data.brand, B.brand);
     render();
   }
 
@@ -679,7 +699,7 @@
   }
 
   function autoCheckout() {
-    if (S.preview || S.info.soon || clean(S.c.checkout_url) || B.qs('checkout') !== '1') return;
+    if (S.preview || S.info.soon || S.info.sub || S.info.direct || clean(S.c.checkout_url) || B.qs('checkout') !== '1') return;
     setTimeout(function () { track('checkout'); openCheckout(); }, 350);
   }
 
@@ -721,14 +741,14 @@
     d.title = (gone ? 'Esta página não existe' : 'Não foi possível carregar') + ' | ' + clean(B.brand.name);
     root.className = 'lp lp--gone';
     root.innerHTML = '<main class="lp-gone"><div class="lp-gone__box hud">' +
-      '<a class="brand" href="' + B.esc(B.base + 'index.html') + '">' + B.brandMark() + '</a>' +
+      '<a class="brand" href="' + B.esc(homeUrl()) + '">' + B.brandMark() + '</a>' +
       B.sigil('sem-pagina', 'lp-gone__sigil') +
       '<p class="lp-gone__tag t-tag">' + (gone ? 'Caminho apagado' : 'Sem sinal') + '</p>' +
       '<h1 class="t-1">' + (gone ? 'Esta página não existe' : 'Não foi possível carregar esta página') + '</h1>' +
-      '<p class="lp-lead">' + (gone ? 'O endereço pode estar errado ou o curso saiu do ar.' : B.esc((e && e.message) || 'Verifique sua conexão e tente de novo.')) + '</p>' +
+      '<p class="lp-lead">' + (gone ? 'O endereço pode estar errado ou a página saiu do ar.' : B.esc((e && e.message) || 'Verifique sua conexão e tente de novo.')) + '</p>' +
       '<div class="row">' +
         (gone ? '' : '<button type="button" class="btn btn--primary btn--lg" data-retry>Tentar de novo</button>') +
-        '<a class="btn ' + (gone ? 'btn--primary' : 'btn--ghost') + ' btn--lg" href="' + B.esc(B.base + 'index.html') + '">Ver todos os cursos</a>' +
+        '<a class="btn ' + (gone ? 'btn--primary' : 'btn--ghost') + ' btn--lg" href="' + B.esc(homeUrl()) + '">Ir para o início</a>' +
       '</div></div></main>';
     var r = B.$('[data-retry]', root);
     if (r) r.addEventListener('click', function () { location.reload(); });

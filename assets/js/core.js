@@ -139,6 +139,63 @@
     return price * rate / (1 - Math.pow(1 + rate, -n));
   };
 
+  /* ---------- quem cobra ----------
+     conf = resposta do bootstrap ou do landing (pay_provider, installment_rate). Sem pay_provider vale o
+     Mercado Pago, que é o que o servidor antigo usava. */
+  B.payIP = function (conf) { return (conf || B.boot0 || {}).pay_provider === 'infinitepay'; };
+  B.payBy = function (conf) { return B.payIP(conf) ? 'pela InfinitePay' : 'pelo Mercado Pago'; };
+  // Texto das parcelas. O Mercado Pago cobra juros que a gente conhece, então dá para mostrar o valor; na InfinitePay
+  // quem calcula é a página deles (até 12x, parcela de no mínimo R$ 1,00), então aqui entra só o número de vezes.
+  // Devolve { n, text, full, star, note }; n < 2 = não tem parcela para mostrar.
+  B.parcel = function (price, n, conf) {
+    conf = conf || B.boot0 || {}; price = Number(price) || 0;
+    var ip = B.payIP(conf), rate = conf.installment_rate == null ? 0.0299 : Number(conf.installment_rate) || 0;
+    n = ip ? Math.min(12, Math.floor(price)) : Math.max(1, Number(n) || 1);
+    if (!(price > 0) || n < 2) return { n: 1, text: '', full: '', star: '', note: '' };
+    if (ip) return { n: n, text: 'em até ' + n + 'x no cartão', full: 'em até ' + n + 'x no cartão', star: '', note: 'No cartão, o valor de cada parcela aparece na página do pagamento, antes de você pagar.' };
+    var star = rate > 0 ? '*' : '', t = n + 'x de ' + B.fmt.money(B.installment(price, n, rate)) + star;
+    return { n: n, text: t, full: t + ' no cartão', star: star, note: star ? '*Parcelado com os juros do cartão. O valor de cada parcela aparece antes de você pagar.' : '' };
+  };
+
+  /* ---------- vocabulário por tipo de produto ----------
+     Curso se assiste, jogo se joga, sistema se usa, livro se lê. É a mesma tabela WORDS do logic.js;
+     ferramentas/testar-textos.js confere se as duas continuam iguais. */
+  B.WORDS = {
+    curso: { noun: 'curso', plural: 'cursos', kicker: 'Curso online', kept: 'na sua estante', open: 'Assistir agora', first: 'Criar senha e assistir', page: 'Ver o curso', use: 'assistir', get: 'Quero o curso', free: 'Assistir grátis' },
+    jogo: { noun: 'jogo', plural: 'jogos', kicker: 'Jogo', kept: 'na sua biblioteca', open: 'Jogar agora', first: 'Criar senha e jogar', page: 'Ver o jogo', use: 'jogar', get: 'Quero o jogo', free: 'Jogar grátis' },
+    sistema: { noun: 'sistema', plural: 'sistemas', kicker: 'Sistema online', kept: 'em Meus sistemas', open: 'Abrir o sistema', first: 'Criar senha e abrir', page: 'Ver o sistema', use: 'usar', get: 'Quero o sistema', free: 'Usar grátis' },
+    app: { noun: 'app', plural: 'apps', kicker: 'App', kept: 'em Meus sistemas', open: 'Abrir o app', first: 'Criar senha e abrir', page: 'Ver o app', use: 'usar', get: 'Quero o app', free: 'Usar grátis' },
+    livro: { noun: 'livro', plural: 'livros', kicker: 'Livro digital', kept: 'na sua conta', open: 'Ler agora', first: 'Criar senha e ler', page: 'Ver o livro', use: 'ler', get: 'Quero o livro', free: 'Ler grátis' }
+  };
+  var KIND_WORD = { game: 'jogo', system: 'sistema', app: 'app', book: 'livro' };
+  var KIND_PAGE = { jogo: 'jogos.html', sistema: 'apps.html', app: 'apps.html', livro: 'livros.html', curso: 'index.html' };
+  // aceita o produto ({ kind }) ou o pedido ({ course_kind })
+  B.kindWord = function (c) { return KIND_WORD[c && (c.kind || c.course_kind)] || 'curso'; };
+  B.words = function (c) { return B.WORDS[B.kindWord(c)]; };
+  // casa do tipo de produto (o _middleware leva cada página para o endereço da área)
+  B.areaPage = function (c) { return B.base + KIND_PAGE[B.kindWord(c)]; };
+  // página do produto na área dele; "mine" abre o que a pessoa já tem
+  B.productPage = function (c, mine) {
+    var k = B.kindWord(c), slug = c && (c.slug || c.course_slug);
+    if (k === 'livro' || !slug) return B.areaPage(c);
+    return B.areaPage(c) + (k === 'curso' ? '#/curso/' : mine ? '#/biblioteca/' : '#/jogo/') + encodeURIComponent(slug);
+  };
+
+  // jogo é sempre do BRASA Jogos: nome, visual e endereço da área, venha o link de onde vier.
+  // "fica" vale para a pré-visualização do ADM, que não pode mudar de endereço. true = está indo para lá
+  B.casaJogos = function (c, fica) {
+    if (!c || B.kindWord(c) !== 'jogo') return false;
+    var h = location.hostname;
+    if (!fica && /(^|\.)obrasa\.com\.br$/.test(h) && !/^jogos\./.test(h)) {
+      location.replace('https://jogos.obrasa.com.br' + location.pathname + location.search + location.hash); return true;
+    }
+    if (w.BRASA_JOGOS_ID) w.BRASA_JOGOS_ID();
+    B.marcaArea(); return false;
+  };
+  B.marcaArea = function () {
+    if (d.documentElement.classList.contains('jg-area')) B.brand = Object.assign({}, B.brand, { name: 'BRASA Jogos', tagline: 'Jogos feitos no Brasil para jogar no computador e no celular.', terms_url: '/termos', privacy_url: '/privacidade' });
+  };
+
   /* ---------- armazenamento seguro ---------- */
   var mem = {};
   function stor(kind) {
@@ -265,11 +322,12 @@
 
   /* ---------- marca (vem do backend; cache local para abrir instantâneo) ---------- */
   B.brand = Object.assign({ name: cfg.BRAND, tagline: cfg.TAGLINE }, B.store.get('brand') || {});
+  B.marcaArea();
   B.loadBrand = function () {
     return B.api('bootstrap').then(function (data) {
       B.boot0 = data;
       B.brand = Object.assign({ name: cfg.BRAND, tagline: cfg.TAGLINE }, data.brand || {});
-      B.store.set('brand', B.brand);
+      B.store.set('brand', B.brand); B.marcaArea();
       B.$$('[data-brand-name]').forEach(function (el) { el.textContent = B.brand.name; });
       return data;
     });

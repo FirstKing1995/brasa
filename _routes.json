@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/", "/index", "/index.html", "/jogos", "/jogos.html", "/apps", "/apps.html", "/livros", "/livros.html", "/blog", "/blog/*", "/lab", "/lab/*", "/robots.txt", "/sitemap.xml"],
+  "include": ["/", "/index", "/index.html", "/jogos", "/jogos.html", "/apps", "/apps.html", "/livros", "/livros.html", "/blog", "/blog/*", "/sobre", "/sobre.html", "/contato", "/contato.html", "/lab", "/lab/*", "/robots.txt", "/sitemap.xml"],
   "exclude": []
 }

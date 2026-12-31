@@ -1,9 +1,9 @@
 /* =====================================================================
    BRASA · ads.js
-   Desenha os anúncios do curso em 1080x1920 (Stories/Reels) com toda a
+   Desenha os anúncios do produto em 1080x1920 (Stories/Reels) com toda a
    informação dentro do quadrado central 1080x1080 (y 420 a 1500), para o
    mesmo arquivo servir no feed com recorte 1:1. Fora do quadrado só há
-   textura, brilho e o sigilo do curso. Também monta o .zip para baixar
+   textura, brilho e o sigilo do produto. Também monta o .zip para baixar
    (JPG + textos.csv + LEIA-ME), sem bibliotecas.
    Expõe B.ads.
    ===================================================================== */
@@ -245,11 +245,16 @@
   function bLabel(ctx, text, color) {
     return { h: 44, draw: function (y) { font(ctx, F.hud, 28, 700, 6); ctx.fillStyle = color; ctx.fillText(upper(text), X0, y + 32); } };
   }
+  // assinatura: a oferta é o teste grátis, com a mensalidade do plano mais barato embaixo
+  function monthly(c) {
+    var l = c.plans; try { if (typeof l === 'string') l = JSON.parse(l || '[]'); } catch (e) { l = []; }
+    return (l || []).reduce(function (m, p) { var v = Number(p && p.monthly) || 0; return v > 0 && (!m || v < m) ? v : m; }, 0);
+  }
   function bOffer(ctx, cx) {
-    var c = cx.course, free = cx.free, n = Math.max(1, Number(c.max_installments) || 12);
+    var c = cx.course, sub = c.billing === 'subscription', free = cx.free, par = B.parcel(free ? 0 : c.price, c.max_installments || 12, cx.pay), mes = sub ? monthly(c) : 0;
     var anchor = !free && c.anchor_price > c.price ? 'DE ' + money(c.anchor_price) : '';
     var big = free ? 'GRÁTIS' : money(c.price).replace(/,00$/, '');
-    var inst = !free && n > 1 ? 'ou ' + n + 'x de ' + money(B.installment(c.price, n, cx.rate)) : (free ? 'Acesso liberado na hora' : 'à vista no Pix');
+    var inst = sub ? 'por ' + (Number(c.trial_days) || 14) + ' dias, sem cartão' + (mes ? '. Depois, ' + money(mes) + ' por mês' : '') : free ? 'Acesso liberado na hora' : par.text ? 'ou ' + par.text.replace('*', '') : 'à vista no Pix';
     return { h: (anchor ? 56 : 0) + 210 + 74, draw: function (y) {
       if (anchor) {
         font(ctx, F.hud, 38, 600, 3); ctx.fillStyle = C.dust; ctx.fillText(anchor, X0, y + 40);
@@ -297,7 +302,8 @@
   }
 
   function layoutBlocks(ctx, cx, room) {
-    var a = cx.ad, L = a.layout, sub = function (o) { return bText(ctx, a.sub, Object.assign({ size: 38, max: 3 }, o || {})); };
+    // os números de temporadas e aulas só existem em curso
+    var a = cx.ad, L = a.layout === 'stats' && B.kindWord(cx.course) !== 'curso' ? 'statement' : a.layout, sub = function (o) { return bText(ctx, a.sub, Object.assign({ size: 38, max: 3 }, o || {})); };
     switch (L) {
       case 'pain': return [bKicker(ctx, cx), bHook(ctx, cx, { indent: true, big: 132, small: 64, maxH: room - 300, lines: 5 }), sub()];
       case 'list': return [bHook(ctx, cx, { big: 120, small: 64, maxH: 240, lines: 2 }), bBullets(ctx, cx, a.bullets)];
@@ -322,7 +328,7 @@
     opts = opts || {};
     canvas.width = W; canvas.height = H;
     var ctx = canvas.getContext('2d');
-    var cx = { ad: ad, course: course, pal: art.pal, brand: opts.brand || B.brand.name || 'BRASA', rate: opts.rate || 0.0299, free: !(Number(course.price) > 0) };
+    var cx = { ad: ad, course: course, pal: art.pal, brand: opts.brand || B.brand.name || 'BRASA', pay: opts.pay || B.boot0 || {}, free: !(Number(course.price) > 0) };
     background(ctx, cx, art);
     header(ctx, cx, art);
     var top = SAFE.y + 170, bottom = footer(ctx, cx) - 44, room = bottom - top;
@@ -403,7 +409,7 @@
     var run = function (o) { return renderAll(ads, course, o); };
     // imagem enviada de outro domínio pode bloquear a exportação: refaz sem a foto
     return run(opts).catch(function () { return run(Object.assign({}, opts, { photo: false })); }).then(function (list) {
-      var dir = 'anuncios-' + (course.slug || 'curso') + '/', files = [];
+      var dir = 'anuncios-' + (course.slug || 'produto') + '/', files = [];
       var jobs = list.map(function (it, i) {
         var base = fileBase(it.ad, i);
         var main = it.blob.arrayBuffer().then(function (buf) { files.push({ name: dir + 'stories-1080x1920/' + base + '.jpg', data: new Uint8Array(buf), i: i, k: 0 }); });

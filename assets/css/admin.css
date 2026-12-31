@@ -570,3 +570,5 @@
 .logs__msg { max-width: 560px; overflow-wrap: anywhere; }
 .logs__data { max-width: 560px; overflow-wrap: anywhere; margin-top: 2px; }
 
+/* passos numerados dentro de uma janela (reembolso na InfinitePay) */
+.steps-ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
