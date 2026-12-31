@@ -88,7 +88,7 @@
         (p.tipo === 'feed' && p.status !== 'publicado' && p.imagem_url && d.instagram ? '<button class="btn peq" data-p="agora" data-id="' + p.id + '">' + ic('enviar') + ' Publicar agora</button>' : '') +
         (p.permalink ? '<a class="btn peq" href="' + esc(p.permalink) + '" target="_blank" rel="noopener">' + ic('externo') + ' Ver no Instagram</a>' : '') +
         (p.status !== 'publicado' ? '<button class="btn peq fantasma perigo" data-p="descartar" data-id="' + p.id + '" aria-label="Descartar">' + ic('lixo') + '</button>' : '') + '</div></div>';
-    }).join('') + '</div>' : '<div class="card"><div class="vazio">' + ic('calendario') + '<h3>Nenhum post ' + (filtro === 'publicados' ? 'publicado' : 'na fila') + '</h3><p>Clique em <b>Montar a semana</b>: a equipe de Marketing usa os cursos, os depoimentos autorizados e o que os clientes contam nas conversas para montar os posts.</p></div></div>';
+    }).join('') + '</div>' : '<div class="card"><div class="vazio">' + ic('calendario') + '<h3>Nenhum post ' + (filtro === 'publicados' ? 'publicado' : 'na fila') + '</h3><p>Clique em <b>Montar a semana</b>: a equipe de Marketing usa os produtos, os depoimentos autorizados e o que os clientes contam nas conversas para montar os posts.</p></div></div>';
     h += '<h3 style="margin:22px 0 10px">Planos e roteiros</h3>' + (d.documentos.length ? '<div class="lista-cards">' + d.documentos.map(function (x) {
       return '<button class="card item-card" style="text-align:left;cursor:pointer;width:100%" data-doc="' + x.id + '">' + ic('nota') + '<div class="meio"><h3>' + esc(x.titulo) + '</h3><span class="small muted">' + C.fmtData(x.criado_em) + ' · ' + esc(x.conteudo.replace(/\s+/g, ' ').slice(0, 110)) + '…</span></div></button>';
     }).join('') + '</div>' : '<p class="muted small">Campanhas, roteiros de live e sugestões de perfil aparecem aqui.</p>');
@@ -123,7 +123,7 @@
       titulo: 'Montar o calendário da semana',
       corpo: '<div class="campo"><label>Começa em</label><input class="inp" type="date" id="cl-de" value="' + C.isoLocal(seg).slice(0, 10) + '"></div>' +
         '<div class="campo"><label>Quantos posts</label><input class="inp" type="number" id="cl-qtd" min="1" max="14" value="' + esc(dados.config.MKT_POSTS_SEMANA || 5) + '"></div>' +
-        '<div class="campo"><label>Foco da semana (opcional)</label><textarea class="inp" id="cl-foco" rows="2" placeholder="Ex.: lançamento do curso X, aquecer a lista de espera, mostrar resultados de alunos"></textarea></div>',
+        '<div class="campo"><label>Foco da semana (opcional)</label><textarea class="inp" id="cl-foco" rows="2" placeholder="Ex.: estreia do produto X, aquecer a lista de espera, mostrar resultados de clientes"></textarea></div>',
       pe: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="cl-ok">' + ic('calendario') + ' Pedir ao Marketing</button>',
       aoAbrir: function (el) {
         el.querySelector('#cl-ok').onclick = function () {
@@ -134,7 +134,7 @@
   }
   function pedir(tipo) {
     var cursos = (dados.cursos || []).map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
-    var corpo = tipo === 'campanha' ? '<div class="campo"><label>Curso</label><select class="inp" id="pd-curso"><option value="">Todo o BRASA</option>' + cursos + '</select></div><div class="campo"><label>Objetivo</label><input class="inp" id="pd-obj" value="vendas"></div><div class="campo"><label>Verba</label><input class="inp" id="pd-verba" placeholder="Ex.: R$ 30 por dia"></div>'
+    var corpo = tipo === 'campanha' ? '<div class="campo"><label>Produto</label><select class="inp" id="pd-curso"><option value="">Todo o BRASA</option>' + cursos + '</select></div><div class="campo"><label>Objetivo</label><input class="inp" id="pd-obj" value="vendas"></div><div class="campo"><label>Verba</label><input class="inp" id="pd-verba" placeholder="Ex.: R$ 30 por dia"></div>'
       : tipo === 'live' ? '<div class="campo"><label>Tema da live</label><input class="inp" id="pd-tema"></div><div class="campo"><label>Data (opcional)</label><input class="inp" id="pd-data" type="date"></div>'
         : '<p style="margin:0">O Marketing sugere bio, nome, link, destaques e os primeiros posts fixos. A mudança no perfil você faz no aplicativo do Instagram.</p>';
     C.modal({
@@ -167,7 +167,7 @@
         '<p class="small muted" style="margin:0">Feed sai sozinho no Instagram. Carrossel, reels e stories viram lembrete com o roteiro para você postar pelo celular.</p></div>' +
         '<div><div class="grade" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="campo"><label>Tipo</label><select class="inp" id="ed-tipo">' + Object.keys(TIPOS).map(function (k) { return '<option value="' + k + '"' + (p.tipo === k ? ' selected' : '') + '>' + TIPOS[k] + '</option>'; }).join('') + '</select></div>' +
         '<div class="campo"><label>Dia e hora</label><input class="inp" type="datetime-local" id="ed-quando" value="' + esc(String(p.agendar_em || '').slice(0, 16)) + '"></div></div>' +
-        '<div class="campo"><label>Curso</label><select class="inp" id="ed-curso"><option value="">Nenhum</option>' + cursos + '</select></div>' +
+        '<div class="campo"><label>Produto</label><select class="inp" id="ed-curso"><option value="">Nenhum</option>' + cursos + '</select></div>' +
         '<div class="campo"><label>Nome interno</label><input class="inp" id="ed-tit" value="' + esc(p.titulo || '') + '"></div>' +
         '<div class="campo"><label>Texto grande da arte</label><input class="inp" id="ed-at" maxlength="120" value="' + esc(p.arte_titulo || '') + '"></div>' +
         '<div class="campo"><label>Frase de apoio da arte</label><input class="inp" id="ed-ax" maxlength="240" value="' + esc(p.arte_texto || '') + '"></div>' +

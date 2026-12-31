@@ -5,7 +5,7 @@
                         [&nome=NOME] [&oferta=CODIGO] [&banner=ID] [&bump=1]
 
    Usada nos links de checkout dos afiliados, nas condições especiais dos
-   vendedores, nos e-mails de recuperação e no link de checkout do curso.
+   vendedores, nos e-mails de recuperação e no link de checkout do produto.
    À esquerda o pagamento; à direita o resumo, a garantia e os depoimentos.
    ===================================================================== */
 (function (w, d) {
@@ -19,31 +19,33 @@
   function qp(k) { var v = B.qs(k); return v && v !== 'null' && v !== 'undefined' ? clean(v) : ''; }
 
   /* ---------- pedaços ---------- */
+  function homeUrl() { return clean((S.data || {}).home_url) || (S.c ? B.areaPage(S.c) : B.base || './'); }
   function top() {
-    return '<header class="ck-top"><a class="brand" href="' + B.esc(B.base + 'index.html') + '">' + B.brandMark() + '</a>' +
+    return '<header class="ck-top"><a class="brand" href="' + B.esc(homeUrl()) + '">' + B.brandMark() + '</a>' +
       '<span class="ck-top__safe">' + B.icon('lock') + 'Pagamento seguro</span></header>';
   }
 
   function includes(c) {
-    var st = c.stats || {}, out = [];
+    var st = c.stats || {}, out = [], w1 = B.words(c), curso = B.kindWord(c) === 'curso';
     var parts = [];
-    if (st.seasons > 1) parts.push(B.fmt.plural(st.seasons, 'temporada', 'temporadas'));
-    if (st.lessons) parts.push(B.fmt.plural(st.lessons, 'aula', 'aulas'));
-    if (st.minutes >= 30) parts.push(B.fmt.dur(st.minutes) + ' de conteúdo');
+    if (curso && st.seasons > 1) parts.push(B.fmt.plural(st.seasons, 'temporada', 'temporadas'));
+    if (st.lessons) parts.push(curso ? B.fmt.plural(st.lessons, 'aula', 'aulas') : B.fmt.plural(st.lessons, 'aula de configuração', 'aulas de configuração'));
+    if (st.minutes >= 30) parts.push(B.fmt.dur(st.minutes) + (curso ? ' de conteúdo' : ' de aulas'));
     if (parts.length) out.push(parts.join(' · '));
-    out.push(c.access_days > 0 ? 'Acesso por ' + B.fmt.plural(c.access_days, 'dia', 'dias') : 'Acesso vitalício, no seu ritmo');
+    out.push(c.access_days > 0 ? 'Acesso por ' + B.fmt.plural(c.access_days, 'dia', 'dias') : curso ? 'Acesso vitalício, no seu ritmo' : 'Pagamento único, sem mensalidade');
     (c.bonuses || []).slice(0, 3).forEach(function (b) { out.push('Bônus: ' + b.title); });
     (c.benefits || []).slice(0, Math.max(0, 5 - out.length)).forEach(function (b) { out.push(b); });
-    out.push('Certificado ao concluir');
+    out.push(curso ? 'Certificado ao concluir' : 'Fica guardado ' + w1.kept + ', na sua conta BRASA');
     return '<ul class="ck-inc">' + out.map(function (t) { return '<li>' + B.icon('check') + '<span>' + B.esc(t) + '</span></li>'; }).join('') + '</ul>';
   }
 
   function priceHtml(c, data) {
     var offer = data.offer, price = offer ? offer.price : c.price, anchor = offer ? c.price : c.anchor_price;
-    var ck = data.checkout || {}, n = Number(c.max_installments || ck.max_installments || 12);
+    var ck = data.checkout || {}, card = B.payIP(ck) || (c.methods || ['pix', 'card']).indexOf('card') > -1;
+    var x = B.parcel(card ? price : 0, c.max_installments || ck.max_installments || 12, ck);
     return '<div class="ck-price">' + (anchor > price ? '<s class="t-num">' + B.fmt.money(anchor) + '</s>' : '') +
       '<strong class="t-num">' + (price > 0 ? B.fmt.money(price) : 'Grátis') + '</strong>' +
-      (price > 0 && n > 1 && (c.methods || ['pix', 'card']).indexOf('card') > -1 ? '<small class="t-num">ou ' + n + 'x de ' + B.fmt.money(B.installment(price, n, ck.installment_rate)) + '</small>' : '') + '</div>';
+      (x.text ? '<small class="t-num">ou ' + x.text + '</small>' : '') + '</div>';
   }
 
   function summary(c, data) {
@@ -61,11 +63,11 @@
     var h = '';
     if (c.guarantee_days > 0) {
       h += '<div class="ck-seal"><div class="ck-seal__badge"><b class="t-num">' + c.guarantee_days + '</b><span>dias</span></div>' +
-        '<div class="min0"><strong>Garantia incondicional</strong><p>Entre, assista e teste. Se em ' + B.fmt.plural(c.guarantee_days, 'dia', 'dias') + ' não for para você, devolvemos 100% do valor. Sem perguntas.</p></div></div>';
+        '<div class="min0"><strong>Garantia incondicional</strong><p>' + ({ curso: 'Entre, assista e teste.', jogo: 'Jogue à vontade.', livro: 'Leia no seu ritmo.' }[B.kindWord(c)] || 'Use no seu dia a dia.') + ' Se em ' + B.fmt.plural(c.guarantee_days, 'dia', 'dias') + ' não for para você, devolvemos 100% do valor. Sem perguntas.</p></div></div>';
     }
     var t = (c.testimonials || []).filter(function (x) { return x && x.text; }).slice(0, 2);
     if (t.length) {
-      h += '<div class="ck-proof"><div class="t-hud t-faint">Quem já entrou</div>' + t.map(function (x) {
+      h += '<div class="ck-proof"><div class="t-hud t-faint">' + ({ curso: 'Quem já entrou', jogo: 'Quem já jogou', livro: 'Quem já leu' }[B.kindWord(c)] || 'Quem já usa') + '</div>' + t.map(function (x) {
         return '<figure class="ck-quote"><blockquote>' + B.esc(x.text) + '</blockquote><figcaption>' + B.avatar({ name: x.name, avatar: x.photo }, 30) +
           '<span class="min0"><b>' + B.esc(x.name || '') + '</b>' + (x.role ? '<small>' + B.esc(x.role) + '</small>' : '') + '</span></figcaption></figure>';
       }).join('') + '</div>';
@@ -83,7 +85,7 @@
     var links = [];
     if (br.terms_url) links.push('<a href="' + B.esc(B.safeUrl(br.terms_url)) + '" target="_blank" rel="noopener">Termos de uso</a>');
     if (br.privacy_url) links.push('<a href="' + B.esc(B.safeUrl(br.privacy_url)) + '" target="_blank" rel="noopener">Privacidade</a>');
-    return '<footer class="ck-foot"><span>' + B.icon('lock') + 'Pagamentos processados pelo Mercado Pago. Seus dados de cartão não passam pelos nossos servidores.</span>' +
+    return '<footer class="ck-foot"><span>' + B.icon('lock') + 'Pagamentos processados ' + B.payBy(data.checkout) + '. Seus dados de cartão não passam pelos nossos servidores.</span>' +
       '<span>© ' + new Date().getFullYear() + ' ' + B.esc(B.brand.name) + (links.length ? ' · ' + links.join(' · ') : '') + '</span></footer>';
   }
 
@@ -96,7 +98,7 @@
     var soon = c.status !== 'published';
     var notice = '';
     if (data.offer_error) notice = '<div class="ck-notice">' + B.icon('info') + '<span>' + B.esc(data.offer_error) + ' Você ainda pode garantir pelo preço normal abaixo.</span></div>';
-    if (soon) notice = '<div class="ck-notice">' + B.icon('clock') + '<span>As vendas deste curso ainda não abriram. <a href="' + B.esc(B.base + 'lp.html?c=' + encodeURIComponent(c.slug)) + '">Veja a página do curso</a> e entre na lista de espera.</span></div>';
+    if (soon) notice = '<div class="ck-notice">' + B.icon('clock') + '<span>As vendas deste ' + B.words(c).noun + ' ainda não abriram. <a href="' + B.esc(clean(data.product_url) || B.productPage(c)) + '">Veja a página do ' + B.words(c).noun + '</a> e entre na lista de espera.</span></div>';
     root.className = 'ck';
     root.innerHTML = top() + notice +
       '<main class="ck-main">' +
@@ -137,9 +139,9 @@
     root.className = 'ck';
     root.innerHTML = top() + '<main class="ck-gone"><div class="ck-panel hud">' + B.sigil('checkout', 'ck-gone__sigil') +
       '<h1 class="t-1">' + (gone ? 'Este checkout não existe' : 'Não foi possível carregar') + '</h1>' +
-      '<p>' + (gone ? 'O link pode estar incompleto ou o curso saiu do ar.' : B.esc((e && e.message) || 'Verifique sua conexão e tente de novo.')) + '</p>' +
+      '<p>' + (gone ? 'O link pode estar incompleto ou a página saiu do ar.' : B.esc((e && e.message) || 'Verifique sua conexão e tente de novo.')) + '</p>' +
       '<div class="row">' + (gone ? '' : '<button type="button" class="btn btn--primary" data-retry>Tentar de novo</button>') +
-      '<a class="btn ' + (gone ? 'btn--primary' : 'btn--ghost') + '" href="' + B.esc(B.base + 'index.html') + '">Ver todos os cursos</a></div></div></main>';
+      '<a class="btn ' + (gone ? 'btn--primary' : 'btn--ghost') + '" href="' + B.esc(homeUrl()) + '">Ir para o início</a></div></div></main>';
     var r = B.$('[data-retry]', root);
     if (r) r.addEventListener('click', function () { location.reload(); });
   }
@@ -158,6 +160,8 @@
       // o pixel entra antes do checkout para o InitiateCheckout não se perder
       B.pixel.init(data.pixel_ids || []);
       B.pixel.track('PageView');
+      // sistema por assinatura não tem checkout: a página dele começa o teste grátis e cobra o plano
+      if (data.course.billing === 'subscription') { location.replace(clean(data.product_url) || B.productPage(data.course)); return; }
       render(data);
       var utm = B.attr.utm();
       B.beacon('track', { type: 'checkout', slug: data.course.slug, aff: S.ref || B.attr.ref(), sid: B.attr.sid(), utm_source: utm.source || '', utm_campaign: utm.campaign || '', ref_url: d.referrer || '' });

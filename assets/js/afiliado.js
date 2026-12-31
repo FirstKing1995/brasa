@@ -311,7 +311,7 @@
      ENTRADA: entrar, quero ser afiliado, esqueci a senha, ativar conta
      =============================================================== */
   var PERKS = [
-    ['percent', 'Comissão em cada curso', 'Você ganha uma parte de cada venda feita pelo seu link.'],
+    ['percent', 'Comissão em cada venda', 'Você ganha uma parte do que for comprado pelo seu link.'],
     ['link', 'Links rastreados', 'Cliques e vendas ficam registrados no seu nome.'],
     ['chart', 'Painel em tempo real', 'Veja cliques, vendas e ranking sem esperar relatório.'],
     ['pix', 'Pagamento via Pix', 'A comissão libera depois da garantia e cai na sua chave.']
@@ -374,7 +374,7 @@
       '<div class="wrap aff-auth__grid">' +
         '<div class="brand aff-auth__brand">' + B.brandMark() + '</div>' +
         '<div class="aff-auth__pitch">' +
-          '<h1 class="aff-auth__h t-hero">Indique os cursos. Receba no Pix.</h1>' +
+          '<h1 class="aff-auth__h t-hero">Indique o Brasa. Receba no Pix.</h1>' +
           '<p class="t-lead aff-auth__lead">Copie seu link, acompanhe cada clique e cada venda em tempo real e receba a comissão direto na sua chave Pix.</p>' +
         '</div>' +
         '<section class="panel hud aff-auth__card" aria-label="Acesso ao painel" data-auth-card></section>' +
@@ -699,10 +699,10 @@
   function startHtml(h) {
     if ((h.affiliations || []).length) return '';
     return '<section class="panel hud aff-start" aria-labelledby="h-start">' +
-      '<div class="aff-start__txt"><h2 class="t-2" id="h-start">Comece escolhendo um curso</h2>' +
+      '<div class="aff-start__txt"><h2 class="t-2" id="h-start">Comece escolhendo um produto</h2>' +
       '<p class="t-muted">Em poucos minutos o seu link está pronto para divulgar.</p></div>' +
       '<ol class="aff-steps">' +
-        '<li><b>1</b><span>Peça a afiliação a um curso em Produtos.</span></li>' +
+        '<li><b>1</b><span>Em Produtos, peça a afiliação ao que você quer indicar.</span></li>' +
         '<li><b>2</b><span>Copie seu link em Links.</span></li>' +
         '<li><b>3</b><span>Divulgue e acompanhe os resultados aqui.</span></li>' +
       '</ol>' +
@@ -751,7 +751,7 @@
           '<p class="aff-bc__note">Pago via Pix.</p>' +
         '</article>' +
       '</div>' +
-      '<p class="aff-note">' + ic('info') + '<span>A comissão libera depois do prazo de garantia do curso e é paga via Pix na chave cadastrada' +
+      '<p class="aff-note">' + ic('info') + '<span>A comissão libera depois do prazo de garantia da compra e é paga via Pix na chave cadastrada' +
         (key ? ': <strong class="aff-break">' + E(key) + '</strong>. <a href="#/perfil">Alterar chave</a>' : '. <a href="#/perfil">Cadastrar chave Pix</a>') + '</span></p>' +
     '</section>';
   }
@@ -883,7 +883,7 @@
     return '<section aria-labelledby="h-affs">' +
       '<div class="aff-h-row"><h2 class="aff-h" id="h-affs">Suas afiliações</h2><a class="aff-more" href="#/produtos">Ver produtos</a></div>' +
       (list.length ? '<div class="aff-grid">' + list.map(affCard).join('') + '</div>'
-        : '<div class="panel aff-soft">' + emptyBlock('Nenhuma afiliação ainda', 'Você ainda não se afiliou a nenhum curso. Veja os produtos.', '<a class="btn btn--primary" href="#/produtos">Ver produtos</a>', 'afiliacoes') + '</div>') +
+        : '<div class="panel aff-soft">' + emptyBlock('Nenhuma afiliação ainda', 'Você ainda não se afiliou a nenhum produto. Veja quais aceitam.', '<a class="btn btn--primary" href="#/produtos">Ver produtos</a>', 'afiliacoes') + '</div>') +
     '</section>';
   }
 
@@ -908,7 +908,7 @@
      PRODUTOS (/produtos)
      =============================================================== */
   var LINK_KINDS = [
-    ['lp', 'Página de vendas', 'Use na bio, nos posts e nos comentários. Explica o curso e leva a pessoa até a compra.'],
+    ['lp', 'Página de vendas', 'Use na bio, nos posts e nos comentários. Explica o produto e leva a pessoa até a compra.'],
     ['checkout', 'Checkout direto', 'Abre direto no pagamento. Ideal para stories e conversas com quem já está decidido.'],
     ['static', 'Página estática', 'Versão leve da página de vendas, que abre mais rápido. Boa para anúncios.']
   ];
@@ -949,7 +949,7 @@
     var body = B.$('#mk-body');
     if (!body) return;
     if (!S.market.length) {
-      body.innerHTML = '<div class="panel aff-soft">' + emptyBlock('Nenhum curso aceita afiliados agora', 'Quando o produtor abrir novos cursos para afiliação, eles aparecem aqui.', '', 'produtos') + '</div>';
+      body.innerHTML = '<div class="panel aff-soft">' + emptyBlock('Nenhum produto aceita afiliados agora', 'Quando o Brasa abrir novos produtos para afiliação, eles aparecem aqui.', '', 'produtos') + '</div>';
       return;
     }
     body.innerHTML = '<div class="aff-grid aff-mk">' + S.market.map(mkCard).join('') + '</div>';
@@ -979,7 +979,7 @@
           '<span class="aff-earn__lbl">Você ganha</span>' +
           '<span class="aff-earn__val">' + money(c.est_commission) + '</span>' +
           '<span class="aff-earn__per">por venda</span>' +
-          '<span class="aff-earn__pct">' + E(B.fmt.pct(c.commission_pct)) + ' do valor do curso</span>' +
+          '<span class="aff-earn__pct">' + E(B.fmt.pct(c.commission_pct)) + ' do valor da venda</span>' +
         '</div>' +
         '<div class="aff-mk__tags">' +
           '<span class="chip" title="Se a pessoa comprar em até ' + E(B.fmt.int(c.cookie_days)) + ' dias depois de clicar no seu link, a venda é sua.">' + ic('clock') + 'Cookie de ' + E(B.fmt.plural(c.cookie_days, 'dia', 'dias')) + '</span>' +
@@ -1065,7 +1065,7 @@
     S.linkAffs = ok;
     if (!ok.length) {
       body.innerHTML = '<div class="panel aff-soft">' + emptyBlock('Você ainda não tem links',
-        wait.length ? 'Seu pedido está aguardando aprovação. Quando o produtor aprovar, o link aparece aqui.' : 'Peça afiliação a um curso para receber o seu link.',
+        wait.length ? 'Seu pedido está aguardando aprovação. Assim que for aprovado, o link aparece aqui.' : 'Peça afiliação a um produto para receber o seu link.',
         '<a class="btn btn--primary" href="#/produtos">Ver produtos</a>', 'links') + '</div>';
       return;
     }
@@ -1234,8 +1234,8 @@
     view.innerHTML = '<div class="aff-page">' +
       pageHead('ᚱ', 'Vendas', 'Cada venda feita pelo seu link e o status da comissão.') +
       '<div class="aff-filters">' + periodSeg() +
-        '<div class="field aff-filters__course"><label class="sr-only" for="sf-course">Curso</label>' +
-        '<select class="select" id="sf-course" data-live="sf-course"><option value="">Todos os cursos</option></select></div>' +
+        '<div class="field aff-filters__course"><label class="sr-only" for="sf-course">Produto</label>' +
+        '<select class="select" id="sf-course" data-live="sf-course"><option value="">Todos os produtos</option></select></div>' +
       '</div><div id="sl-body" aria-live="polite">' + salesSkel() + '</div></div>';
     getHome(false).then(function (h) {
       var sel = alive() && B.$('#sf-course');
@@ -1337,11 +1337,11 @@
     var list;
     if (!rows.length) {
       list = '<div class="panel aff-soft">' + emptyBlock('Nenhuma venda neste filtro',
-        S.sf.period || S.sf.course ? 'Tente um período maior ou outro curso. Também vale divulgar mais o seu link.' : 'Quando alguém comprar pelo seu link, a venda aparece aqui.',
+        S.sf.period || S.sf.course ? 'Tente um período maior ou outro produto. Também vale divulgar mais o seu link.' : 'Quando alguém comprar pelo seu link, a venda aparece aqui.',
         '<a class="btn btn--primary" href="#/links">Copiar meus links</a>', 'vendas') + '</div>';
     } else {
       list = '<div class="table-wrap aff-tbl hide-sm"><table class="table"><caption class="sr-only">Vendas feitas pelo seu link</caption>' +
-        '<thead><tr><th scope="col">Data</th><th scope="col">Curso</th><th scope="col">Comprador</th><th scope="col" class="num">Valor</th><th scope="col" class="num">Comissão</th><th scope="col">Status da comissão</th></tr></thead>' +
+        '<thead><tr><th scope="col">Data</th><th scope="col">Produto</th><th scope="col">Comprador</th><th scope="col" class="num">Valor</th><th scope="col" class="num">Comissão</th><th scope="col">Status da comissão</th></tr></thead>' +
         '<tbody>' + shown.map(saleRow).join('') + '</tbody></table></div>' +
         '<ul class="aff-sl show-sm">' + shown.map(saleCard).join('') + '</ul>' +
         (rows.length > shown.length

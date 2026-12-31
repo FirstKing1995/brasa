@@ -18,9 +18,9 @@
     email_aberto: ['Abriu um e-mail', 'Quando o contato abre um e-mail (de campanha ou de automação)'],
     email_clicou: ['Clicou num e-mail', 'Quando o contato clica num link de e-mail'],
     visitou: ['Visitou o site', 'Quando um contato conhecido visita uma página do seu site'],
-    cobranca_vencendo: ['Cobrança perto de vencer', 'Alguns dias antes do vencimento de uma parcela (dias em Integrações > Mercado Pago)'],
+    cobranca_vencendo: ['Cobrança perto de vencer', 'Alguns dias antes do vencimento de uma parcela (dias em Integrações > InfinitePay)'],
     cobranca_atrasada: ['Cobrança atrasada', 'No dia seguinte ao vencimento de uma parcela não paga'],
-    pagamento: ['Pagamento recebido', 'Quando uma cobrança é paga (manual ou pelo Mercado Pago)'],
+    pagamento: ['Pagamento recebido', 'Quando uma cobrança é paga (marcada à mão ou pelo link de pagamento)'],
     reembolso: ['Reembolso', 'Quando um pagamento é reembolsado'],
     manual: ['Manual', 'Só quando alguém inicia (na ficha, em massa ou por outra automação)']
   };
@@ -50,6 +50,9 @@
 
   var EVENTOS = { cadastro: 'BRASA: cadastro grátis', pix_expirado: 'BRASA: Pix vencido', aluno_parado: 'BRASA: aluno parado', curso_concluido: 'BRASA: concluiu um curso', lista_espera: 'BRASA: estreia (lista de espera)', compra_aprovada: 'Compra aprovada', carrinho_abandonado: 'Carrinho abandonado', boleto_gerado: 'Boleto gerado', pix_gerado: 'Pix gerado', reembolso: 'Reembolso ou chargeback', cancelado: 'Cancelamento', recusado: 'Pagamento recusado' };
 
+  // cada produto do BRASA tem a sua língua: mensagem de aula só serve para curso
+  var TIPOS_PRODUTO = { curso: 'curso', jogo: 'jogo', app: 'aplicativo', sistema: 'sistema', livro: 'livro' };
+
   var MODELOS = [
     { id: 'brasa-carrinho', nome: 'BRASA: recuperar carrinho e Pix', desc: 'Checkout abandonado ou Pix vencido no BRASA: lembra no WhatsApp com o link do checkout', a: { nome: 'BRASA: recuperar carrinho e Pix', gatilho: { tipo: 'evento', evento: 'carrinho_abandonado' }, uma_vez: 'NAO', passos: [
       { tipo: 'esperar', valor: 15, unidade: 'minutos' },
@@ -64,9 +67,9 @@
       { tipo: 'mensagem', texto: 'Parabéns, {primeiro_nome}! Você concluiu mais um curso na {marca}. O próximo passo natural é {curso}: {link_curso}' },
       { tipo: 'tag', acao: 'add', tag: 'Lead quente' },
       { tipo: 'tarefa', titulo: 'Oferecer {curso} para {nome}', prazo_horas: 24 }] } },
-    { id: 'brasa-estreia', nome: 'BRASA: estreia para a lista de espera', desc: 'Curso estreou: avisa quem tocou em Avise-me', a: { nome: 'BRASA: estreia', gatilho: { tipo: 'evento', evento: 'lista_espera' }, uma_vez: 'NAO', passos: [
+    { id: 'brasa-estreia', nome: 'BRASA: estreia para a lista de espera', desc: 'O produto estreou: avisa quem tocou em Avise-me', a: { nome: 'BRASA: estreia', gatilho: { tipo: 'evento', evento: 'lista_espera' }, uma_vez: 'NAO', passos: [
       { tipo: 'mensagem', texto: '{primeiro_nome}, estreou! {curso} já está no ar na {marca}, como você pediu: {link_curso}' }] } },
-    { id: 'brasa-isca', nome: 'BRASA: boas-vindas da aula grátis', desc: 'Entrou num curso grátis (isca): boas-vindas e convite para a trilha paga', a: { nome: 'BRASA: boas-vindas da aula grátis', gatilho: { tipo: 'evento', evento: 'cadastro' }, uma_vez: 'SIM', passos: [
+    { id: 'brasa-isca', nome: 'BRASA: boas-vindas da aula grátis', desc: 'Entrou num curso grátis (isca): boas-vindas e convite para a trilha paga', a: { nome: 'BRASA: boas-vindas da aula grátis', gatilho: { tipo: 'evento', evento: 'cadastro', tipo_produto: 'curso' }, uma_vez: 'SIM', passos: [
       { tipo: 'mensagem', texto: 'Oi {primeiro_nome}! Que bom ter você na {marca}. Seu acesso a {curso} já está liberado. Se travar em alguma aula, me chama por aqui.' },
       { tipo: 'esperar', valor: 3, unidade: 'dias' },
       { tipo: 'mensagem', texto: '{primeiro_nome}, conseguiu assistir {curso}? Se quiser ir além, te mostro o próximo passo da trilha.' }] } },
@@ -111,7 +114,7 @@
       { id: 'q9', tipo: 'mensagem', texto: 'Perfeito! Um especialista vai falar com você em instantes para montar a melhor opção.' }] } },
     { id: 'carrinho', nome: 'Recuperar carrinho abandonado', desc: 'Hotmart ou Kiwify: lembra quem não finalizou a compra', a: { nome: 'Recuperar carrinho abandonado', gatilho: { tipo: 'evento', evento: 'carrinho_abandonado' }, uma_vez: 'NAO', passos: [
       { tipo: 'esperar', valor: 20, unidade: 'minutos' },
-      { tipo: 'mensagem', texto: 'Oi {primeiro_nome}, vi que você começou sua inscrição mas não finalizou. Ficou alguma dúvida? Posso te ajudar por aqui.' },
+      { tipo: 'mensagem', texto: 'Oi {primeiro_nome}, vi que você começou sua compra mas não finalizou. Ficou alguma dúvida? Posso te ajudar por aqui.' },
       { tipo: 'esperar', valor: 1, unidade: 'dias' },
       { tipo: 'mensagem', texto: '{primeiro_nome}, sua vaga ainda está separada. Se quiser, te mando o link de novo para concluir.' },
       { tipo: 'tarefa', titulo: 'Ligar para {nome} (carrinho abandonado)', prazo_horas: 4 }] } },
@@ -166,7 +169,7 @@
     if (g.tipo === 'etapa') { var e = C.etapa(g.etapa_id); return n + ': ' + (e ? e.nome : 'escolha a etapa'); }
     if ((g.tipo === 'webhook' || g.tipo === 'novo_contato') && g.origem) return n + ' (origem: ' + g.origem + ')';
     if (g.tipo === 'comentario') return n + ': ' + (g.palavras ? '"' + g.palavras + '"' : 'qualquer comentário');
-    if (g.tipo === 'evento') return n + ': ' + (EVENTOS[g.evento] || 'escolha o evento') + (g.produto ? ' (' + g.produto + ')' : '');
+    if (g.tipo === 'evento') return n + ': ' + (EVENTOS[g.evento] || 'escolha o evento') + (g.tipo_produto ? ', só ' + (TIPOS_PRODUTO[g.tipo_produto] || g.tipo_produto) : '') + (g.produto ? ' (' + g.produto + ')' : '');
     if (g.tipo === 'email_aberto' || g.tipo === 'email_clicou') return n + ': ' + (g.email_id ? nomeEmail(g.email_id) : 'qualquer e-mail') + (g.link ? ' (link com "' + g.link + '")' : '');
     if (g.tipo === 'visitou') return n + (g.url ? ': página com "' + g.url + '"' : ': qualquer página');
     return n;
@@ -512,7 +515,9 @@
         '<div class="campo"><label>Só neste post (opcional)</label><input class="inp" id="g-post" value="' + esc(g.post || '') + '" placeholder="ID do post"><span class="ajuda">Vazio = todos os posts. O ID aparece no histórico do contato depois do primeiro comentário.</span></div>' +
         (S.config.instagram ? '' : '<div class="aviso">' + ic('alerta') + '<div>Conecte o Instagram em Integrações para este gatilho funcionar.</div></div>');
       else if (tipo === 'evento') x.innerHTML = '<div class="grade2"><div class="campo"><label>Evento</label><select class="inp" id="g-ev">' + Object.keys(EVENTOS).map(function (k) { return '<option value="' + k + '"' + (g.evento === k ? ' selected' : '') + '>' + EVENTOS[k] + '</option>'; }).join('') + '</select></div>' +
-        '<div class="campo"><label>Só para o produto (opcional)</label><input class="inp" id="g-prod" value="' + esc(g.produto || '') + '" placeholder="Parte do nome do produto"></div></div><p class="small muted">Os eventos chegam pelas integrações da Hotmart e da Kiwify.</p>';
+        '<div class="campo"><label>Só para o produto (opcional)</label><input class="inp" id="g-prod" value="' + esc(g.produto || '') + '" placeholder="Parte do nome do produto"></div></div>' +
+        '<div class="campo"><label>Só para o tipo (opcional)</label><select class="inp" id="g-tipo-prod"><option value="">Qualquer produto</option>' + Object.keys(TIPOS_PRODUTO).map(function (k) { return '<option value="' + k + '"' + (g.tipo_produto === k ? ' selected' : '') + '>Só ' + TIPOS_PRODUTO[k] + '</option>'; }).join('') + '</select><span class="ajuda">Vale para os eventos do BRASA. Use quando a mensagem fala de aula, de jogar ou de instalar.</span></div>' +
+        '<p class="small muted">Os eventos chegam do BRASA e das integrações da Hotmart e da Kiwify.</p>';
       else if (tipo === 'email_aberto' || tipo === 'email_clicou') x.innerHTML = '<div class="campo"><label>Qual e-mail</label><select class="inp" id="g-email">' + opcoesEmails(g.email_id, 'Qualquer e-mail') + '</select></div>' +
         (tipo === 'email_clicou' ? '<div class="campo"><label>Só links que contêm (opcional)</label><input class="inp" id="g-link" value="' + esc(g.link || '') + '" placeholder="agendar"></div>' : '');
       else if (tipo === 'visitou') x.innerHTML = '<div class="campo"><label>Página com este trecho no endereço (opcional)</label><input class="inp" id="g-url" value="' + esc(g.url || '') + '" placeholder="/precos"><span class="ajuda">Precisa do script de rastreio no site (Integrações > Rastreio do site). Só contatos que já clicaram num e-mail são reconhecidos.</span></div>';
@@ -531,7 +536,7 @@
       if (tipo === 'etapa') n.etapa_id = v('g-etapa');
       if (tipo === 'webhook' || tipo === 'novo_contato') n.origem = v('g-origem');
       if (tipo === 'comentario') { n.palavras = v('g-pal'); n.modo = 'contem'; n.post = v('g-post'); }
-      if (tipo === 'evento') { n.evento = v('g-ev'); n.produto = v('g-prod'); }
+      if (tipo === 'evento') { n.evento = v('g-ev'); n.produto = v('g-prod'); if (v('g-tipo-prod')) n.tipo_produto = v('g-tipo-prod'); }
       if (tipo === 'email_aberto' || tipo === 'email_clicou') { n.email_id = v('g-email'); n.link = v('g-link'); }
       if (tipo === 'visitou') n.url = v('g-url');
       editando.gatilho = n;

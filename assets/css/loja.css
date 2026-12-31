@@ -358,7 +358,8 @@ button.sx-plan:hover { border-color: var(--sx-accent); }
 .sx-cycle button { background: none; border: 0; color: var(--sx-dim); padding: 8px 16px; font: inherit; font-size: .9rem; cursor: pointer; }
 .sx-cycle button.is-on { background: var(--sx-accent); color: #1a1206; font-weight: 700; }
 .sx-subpage .sx-box { margin-bottom: 16px; }
-.sx-subpage .sx-buy__act { display: flex; flex-wrap: wrap; gap: 10px; }
+.sx-subpage .sx-buy__act { position: static; display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; padding: 0; background: none; border: 0; }
+.sx-subpage .sx-facts { padding-inline: 0; margin-bottom: 14px; }
 .sx-subpage__cancel { text-align: right; }
 .sx-pix { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
 .sx-pix img { width: 220px; height: 220px; background: #fff; padding: 8px; border-radius: 6px; }

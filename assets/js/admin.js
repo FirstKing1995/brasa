@@ -124,7 +124,10 @@
   var COURSE_ST = { draft: ['Rascunho', ''], published: ['Publicado', 'ok'], coming_soon: ['Em breve', 'mustard'], archived: ['Arquivado', ''] };
   var AFF_ST = { approved: ['Aprovado', 'ok'], pending: ['Pendente', 'warn'], rejected: ['Recusado', 'bad'], blocked: ['Bloqueado', 'bad'] };
   var ENR_ST = { active: ['Ativa', 'ok'], expired: ['Expirada', ''], revoked: ['Revogada', 'bad'], refunded: ['Reembolsada', 'info'] };
-  var METHOD = { pix: 'Pix', card: 'Cartão', boleto: 'Boleto', free: 'Gratuito' };
+  var METHOD = { pix: 'Pix', card: 'Cartão', link: 'Link', boleto: 'Boleto', free: 'Gratuito' };
+  // quem cobrou (cada pedido guarda) e quem cobra os novos (configurações)
+  function payName(p, art) { return p === 'infinitepay' ? (art ? 'da ' : '') + 'InfinitePay' : (art ? 'do ' : '') + 'Mercado Pago'; }
+  function capFirst(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
 
   function chip(text, tone, icon) {
     return H`<span class="chip${tone ? ' chip--' + tone : ''}">${icon ? ic(icon) : ''}${text}</span>`;
@@ -247,8 +250,8 @@
      casca: menu lateral, topo do celular e gaveta
      --------------------------------------------------------------- */
   var NAV = [
-    ['/', 'Painel', 'chart', ''], ['/cursos', 'Cursos', 'cap', ''], ['/vendas', 'Vendas', 'wallet', ''], ['/anuncios', 'Anúncios', 'rocket', ''],
-    ['/alunos', 'Alunos', 'users', ''], ['/afiliados', 'Afiliados', 'link', 'aff'], ['/vendedores', 'Vendedores', 'target', ''],
+    ['/', 'Painel', 'chart', ''], ['/cursos', 'Produtos', 'grid', ''], ['/vendas', 'Vendas', 'wallet', ''], ['/anuncios', 'Anúncios', 'rocket', ''],
+    ['/alunos', 'Clientes', 'users', ''], ['/afiliados', 'Afiliados', 'link', 'aff'], ['/vendedores', 'Vendedores', 'target', ''],
     ['/cupons', 'Cupons', 'tag', ''], ['/banners', 'Banners', 'image', ''], ['/mensagens', 'Mensagens', 'mail', ''],
     ['/suporte', 'Suporte', 'chat', 'msg'], ['/config', 'Configurações', 'settings', 'crm']
   ];
@@ -310,7 +313,7 @@
         <form class="panel hud login__card" id="login-form" novalidate>
           <div class="stack" style="--gap:18px">
             <span class="brand">${raw(B.brandMark())}</span>
-            <div><h1 class="t-2">Painel do produtor</h1><p class="t-muted t-sm" style="margin-top:6px">Entre com a conta de administrador para gerenciar cursos, vendas e alunos.</p></div>
+            <div><h1 class="t-2">Painel do produtor</h1><p class="t-muted t-sm" style="margin-top:6px">Entre com a conta de administrador para gerenciar produtos, vendas e clientes.</p></div>
             <div class="field"><label for="lg-email">E-mail</label><input class="input" id="lg-email" type="email" autocomplete="username" inputmode="email" required></div>
             <div class="field"><label for="lg-pass">Senha</label><input class="input" id="lg-pass" type="password" autocomplete="current-password" required></div>
             <div class="err" id="lg-err" role="alert" ${msg ? '' : raw('hidden')}>${msg || ''}</div>
@@ -495,11 +498,11 @@
       var items = [];
       if (a.pending_affiliations) items.push({ href: '#/afiliados', tone: 'warn', icon: 'users', n: a.pending_affiliations, t: a.pending_affiliations === 1 ? 'pedido de afiliação esperando resposta' : 'pedidos de afiliação esperando resposta' });
       if (a.unread_messages) items.push({ href: '#/suporte', tone: 'bad', icon: 'chat', n: a.unread_messages, t: a.unread_messages === 1 ? 'mensagem não lida no suporte' : 'mensagens não lidas no suporte' });
-      if (a.courses_without_lp) items.push({ href: '#/cursos', tone: 'info', icon: 'sparkles', n: a.courses_without_lp, t: a.courses_without_lp === 1 ? 'curso à venda sem página gerada' : 'cursos à venda sem página gerada' });
+      if (a.courses_without_lp) items.push({ href: '#/cursos', tone: 'info', icon: 'sparkles', n: a.courses_without_lp, t: a.courses_without_lp === 1 ? 'produto à venda sem página gerada' : 'produtos à venda sem página gerada' });
       if (k.abandoned_24h) items.push({ href: '#/vendas?status=abandoned&periodo=24h', tone: 'warn', icon: 'cart', n: k.abandoned_24h, t: k.abandoned_24h === 1 ? 'carrinho abandonado nas últimas 24h' : 'carrinhos abandonados nas últimas 24h' });
       if (a.crm_failing) items.push({ href: '#/config?s=comercial', tone: 'bad', icon: 'target', n: a.crm_failing, t: a.crm_failing === 1 ? 'aviso não chegou ao BRASA CRM' : 'avisos não chegaram ao BRASA CRM' });
       var checks = [
-        ['mp', 'Mercado Pago', 'Cole o token de acesso para receber', 'Pagamentos conectados'],
+        ['pay', setup.pay_name || 'Pagamentos', 'Cole a chave para receber', 'Pagamentos conectados'],
         ['ai', 'Inteligência artificial', 'Adicione a chave para gerar páginas', 'Chave configurada'],
         ['site_url', 'Endereço do site', 'Informe a URL pública do site', 'Endereço definido'],
         ['api_url', 'Endereço da API', 'Informe a URL do Apps Script', 'Endereço definido']
@@ -512,8 +515,8 @@
           ${kpi('Vendas', int(k.sales), mixTxt, 'sales')}
           ${kpi('Ticket médio', moneyK(k.ticket), k.sales ? 'por venda' : 'sem vendas ainda', 'ticket')}
           ${kpi('Conversão da página', B.fmt.pct(k.conv), plural(k.lp_views, 'visita', 'visitas') + ' à página', 'conv')}
-          ${kpi('Alunos novos', int(k.students_new), int(k.students_total) + ' no total', 'students_new')}
-          ${kpi('Ativos em 7 dias', int(k.active_7d), 'de ' + int(k.students_total) + ' alunos')}
+          ${kpi('Clientes novos', int(k.students_new), int(k.students_total) + ' no total', 'students_new')}
+          ${kpi('Ativos em 7 dias', int(k.active_7d), 'de ' + int(k.students_total) + ' clientes')}
           ${kpi('Comissões em aberto', moneyK(k.commissions_open), 'a pagar para afiliados')}
           ${kpi('Reembolsos', moneyK(k.refunds_value), plural(k.refunds, 'pedido', 'pedidos'), '', k.refunds ? 'kpi--warn' : '')}
         </section>
@@ -525,8 +528,8 @@
             <div id="dash-area"></div>
           </section>
 
-          <section class="panel dash-courses" aria-label="Faturamento por curso">
-            ${panelHead('Faturamento por curso')}
+          <section class="panel dash-courses" aria-label="Faturamento por produto">
+            ${panelHead('Faturamento por produto')}
             <div id="dash-bars"></div>
           </section>
 
@@ -543,7 +546,7 @@
               <div class="bar" aria-hidden="true"><div class="bar__fill" style="--p:${okN / checks.length * 100}%"></div></div>
               <ul class="slist">${checks.map(function (c) {
                 var on = !!setup[c[0]];
-                return H`<li><a class="slist__item" href="#/config?s=${c[0] === 'mp' ? 'mercadopago' : c[0] === 'ai' ? 'ia' : 'enderecos'}"><span class="slist__mark ${on ? 'is-ok' : 'is-no'}">${ic(on ? 'check' : 'x')}</span><span class="min0"><b>${c[1]}</b><span class="t-faint t-xs"> · ${on ? c[3] : c[2]}</span></span></a></li>`;
+                return H`<li><a class="slist__item" href="#/config?s=${c[0] === 'pay' ? 'pagamento' : c[0] === 'ai' ? 'ia' : 'enderecos'}"><span class="slist__mark ${on ? 'is-ok' : 'is-no'}">${ic(on ? 'check' : 'x')}</span><span class="min0"><b>${c[1]}</b><span class="t-faint t-xs"> · ${on ? c[3] : c[2]}</span></span></a></li>`;
               })}</ul>
             </div>
           </section>
@@ -559,10 +562,10 @@
           <section class="panel panel--flush dash-recent" aria-label="Pedidos recentes">
             <div class="dash-recent__head">${panelHead('Pedidos recentes', H`<a class="btn btn--link btn--sm" href="#/vendas">Ver todas as vendas</a>`)}</div>
             ${(d.recent || []).length ? H`<div class="table-wrap table-wrap--bare"><table class="table table--dense">
-              <thead><tr><th>Quando</th><th>Cliente</th><th>Curso</th><th class="num">Valor</th><th>Status</th><th>Afiliado</th></tr></thead>
+              <thead><tr><th>Quando</th><th>Cliente</th><th>Produto</th><th class="num">Valor</th><th>Status</th><th>Afiliado</th></tr></thead>
               <tbody>${d.recent.map(function (o) {
                 return H`<tr class="is-click" data-act="open-order" data-id="${o.id}" tabindex="0" role="button" aria-label="Abrir pedido de ${o.name}"><td class="nowrap" title="${B.fmt.datetime(o.created_at)}">${B.fmt.rel(o.created_at)}</td><td><div class="ellipsis cell-name">${o.name}</div></td><td><div class="ellipsis cell-course">${o.course_title}</div></td><td class="num">${money(o.amount)}</td><td>${orderChip(o.status)}</td><td>${o.aff_code ? chip(o.aff_code, 'mustard') : H`<span class="t-faint">Direto</span>`}</td></tr>`;
-              })}</tbody></table></div>` : emptyState('Nenhum pedido ainda', 'Divulgue o link da página de vendas para os primeiros pedidos chegarem.', H`<a class="btn btn--primary btn--sm" href="#/cursos">Ver cursos</a>`, 'cart')}
+              })}</tbody></table></div>` : emptyState('Nenhum pedido ainda', 'Divulgue o link da página de vendas para os primeiros pedidos chegarem.', H`<a class="btn btn--primary btn--sm" href="#/cursos">Ver produtos</a>`, 'cart')}
           </section>
         </div>`);
 
@@ -695,10 +698,10 @@
      CURSOS (lista)
      ===================================================================== */
   function pageCourses(ctx) {
-    setTitle('Cursos');
+    setTitle('Produtos');
     var root = pageEl(), filter = 'all', list = [];
     root.innerHTML = String(H`
-      ${pgHead('Cursos', 'Catálogo, ofertas e páginas de venda.', H`<a class="btn btn--primary" href="#/curso/novo">${ic('plus')}Novo curso</a>`)}
+      ${pgHead('Produtos', 'Cursos, jogos, sistemas, apps e livros: catálogo, ofertas e páginas de venda.', H`<a class="btn btn--primary" href="#/curso/novo">${ic('plus')}Novo produto</a>`)}
       <div id="crs-body">${[1, 2, 3].map(function () { return H`<div style="margin-bottom:12px">${skel(112)}</div>`; })}</div>`);
     var body = $('#crs-body');
 
@@ -715,24 +718,25 @@
 
     function row(c) {
       var k = c.kpis || {}, st = c.stats || {}, open = (c.status === 'published' || c.status === 'coming_soon') ? '' : '&preview=1';
-      var meta = [c.category, plural(st.seasons || 0, 'temporada', 'temporadas'), plural(st.lessons || 0, 'aula', 'aulas'), st.minutes ? B.fmt.dur(st.minutes) : ''].filter(Boolean).join(' · ');
+      var curso = B.kindWord(c) === 'curso', sub = c.billing === 'subscription';
+      var meta = [capFirst(B.words(c).noun), c.category, curso ? plural(st.seasons || 0, 'temporada', 'temporadas') : '', curso || st.lessons ? plural(st.lessons || 0, 'aula', 'aulas') : '', st.minutes ? B.fmt.dur(st.minutes) : ''].filter(Boolean).join(' · ');
       return H`<article class="crs${c.status === 'archived' ? ' is-archived' : ''}">
         <a class="crs__thumb tile" href="#/curso/${c.id}" aria-label="Editar ${c.title}">${raw(B.art(c))}</a>
         <div class="crs__main min0">
           <div class="crs__title"><a href="#/curso/${c.id}">${c.title}</a>${stChip(COURSE_ST, c.status)}${c.featured ? chip('Destaque', 'mustard', 'star') : ''}</div>
           <div class="crs__meta t-sm t-muted ellipsis">${meta}</div>
           <div class="crs__sub">
-            <span class="crs__price">${c.price > 0 ? H`<b class="t-num">${money(c.price)}</b>${c.anchor_price > c.price ? H` <s class="t-strike t-num t-sm">${money(c.anchor_price)}</s>` : ''}` : H`<b>Gratuito</b>`}</span>
+            <span class="crs__price">${c.price > 0 ? H`<b class="t-num">${money(c.price)}</b>${c.anchor_price > c.price ? H` <s class="t-strike t-num t-sm">${money(c.anchor_price)}</s>` : ''}` : H`<b>${sub ? 'Assinatura' : 'Gratuito'}</b>`}</span>
             ${lpChip(c.lp_status)}
           </div>
         </div>
         ${c.status === 'coming_soon' ? H`<dl class="crs__stats">
-          <div title="Alunos que tocaram em Avise-me. Na estreia eles recebem o aviso e viram leads do comercial."><dt>Na espera</dt><dd class="t-num">${int(c.waitlist)}</dd></div>
-          <div title="Aulas que já têm vídeo. Quando terminar, mude o status para Publicado."><dt>Com vídeo</dt><dd class="t-num">${int((c.videos || {}).ready)}/${int((c.videos || {}).total)}</dd></div>
+          <div title="Quem tocou em Avise-me. Na estreia a pessoa recebe o aviso e vira lead do comercial."><dt>Na espera</dt><dd class="t-num">${int(c.waitlist)}</dd></div>
+          ${curso || (c.videos || {}).total ? H`<div title="Aulas que já têm vídeo. Quando terminar, mude o status para Publicado."><dt>Com vídeo</dt><dd class="t-num">${int((c.videos || {}).ready)}/${int((c.videos || {}).total)}</dd></div>` : ''}
           <div><dt>Visitas</dt><dd class="t-num">${int(k.views)}</dd></div>
-          <div><dt>Alunos</dt><dd class="t-num">${int(k.students)}</dd></div>
+          <div><dt>Clientes</dt><dd class="t-num">${int(k.students)}</dd></div>
         </dl>` : H`<dl class="crs__stats">
-          <div><dt>Alunos</dt><dd class="t-num">${int(k.students)}</dd></div>
+          <div><dt>Clientes</dt><dd class="t-num">${int(k.students)}</dd></div>
           <div><dt>Vendas</dt><dd class="t-num">${int(k.sales)}</dd></div>
           <div><dt>Faturamento</dt><dd class="t-num">${moneyK(k.revenue)}</dd></div>
           <div><dt>Visitas</dt><dd class="t-num">${int(k.views)}</dd></div>
@@ -751,10 +755,10 @@
       var shown = list.filter(function (c) { return filter === 'all' || c.status === filter; });
       var seg = list.length > 3 ? H`<div class="seg crs-filter" role="group" aria-label="Filtrar por situação">${[['all', 'Todos'], ['published', 'Publicados'], ['draft', 'Rascunhos'], ['coming_soon', 'Em breve'], ['archived', 'Arquivados']].filter(function (x) { return x[0] === 'all' || counts[x[0]]; }).map(function (x) { return H`<button type="button" data-act="filter" data-v="${x[0]}" class="${filter === x[0] ? 'is-active' : ''}">${x[1]} <span class="t-num t-faint">${counts[x[0]] || 0}</span></button>`; })}</div>` : '';
       if (!list.length) {
-        body.innerHTML = String(H`<div class="panel">${emptyState('Nenhum curso ainda', 'Crie o primeiro: a página de vendas nasce pronta, escrita pela IA a partir dos dados do curso.', H`<a class="btn btn--primary" href="#/curso/novo">${ic('plus')}Criar o primeiro curso</a>`, 'cap')}</div>`);
+        body.innerHTML = String(H`<div class="panel">${emptyState('Nenhum produto ainda', 'Crie o primeiro: a página de vendas nasce pronta, escrita pela IA a partir dos dados do produto.', H`<a class="btn btn--primary" href="#/curso/novo">${ic('plus')}Criar o primeiro produto</a>`, 'grid')}</div>`);
         return;
       }
-      body.innerHTML = String(H`${seg}<div class="panel panel--flush crs-list">${shown.length ? shown.map(row) : H`<div class="empty"><p class="t-muted">Nenhum curso nesta situação.</p></div>`}</div>`);
+      body.innerHTML = String(H`${seg}<div class="panel panel--flush crs-list">${shown.length ? shown.map(row) : H`<div class="empty"><p class="t-muted">Nenhum produto nesta situação.</p></div>`}</div>`);
     }
     load();
   }
@@ -890,7 +894,10 @@
     var openSeasons = {}, openSecs = { hero: true }, view = 'preview', device = 'mobile', genInstr = '', gen = { running: false, step: 0, warn: '', fresh: false };
     var embers = null, timers = [], ro = null, cats = [], affRows = null;
     var rate = Number(B.boot0 && B.boot0.installment_rate) || 0.0299;
-
+    // a palavra certa para o que está aberto: curso, jogo, sistema, app ou livro (muda junto com o tipo do produto)
+    function nm() { return B.words(draft || course || {}).noun; }
+    function isCourse() { return B.kindWord(draft) === 'curso'; }
+    function hasLessons() { var k = B.kindWord(draft); return k === 'curso' || k === 'sistema' || !!(course && course.stats && course.stats.lessons); }
     function $p(sel) { return $(sel, root); }
     function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
     function art() { return { id: course ? course.id : (draft.title || 'novo'), title: draft.title, banner: draft.banner, poster: draft.poster, color: draft.color, show_title: draft.show_title }; }
@@ -917,20 +924,24 @@
     }
     function paintHead() {
       var t = $p('#ed-title'), s = $p('#ed-status');
-      if (t) t.textContent = draft.title || 'Novo curso';
+      if (t) t.textContent = draft.title || 'Novo ' + nm();
       if (s) s.innerHTML = String(stChip(COURSE_ST, draft.status));
-      setTitle(draft.title || 'Novo curso');
+      setTitle(draft.title || 'Novo ' + nm());
+      var sb = $p('#ed-save span'), ct = $p('#tab-conteudo');
+      if (sb) sb.textContent = (isNew ? 'Criar ' : 'Salvar ') + nm();
+      if (ct) ct.hidden = !hasLessons();
+      var lv = $p('[data-lvl-box]'); if (lv) lv.hidden = !hasLessons();
     }
 
     /* ---------- carregamento ---------- */
-    root.innerHTML = String(H`${pgHead(isNew ? 'Novo curso' : 'Curso', '', '', ['/cursos', 'Cursos'])}<div class="stack">${skel(48)}${skel(320)}</div>`);
+    root.innerHTML = String(H`${pgHead(isNew ? 'Novo produto' : 'Produto', '', '', ['/cursos', 'Produtos'])}<div class="stack">${skel(48)}${skel(320)}</div>`);
     Promise.all([isNew ? null : B.api('adminCourse', { id: routeId }), getCourses().catch(function () { return []; })]).then(function (res) {
       if (!ctx.live()) return;
       cats = res[1] || [];
       init(res[0] ? res[0].course : null);
     }).catch(function (e) {
       if (!ctx.live()) return;
-      root.innerHTML = String(H`${pgHead('Curso', '', '', ['/cursos', 'Cursos'])}<div class="panel">${emptyState(e && e.code === 'NOT_FOUND' ? 'Curso não encontrado' : 'Não foi possível abrir o curso', (e && e.message) || 'Tente de novo em instantes.', H`<a class="btn btn--primary" href="#/cursos">Voltar aos cursos</a>`, 'alert')}</div>`);
+      root.innerHTML = String(H`${pgHead('Produto', '', '', ['/cursos', 'Produtos'])}<div class="panel">${emptyState(e && e.code === 'NOT_FOUND' ? 'Produto não encontrado' : 'Não foi possível abrir o produto', (e && e.message) || 'Tente de novo em instantes.', H`<a class="btn btn--primary" href="#/cursos">Voltar aos produtos</a>`, 'alert')}</div>`);
     });
 
     function init(c) {
@@ -957,15 +968,15 @@
       return H`
         <header class="ed-head">
           <div class="ed-head__main min0">
-            <a class="pg-back" href="#/cursos">${ic('left')}Cursos</a>
+            <a class="pg-back" href="#/cursos">${ic('left')}Produtos</a>
             <div class="ed-head__row"><h1 class="t-2 ed-title" id="ed-title"></h1><span id="ed-status"></span></div>
           </div>
           <div class="ed-save">
             <span class="ed-dirty" id="ed-dirty" role="status" hidden>${ic('alert')}<span>Alterações não salvas</span></span>
-            <button class="btn btn--primary" type="button" id="ed-save" data-act="save">${ic('check')}<span>${isNew ? 'Criar curso' : 'Salvar curso'}</span></button>
+            <button class="btn btn--primary" type="button" id="ed-save" data-act="save">${ic('check')}<span>${(isNew ? 'Criar ' : 'Salvar ') + nm()}</span></button>
           </div>
         </header>
-        <div class="tabs ed-tabs" role="tablist" aria-label="Seções do curso">
+        <div class="tabs ed-tabs" role="tablist" aria-label="Seções do produto">
           ${TABS.map(function (t) { return H`<button type="button" role="tab" class="tab" data-act="tab" data-tab="${t[0]}" id="tab-${t[0]}" aria-controls="pane-${t[0]}">${t[1]}</button>`; })}
         </div>
         <div class="ed-panes">
@@ -1015,9 +1026,9 @@
           ${fld({ l: 'Endereço da página (slug)', f: 'slug', v: draft.slug, ph: 'gerado a partir do título', attrs: 'maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false"', hint: H`<span class="slugurl" id="slug-url"></span>` })}
           <div class="grid-2">
             ${fld({ l: 'Situação', t: 'select', f: 'status', v: draft.status, opts: [['draft', 'Rascunho'], ['published', 'Publicado'], ['coming_soon', 'Em breve'], ['archived', 'Arquivado']], hint: H`<span id="st-hint"></span>` })}
-            ${fld({ l: 'Nível', f: 'level', v: draft.level, attrs: 'list="dl-level" autocomplete="off"', ph: 'Iniciante' })}
+            <div data-lvl-box ${hasLessons() ? '' : raw('hidden')}>${fld({ l: 'Nível', f: 'level', v: draft.level, attrs: 'list="dl-level" autocomplete="off"', ph: 'Iniciante' })}</div>
           </div>
-          ${fld({ l: 'Tipo de produto', t: 'select', f: 'kind', v: draft.kind || '', opts: [['', 'Curso'], ['system', 'Sistema (pagamento único, o cliente instala)'], ['game', 'Jogo (aparece na loja de jogos e na biblioteca)']], hint: 'Em sistema, as aulas são os guias de instalação e o order bump pode vender suporte com validade. Jogo não usa temporadas nem aulas.' })}
+          ${fld({ l: 'Tipo de produto', t: 'select', f: 'kind', v: draft.kind || '', opts: [['', 'Curso (área de cursos)'], ['game', 'Jogo (loja de jogos e biblioteca)'], ['system', 'Sistema (loja de sistemas e apps)'], ['app', 'App (loja de sistemas e apps)'], ['book', 'Livro (área de livros)']], hint: 'Decide em qual área o produto aparece e as palavras das páginas, dos e-mails e dos anúncios. Em sistema, as aulas são os guias de configuração e uso. Jogo, app e livro não usam aulas.' })}
           ${fld({ l: 'Categoria', f: 'category', v: draft.category, attrs: 'list="dl-cat" autocomplete="off"', ph: 'Ex.: Tráfego pago' })}
           ${fld({ l: 'Tags', f: 'tags', v: draft.tags, ph: 'meta ads, anúncios, captação', hint: 'Separe por vírgula.' })}
           <datalist id="dl-level">${levels.map(function (x) { return H`<option value="${x}"></option>`; })}</datalist>
@@ -1039,19 +1050,19 @@
           ${fld({ l: 'Resumo curto', t: 'textarea', f: 'short_desc', v: draft.short_desc, rows: 3, ph: 'Uma ou duas frases que aparecem no catálogo e na página de vendas.', hint: H`Ideal até 160 caracteres. ${counter('short_desc', 160, draft.short_desc)}` })}
           ${fld({ l: 'Descrição longa', t: 'textarea', f: 'description', v: draft.description, rows: 9, hint: 'Separe os parágrafos com uma linha em branco.' })}
           <div class="grid-2 ed-opts">
-            ${sw({ l: 'Destaque na home', f: 'featured', v: draft.featured, hint: 'Aparece primeiro para os alunos.' })}
+            ${sw({ l: 'Destaque na home', f: 'featured', v: draft.featured, hint: 'Aparece primeiro para quem entra na área.' })}
             ${fld({ l: 'Ordem na lista', f: 'order', t: 'number', v: draft.order, attrs: 'min="0" step="1" inputmode="numeric"', hint: 'Menor número aparece primeiro.' })}
           </div>
         </section>
       </div>
       ${!isNew ? H`<section class="panel danger-zone">
-        <div class="min0"><h3 class="t-3">Arquivar curso</h3><p class="t-sm t-muted">O curso sai do catálogo, da página de vendas e da área dos alunos. Nada é apagado: as matrículas ficam guardadas e tudo volta se você mudar a situação para Rascunho, Publicado ou Em breve.</p></div>
-        <button class="btn btn--danger" type="button" data-act="archive" ${draft.status === 'archived' ? raw('disabled') : ''}>${ic('trash')}Arquivar curso</button>
+        <div class="min0"><h3 class="t-3">Arquivar ${nm()}</h3><p class="t-sm t-muted">O ${nm()} sai do catálogo, da página de vendas e da conta de quem tem. Nada é apagado: os acessos ficam guardados e tudo volta se você mudar a situação para Rascunho, Publicado ou Em breve.</p></div>
+        <button class="btn btn--danger" type="button" data-act="archive" ${draft.status === 'archived' ? raw('disabled') : ''}>${ic('trash')}Arquivar ${nm()}</button>
       </section>` : ''}`;
     }
     function paintSlug() {
       var el = $p('#slug-url'); if (!el) return;
-      var s = draft.slug || B.slug(draft.title) || 'slug-do-curso';
+      var s = draft.slug || B.slug(draft.title) || 'slug-do-' + nm();
       el.innerHTML = String(H`${B.siteUrl()}lp.html?c=<b>${s}</b>`);
     }
     var ST_HINT = { draft: 'Só você vê. A página de vendas fica fora do ar.', published: 'No catálogo e à venda na página de vendas.', coming_soon: 'Aparece no catálogo como “em breve”, sem compra.', archived: 'Fora do catálogo e da página de vendas.' };
@@ -1062,7 +1073,7 @@
       return H`
       <div class="ed-grid">
         <section class="panel stack" style="--gap:18px">
-          ${panelHead('Imagens', '', 'Sem imagem, o painel gera uma arte com o sigilo e o título do curso.')}
+          ${panelHead('Imagens', '', 'Sem imagem, o painel gera uma arte com o sigilo e o título.')}
           ${imgField({ f: 'banner', l: 'Banner 16:9', v: draft.banner, shape: 'wide', hint: 'Sugestão: 1600 × 900. Aparece no catálogo e no topo da página.' })}
           ${imgField({ f: 'poster', l: 'Pôster 2:3', v: draft.poster, shape: 'tall', hint: 'Sugestão: 800 × 1200, para listas verticais.' })}
           ${imgField({ f: 'logo', l: 'Logo ou arte do título (PNG)', v: draft.logo, shape: 'logo', hint: 'PNG com fundo transparente.' })}
@@ -1078,11 +1089,11 @@
             </div>
           </section>
           <section class="panel stack" style="--gap:16px">
-            ${panelHead('Trailer e instrutor')}
+            ${panelHead(isCourse() ? 'Trailer e instrutor' : 'Trailer e quem fez')}
             ${fld({ l: 'Trailer (endereço do vídeo)', f: 'trailer', t: 'url', v: draft.trailer, ph: 'https://www.youtube.com/watch?v=…', attrs: 'inputmode="url" autocomplete="off"', hint: H`<span id="trailer-hint"></span>` })}
-            ${fld({ l: 'Instrutor', f: 'instructor_name', v: draft.instructor_name, ph: 'Nome de quem ensina', attrs: 'autocomplete="off"' })}
-            ${fld({ l: 'Mini bio', t: 'textarea', f: 'instructor_bio', v: draft.instructor_bio, rows: 4, hint: 'A IA usa só o que estiver aqui para escrever a seção do instrutor.' })}
-            ${imgField({ f: 'instructor_photo', l: 'Foto do instrutor', v: draft.instructor_photo, shape: 'round', hint: 'Quadrada, de preferência.' })}
+            ${fld({ l: isCourse() ? 'Instrutor' : 'Quem fez', f: 'instructor_name', v: draft.instructor_name, ph: isCourse() ? 'Nome de quem ensina' : 'Nome de quem criou ou escreveu', attrs: 'autocomplete="off"' })}
+            ${fld({ l: 'Mini bio', t: 'textarea', f: 'instructor_bio', v: draft.instructor_bio, rows: 4, hint: 'A IA usa só o que estiver aqui para escrever a seção sobre essa pessoa.' + (isCourse() ? '' : ' Vazia, a seção não aparece.') })}
+            ${imgField({ f: 'instructor_photo', l: isCourse() ? 'Foto do instrutor' : 'Foto de quem fez', v: draft.instructor_photo, shape: 'round', hint: 'Quadrada, de preferência.' })}
           </section>
         </div>
       </div>`;
@@ -1121,13 +1132,14 @@
         <div class="stack" style="--gap:20px">
           <section class="panel stack" style="--gap:16px">
             ${panelHead('Preço e parcelas')}
+            ${course && course.billing === 'subscription' ? H`<div class="note">${ic('info')}<span>Este ${nm()} é por assinatura: o preço de cada plano fica no próprio produto e o campo abaixo continua em zero.</span></div>` : ''}
             <div class="grid-2">
-              ${fld({ l: 'Preço (R$)', f: 'price', t: 'number', v: draft.price, pre: 'R$', attrs: 'min="0" step="0.01" inputmode="decimal"', hint: 'Zero deixa o curso gratuito.' })}
+              ${fld({ l: 'Preço (R$)', f: 'price', t: 'number', v: draft.price, pre: 'R$', attrs: 'min="0" step="0.01" inputmode="decimal"', hint: 'Zero deixa grátis.' })}
               ${fld({ l: 'Preço âncora, o “de” (R$)', f: 'anchor_price', t: 'number', v: draft.anchor_price, pre: 'R$', attrs: 'min="0" step="0.01" inputmode="decimal"', hint: 'Aparece riscado ao lado do preço. Zero esconde.' })}
             </div>
             <div class="grid-2">
-              ${fld({ l: 'Parcelas máximas no cartão', t: 'select', f: 'max_installments', v: draft.max_installments, opts: opts, attrs: 'data-num' })}
-              <div class="field"><label>Formas de pagamento</label><div class="row pay-opts">${['pix', 'card'].map(function (m) { return H`<label class="check"><input type="checkbox" data-method="${m}"${raw(meth.indexOf(m) > -1 ? ' checked' : '')}><span>${m === 'pix' ? 'Pix' : 'Cartão'}</span></label>`; })}</div></div>
+              ${fld({ l: 'Parcelas máximas no cartão', t: 'select', f: 'max_installments', v: draft.max_installments, opts: opts, attrs: 'data-num', hint: B.payIP() ? 'Vale no Mercado Pago. Na InfinitePay o cliente escolhe até 12x, com parcela de R$ 1 ou mais.' : '' })}
+              <div class="field"><label>Formas de pagamento${B.payIP() ? ' no Mercado Pago' : ''}</label><div class="row pay-opts">${['pix', 'card'].map(function (m) { return H`<label class="check"><input type="checkbox" data-method="${m}"${raw(meth.indexOf(m) > -1 ? ' checked' : '')}><span>${m === 'pix' ? 'Pix' : 'Cartão'}</span></label>`; })}</div></div>
             </div>
             ${fld({ l: 'Oferta válida até', f: 'scarcity_until', t: 'date', v: B.dateInput(draft.scarcity_until), attrs: 'data-end', hint: 'Cria urgência real: a página mostra a data. Deixe vazio para não limitar.' })}
           </section>
@@ -1154,24 +1166,28 @@
     function paintOffer() {
       var el = $p('#offer-pv'); if (!el) return;
       var p = Number(draft.price) || 0, a = Number(draft.anchor_price) || 0, n = Math.max(1, Math.min(12, Number(draft.max_installments) || 1)), m = draft.methods || [];
-      if (p <= 0) { el.innerHTML = String(H`<div class="opv"><div class="opv__big">Gratuito</div><p class="t-sm t-muted">Sem preço, o curso é liberado de graça no cadastro. Informe um preço para vender.</p></div>`); return; }
+      var sub = course && course.billing === 'subscription';
+      if (p <= 0) { el.innerHTML = String(sub ? H`<div class="opv"><div class="opv__big">Assinatura</div><p class="t-sm t-muted">A página mostra o teste grátis e o preço do plano mais barato.</p></div>` : H`<div class="opv"><div class="opv__big">Gratuito</div><p class="t-sm t-muted">Sem preço, o acesso é liberado de graça. Informe um preço para vender.</p></div>`); return; }
+      var ip = B.payIP(), par = B.parcel(p, n, { pay_provider: ip ? 'infinitepay' : 'mercadopago', installment_rate: rate });
+      if (ip) m = ['pix', 'card'];
       var parts = [];
       parts.push(a > p ? H`De <s class="t-strike">${money(a)}</s> por <b class="opv__now">${money(p)}</b>` : H`Por <b class="opv__now">${money(p)}</b>`);
-      if (m.indexOf('card') > -1 && n > 1) parts.push(H`ou <b>${n}x de ${money(B.installment(p, n, rate))}</b>* no cartão`);
+      if (m.indexOf('card') > -1 && par.n > 1) parts.push(ip ? H`ou <b>em até ${par.n}x</b> no cartão` : H`ou <b>${n}x de ${money(B.installment(p, n, rate))}</b>* no cartão`);
       if (a > p) parts.push(H`economia de <b>${Math.round((1 - p / a) * 100)}%</b>`);
       var until = Number(draft.scarcity_until) || 0;
       el.innerHTML = String(H`<div class="opv">
         <p class="opv__line">${parts.map(function (x, i) { return H`${i ? raw('<span class="opv__sep"> · </span>') : ''}${x}`; })}</p>
         <div class="opv__chips">${m.indexOf('pix') > -1 ? chip('Pix na hora', 'ok', 'pix') : ''}${m.indexOf('card') > -1 ? chip('Cartão', '', 'card') : ''}${draft.guarantee_days ? chip(draft.guarantee_days + ' dias de garantia', '', 'shield') : ''}${chip(Number(draft.access_days) ? draft.access_days + ' dias de acesso' : 'Acesso vitalício', '', 'unlock')}</div>
         ${until ? H`<p class="t-sm ${until < Date.now() ? 't-bad' : 't-muted'}">${until < Date.now() ? 'A data da oferta já passou: a urgência não aparece.' : 'Oferta válida até ' + B.fmt.date(until) + ' (' + B.fmt.rel(until) + ').'}</p>` : ''}
-        ${m.indexOf('card') > -1 && n > 1 ? H`<p class="t-xs t-faint">* Parcelas com juros de ${B.fmt.pct(rate * 100, 2)} ao mês, como no checkout. Ajuste a taxa em Configurações > Mercado Pago. No Pix não há juros.</p>` : ''}
+        ${ip ? H`<p class="t-xs t-faint">Quem calcula as parcelas é a página da InfinitePay. À vista no cartão a taxa sai do seu lado; de 2x em diante, o acréscimo é do cliente. No Pix não há taxa.</p>`
+          : m.indexOf('card') > -1 && n > 1 ? H`<p class="t-xs t-faint">* Parcelas com juros de ${B.fmt.pct(rate * 100, 2)} ao mês, como no checkout. Ajuste a taxa em Configurações > Mercado Pago. No Pix não há juros.</p>` : ''}
       </div>`);
     }
 
     /* =================== aba: Conteúdo =================== */
     function tabConteudo() {
       if (isNew || !course) {
-        return H`<div class="panel">${emptyState('Salve o curso antes de adicionar conteúdo', 'Temporadas e aulas ficam ligadas ao curso. Dê um título na aba Essencial e toque em Criar curso.', H`<button class="btn btn--primary" type="button" data-act="save">${ic('check')}Criar curso</button>`, 'layers')}</div>`;
+        return H`<div class="panel">${emptyState('Salve o ' + nm() + ' antes de adicionar conteúdo', 'Temporadas e aulas ficam ligadas a ele. Dê um título na aba Essencial e toque em Criar ' + nm() + '.', H`<button class="btn btn--primary" type="button" data-act="save">${ic('check')}Criar ${nm()}</button>`, 'layers')}</div>`;
       }
       var seasons = course.seasons || [], st = course.stats || {};
       return H`
@@ -1255,8 +1271,8 @@
           ${fld({ l: 'Título', n: 'title', v: s.title, req: true, ph: 'Ex.: O Campo de Batalha', attrs: 'maxlength="120" autocomplete="off"' })}
           ${fld({ l: 'Descrição', t: 'textarea', n: 'description', v: s.description, rows: 3, ph: 'Uma frase sobre o que a temporada entrega.' })}
           ${fld({ l: 'Liberação', t: 'select', n: 'release_mode', v: s.release_mode || 'now', opts: [['now', 'Imediata, junto com a compra'], ['days', 'Alguns dias depois da compra'], ['date', 'Em uma data fixa']] })}
-          <div data-rel="days" ${s.release_mode === 'days' ? '' : raw('hidden')}>${fld({ l: 'Dias após a compra', n: 'release_days', t: 'number', v: s.release_days || 7, attrs: 'min="1" max="3650" step="1" inputmode="numeric"', hint: 'Conta a partir do dia em que o aluno entrou.' })}</div>
-          <div data-rel="date" ${s.release_mode === 'date' ? '' : raw('hidden')}>${fld({ l: 'Data de liberação', n: 'release_at', t: 'date', v: B.dateInput(s.release_at), hint: 'Libera para todos os alunos nesse dia, a partir da meia-noite.' })}</div>
+          <div data-rel="days" ${s.release_mode === 'days' ? '' : raw('hidden')}>${fld({ l: 'Dias após a compra', n: 'release_days', t: 'number', v: s.release_days || 7, attrs: 'min="1" max="3650" step="1" inputmode="numeric"', hint: 'Conta a partir do dia em que a pessoa entrou.' })}</div>
+          <div data-rel="date" ${s.release_mode === 'date' ? '' : raw('hidden')}>${fld({ l: 'Data de liberação', n: 'release_at', t: 'date', v: B.dateInput(s.release_at), hint: 'Libera para todo mundo nesse dia, a partir da meia-noite.' })}</div>
         </form>`),
         actions: [{ label: 'Cancelar' }, {
           label: season ? 'Salvar temporada' : 'Criar temporada', kind: 'primary',
@@ -1288,8 +1304,8 @@
         title: lesson ? 'Editar aula' : 'Nova aula', size: 'wide',
         body: String(H`<form class="stack" style="--gap:14px" novalidate>
           ${fld({ l: 'Título da aula', n: 'title', v: l.title, req: true, ph: 'Ex.: Pixel e API de Conversões', attrs: 'maxlength="160" autocomplete="off"' })}
-          ${fld({ l: 'Descrição', t: 'textarea', n: 'description', v: l.description, rows: 3, ph: 'O que o aluno aprende nesta aula.' })}
-          ${fld({ l: 'Conteúdo da aula para os consultores (opcional)', t: 'textarea', n: 'content', v: l.content || '', rows: 4, ph: 'Cole a transcrição ou o resumo do método ensinado. Os consultores IA usam este texto para ajudar os alunos.' })}
+          ${fld({ l: 'Descrição', t: 'textarea', n: 'description', v: l.description, rows: 3, ph: isCourse() ? 'O que o aluno aprende nesta aula.' : 'O que o cliente aprende a fazer nesta aula.' })}
+          ${fld({ l: 'Conteúdo da aula para os consultores (opcional)', t: 'textarea', n: 'content', v: l.content || '', rows: 4, ph: 'Cole a transcrição ou o resumo do método ensinado. Os consultores IA usam este texto para ajudar quem comprou.' })}
           ${fld({ l: 'Endereço do vídeo', n: 'video_url', t: 'url', v: l.video_url, ph: 'https://www.youtube.com/watch?v=…', attrs: 'inputmode="url" autocomplete="off"', hint: H`<span id="vhint"></span>` })}
           <div class="grid-3 les-grid">
             ${fld({ l: 'Duração (minutos)', n: 'duration_min', t: 'number', v: l.duration_min, attrs: 'min="0" max="1000" step="1" inputmode="numeric"' })}
@@ -1340,11 +1356,11 @@
     var adsDraft = null, adsSnap = '', adsInstr = '', adsRun = { running: false, warn: '', fresh: false }, adsGuides = false, adsFeed = true, adsArt = null, adsArtKey = '';
     function adsDirty() { return !!adsDraft && JSON.stringify(adsDraft.items) !== adsSnap; }
     function setAds(pack) { adsDraft = pack ? clone(pack) : null; adsSnap = adsDraft ? JSON.stringify(adsDraft.items) : ''; if (course) course.ads = pack; }
-    // dados do curso para a arte: preço e cores do rascunho, números do curso salvo
+    // dados do produto para a arte: preço e cores do rascunho, números do que está salvo
     function adsCourse() {
       var o = Object.assign({}, course || {}, draft);
       ['price', 'anchor_price', 'max_installments', 'guarantee_days'].forEach(function (k) { o[k] = Number(o[k]) || 0; });
-      o.id = course ? course.id : 'novo'; o.slug = course ? course.slug : B.slug(draft.title || 'curso'); o.stats = (course && course.stats) || {};
+      o.id = course ? course.id : 'novo'; o.slug = course ? course.slug : B.slug(draft.title || 'produto'); o.stats = (course && course.stats) || {};
       return o;
     }
     function adsArtFor(c) {
@@ -1359,8 +1375,8 @@
       </div>`;
     }
     function adsStateText() {
-      if (isNew) return 'Salve o curso para gerar os anúncios.';
-      if (!adsDraft) return 'Ainda não há anúncios para este curso.';
+      if (isNew) return 'Salve o ' + nm() + ' para gerar os anúncios.';
+      if (!adsDraft) return 'Ainda não há anúncios para este ' + nm() + '.';
       var m = adsDraft.meta || {}, bits = [m.source === 'ai' ? 'Escritos por IA' + (m.model ? ' (' + m.model + ')' : '') : 'Modelo automático'];
       if (m.generated_at) bits.push('gerados em ' + B.fmt.datetime(m.generated_at));
       if (m.edited_at) bits.push('editados por você em ' + B.fmt.datetime(m.edited_at));
@@ -1404,7 +1420,7 @@
     }
     function paintAds() {
       var grid = $p('#ads-grid'); if (!grid) return;
-      if (isNew) { grid.innerHTML = String(H`<div class="panel">${emptyState('Salve o curso primeiro', 'Depois de salvar, a plataforma escreve 10 anúncios e monta as artes para você baixar.', '', 'image')}</div>`); return; }
+      if (isNew) { grid.innerHTML = String(H`<div class="panel">${emptyState('Salve o ' + nm() + ' primeiro', 'Depois de salvar, a plataforma escreve 10 anúncios e monta as artes para você baixar.', '', 'image')}</div>`); return; }
       if (!adsDraft || !adsDraft.items || !adsDraft.items.length) {
         grid.innerHTML = String(H`<div class="panel">${emptyState('Nenhum anúncio ainda', 'Gere os 10 anúncios com IA ou comece pelo modelo automático. As artes aparecem aqui.', H`<button class="btn" type="button" data-act="ads-reset">${ic('edit')}Usar o modelo automático</button>`, 'image')}</div>`);
         return;
@@ -1482,7 +1498,7 @@
         <div class="admodal__f stack" style="--gap:14px">
           <h3 class="admodal__sec">Na arte</h3>
           ${L === 'statement' || L === 'pain' ? f('kicker', 'Chamada curta (acima do texto grande)', a.kicker) : f('kicker', 'Etiqueta no canto', a.kicker)}
-          ${f('hook', L === 'quote' ? 'Depoimento (texto real de aluno)' : L === 'offer' ? 'Nome do produto na arte' : 'Texto grande da arte', a.hook, 3, L === 'guarantee' ? 'Neste formato o número de dias é o destaque; este texto vai só na lista de anúncios.' : '')}
+          ${f('hook', L === 'quote' ? 'Depoimento (texto real de cliente)' : L === 'offer' ? 'Nome do produto na arte' : 'Texto grande da arte', a.hook, 3, L === 'guarantee' ? 'Neste formato o número de dias é o destaque; este texto vai só na lista de anúncios.' : '')}
           ${L === 'quote' ? f('author', 'Nome de quem deu o depoimento', a.author) : ''}
           ${L === 'versus' ? f('before', 'Antes (um por linha)', (a.before || []).join('\n'), 3) : ''}
           ${L === 'list' || L === 'versus' ? f('bullets', L === 'versus' ? 'Depois (um por linha)' : 'Itens (um por linha, até 4)', (a.bullets || []).join('\n'), 4) : f('sub', 'Texto de apoio', a.sub, 2)}
@@ -1520,7 +1536,7 @@
       ['hero', 'Topo', [{ k: 'kicker', l: 'Chamada curta (acima do título)' }, { k: 'headline', l: 'Título principal' }, { k: 'subheadline', l: 'Subtítulo', t: 'textarea', rows: 3 }, { k: 'cta', l: 'Texto do botão' }, { k: 'note', l: 'Nota abaixo do botão' }]],
       ['pain', 'Dores', [{ k: 'title', l: 'Título da seção' }, { k: 'items', l: 'Dores (uma por linha)', t: 'lines', rows: 6 }]],
       ['promise', 'Promessa', [{ k: 'title', l: 'Título da seção' }, { k: 'text', l: 'Texto', t: 'textarea', rows: 4 }, { k: 'pillars', t: 'rep', rep: 'lp:promise.pillars' }]],
-      ['modules', 'Conteúdo', [{ k: 'title', l: 'Título da seção' }, { k: 'intro', l: 'Introdução', t: 'textarea', rows: 3 }], 'A lista de temporadas e aulas vem do curso e entra sozinha na página.'],
+      ['modules', 'Conteúdo', [{ k: 'title', l: 'Título da seção' }, { k: 'intro', l: 'Introdução', t: 'textarea', rows: 3 }], 'A lista de temporadas e aulas entra sozinha na página. Sem aulas, a seção não aparece.'],
       ['audience', 'Para quem é', [{ k: 'title', l: 'Título da seção' }, { k: 'for', l: 'É para quem (uma por linha)', t: 'lines', rows: 5 }, { k: 'not_for', l: 'Não é para quem (uma por linha)', t: 'lines', rows: 4 }]],
       ['instructor', 'Instrutor', [{ k: 'title', l: 'Título da seção' }, { k: 'text', l: 'Texto', t: 'textarea', rows: 4 }], 'O nome e a foto vêm da aba Visual.'],
       ['bonuses', 'Bônus', [{ k: 'title', l: 'Título da seção (vazio esconde)' }, { k: 'items', t: 'rep', rep: 'lp:bonuses.items' }]],
@@ -1549,8 +1565,8 @@
       var el = $p('#lp-insumos'); if (!el) return;
       el.innerHTML = String(H`
         <section class="panel stack" style="--gap:16px">
-          ${panelHead('O que alimenta a IA', '', 'Quanto mais específico, melhor o texto. Preço, parcelas, temporadas e pixel entram sozinhos na página.')}
-          ${fld({ l: 'Promessa principal', t: 'textarea', f: 'promise', v: draft.promise, rows: 2, ph: 'O resultado concreto que o aluno leva, de preferência com prazo.' })}
+          ${panelHead('O que alimenta a IA', '', 'Quanto mais específico, melhor o texto. Preço, parcelas e pixel entram sozinhos na página.')}
+          ${fld({ l: 'Promessa principal', t: 'textarea', f: 'promise', v: draft.promise, rows: 2, ph: 'O resultado concreto que a pessoa leva, de preferência com prazo.' })}
           ${fld({ l: 'Para quem é', t: 'textarea', f: 'audience', v: draft.audience, rows: 4, ph: 'Uma linha por item', hint: 'Uma linha por item.' })}
           ${fld({ l: 'Dores do público', t: 'textarea', f: 'pains', v: draft.pains, rows: 4, ph: 'Uma por linha, na voz de quem sente', hint: 'Uma por linha, na voz de quem sente.' })}
           ${fld({ l: 'Benefícios', t: 'textarea', f: 'benefits', v: draft.benefits, rows: 4, ph: 'Título: texto', hint: 'Uma por linha, no formato “Título: texto”.' })}
@@ -1567,18 +1583,18 @@
         <section class="panel stack" style="--gap:16px">
           ${panelHead('Botão, rastreamento e SEO')}
           ${fld({ l: 'Texto do botão', f: 'cta_text', v: draft.cta_text, ph: 'Quero começar agora', attrs: 'maxlength="40" autocomplete="off"' })}
-          ${fld({ l: 'Pixel da Meta deste curso', f: 'pixel_id', v: draft.pixel_id, ph: '1234567890123456', attrs: 'inputmode="numeric" autocomplete="off"', hint: 'Vazio usa o pixel padrão das Configurações. Só números.' })}
+          ${fld({ l: 'Pixel da Meta deste ' + nm(), f: 'pixel_id', v: draft.pixel_id, ph: '1234567890123456', attrs: 'inputmode="numeric" autocomplete="off"', hint: 'Vazio usa o pixel padrão das Configurações. Só números.' })}
           ${fld({ l: 'Título de SEO', f: 'seo_title', v: draft.seo_title, attrs: 'maxlength="90" autocomplete="off"', hint: H`Aparece na aba do navegador e no Google. ${counter('seo_title', 60, draft.seo_title)}` })}
           ${fld({ l: 'Descrição de SEO', t: 'textarea', f: 'seo_desc', v: draft.seo_desc, rows: 3, hint: H`Resumo no resultado de busca. ${counter('seo_desc', 160, draft.seo_desc)}` })}
         </section>`);
     }
 
     /* ---- estado e geração com IA ---- */
-    var STEPS = ['Lendo o curso', 'Escrevendo a promessa', 'Montando a oferta e a ancoragem', 'Respondendo objeções', 'Configurando pixel e links'];
+    var STEPS = ['Lendo o produto', 'Escrevendo a promessa', 'Montando a oferta e a ancoragem', 'Respondendo objeções', 'Configurando pixel e links'];
     function lpStateText() {
-      if (isNew) return 'Salve o curso para gerar a página de vendas.';
+      if (isNew) return 'Salve o ' + nm() + ' para gerar a página de vendas.';
       var lp = lpDraft && !lpDirty() ? lpDraft : (course && course.lp) || lpDraft, m = lp && lp.meta;
-      if (!lp) return 'A página usa o modelo automático: o texto é montado a partir dos dados do curso, sem IA.';
+      if (!lp) return 'A página usa o modelo automático: o texto é montado a partir dos dados do ' + nm() + ', sem IA.';
       var bits = [];
       if (m && m.source === 'ai') bits.push('Escrita por IA' + (m.model ? ' (' + m.model + ')' : ''));
       else bits.push('Modelo automático');
@@ -1619,7 +1635,7 @@
           <button class="btn btn--primary btn--lg" type="button" data-act="gen" ${isNew ? raw('disabled') : ''}>${ic('sparkles')}Gerar página com IA</button>
           <button class="btn btn--ghost" type="button" data-act="lp-reset" ${(!isNew && (course && (course.lp || lpDraft))) ? '' : raw('disabled')}>${ic('refresh')}Voltar ao modelo automático</button>
         </div>
-        <p class="hint">A IA lê os dados do curso, as temporadas e as aulas. Preço, parcelas, temporadas e pixel entram sozinhos na página: você só cuida do texto.${src === 'template' ? ' A última tentativa usou o modelo automático.' : ''}</p>`);
+        <p class="hint">A IA lê os dados do ${nm()}${hasLessons() ? ', as temporadas e as aulas' : ''}. Preço, parcelas e pixel entram sozinhos na página: você só cuida do texto.${src === 'template' ? ' A última tentativa usou o modelo automático.' : ''}</p>`);
     }
     function paintSteps() {
       var li = $$('#gen-steps [data-step]', root); if (!li.length) return;
@@ -1708,17 +1724,17 @@
     }
     function renderSections() {
       var el = $p('#lp-sections'); if (!el) return;
-      if (isNew) { el.innerHTML = String(H`<div class="panel">${emptyState('Salve o curso primeiro', 'Depois de salvar, a IA gera a página e você edita cada seção aqui.', '', 'edit')}</div>`); return; }
+      if (isNew) { el.innerHTML = String(H`<div class="panel">${emptyState('Salve o ' + nm() + ' primeiro', 'Depois de salvar, a IA gera a página e você edita cada seção aqui.', '', 'edit')}</div>`); return; }
       if (!lpDraft) {
         el.innerHTML = String(H`<div class="panel">${emptyState('Esta página usa o modelo automático', 'Gere com IA para ter um texto sob medida ou personalize o modelo seção por seção.', H`<button class="btn" type="button" data-act="lp-template">${ic('edit')}Editar o modelo automático</button>`, 'sparkles')}</div>`);
         return;
       }
       el.innerHTML = String(H`
         <div class="lpsec-bar"><p class="t-sm t-muted">Edite o texto de cada seção. Salve para a página usar as mudanças.</p><button class="btn btn--primary btn--sm" type="button" id="lp-save" data-act="lp-save" ${lpDirty() ? '' : raw('disabled')}>${ic('check')}Salvar página</button></div>
-        <div class="accs">${LP_SECS.map(function (def) {
+        <div class="accs">${LP_SECS.filter(function (def) { return def[0] !== 'modules' || hasLessons(); }).map(function (def) {
           var key = def[0], open = !!openSecs[key];
           return H`<section class="acc${open ? ' is-open' : ''}" data-sec="${key}">
-            <button type="button" class="acc__head" data-act="sec-toggle" data-k="${key}" aria-expanded="${String(open)}"><span class="acc__title">${def[1]}</span><span class="acc__sum ellipsis">${secSummary(key)}</span>${ic('down', 'acc__chev')}</button>
+            <button type="button" class="acc__head" data-act="sec-toggle" data-k="${key}" aria-expanded="${String(open)}"><span class="acc__title">${key === 'instructor' && !isCourse() ? 'Quem fez' : def[1]}</span><span class="acc__sum ellipsis">${secSummary(key)}</span>${ic('down', 'acc__chev')}</button>
             <div class="acc__body" ${open ? '' : raw('hidden')}>
               ${def[2].map(function (f) { return secField(key, f); })}
               ${def[3] ? H`<p class="hint">${def[3]}</p>` : ''}
@@ -1740,7 +1756,7 @@
     function pvSrc() { return pageLink(course.slug, '&preview=1&_=' + Date.now()); }
     function initPreview() {
       var el = $p('#lp-preview'); if (!el) return;
-      if (isNew) { el.innerHTML = String(H`<div class="panel">${emptyState('A prévia aparece depois de salvar', 'Crie o curso e a página de vendas é gerada automaticamente.', '', 'eye')}</div>`); return; }
+      if (isNew) { el.innerHTML = String(H`<div class="panel">${emptyState('A prévia aparece depois de salvar', 'Crie o ' + nm() + ' e a página de vendas é gerada automaticamente.', '', 'eye')}</div>`); return; }
       var visible = draft.status === 'published' || draft.status === 'coming_soon';
       el.innerHTML = String(H`
         <div class="pv-stage" id="pv-stage"><div class="pv-scaler" id="pv-scaler"><iframe id="pv-iframe" title="Prévia da página de vendas" src="${pvSrc()}"></iframe></div></div>
@@ -1751,7 +1767,7 @@
           <button class="btn btn--sm btn--ghost" type="button" data-act="lp-publish">${ic('upload')}Publicar versão estática no GitHub</button>
         </div>
         <div class="pv-static" id="pv-static"></div>
-        ${!visible ? H`<p class="hint">Este curso ainda não está publicado. A prévia mostra a página só para você; publique na aba Essencial para vender.</p>` : ''}`);
+        ${!visible ? H`<p class="hint">Este ${nm()} ainda não está publicado. A prévia mostra a página só para você; publique na aba Essencial para vender.</p>` : ''}`);
       paintStatic();
       var stage = $p('#pv-stage');
       if (stage && 'ResizeObserver' in window) { var lw = stage.clientWidth; ro = new ResizeObserver(function () { if (Math.abs(stage.clientWidth - lw) > 4) { lw = stage.clientWidth; fitPreview(); } }); ro.observe(stage); }
@@ -1784,7 +1800,7 @@
       return H`<div class="ed-grid">
         <section class="panel stack" style="--gap:16px">
           ${panelHead('Programa de afiliados')}
-          ${sw({ l: 'Aceitar afiliados neste curso', f: 'aff_enabled', v: draft.aff_enabled, hint: 'Ligado e com o curso publicado, o curso aparece para afiliados pedirem acesso.' })}
+          ${sw({ l: 'Aceitar afiliados neste ' + nm(), f: 'aff_enabled', v: draft.aff_enabled, hint: 'Ligado e com o ' + nm() + ' publicado, ele aparece para afiliados pedirem acesso.' })}
           <div class="grid-2">
             ${fld({ l: 'Comissão (%)', f: 'aff_commission', t: 'number', v: draft.aff_commission, post: '%', attrs: 'min="0" max="90" step="1" inputmode="numeric"', hint: 'Percentual do valor pago. Máximo 90.' })}
             ${fld({ l: 'Duração do cookie (dias)', f: 'aff_cookie_days', t: 'number', v: draft.aff_cookie_days, attrs: 'min="1" max="365" step="1" inputmode="numeric"', hint: 'Por quanto tempo a venda ainda conta para o afiliado depois do clique.' })}
@@ -1793,13 +1809,13 @@
           ${fld({ l: 'Link dos materiais de divulgação', f: 'aff_materials', t: 'url', v: draft.aff_materials, ph: 'https://drive.google.com/…', attrs: 'inputmode="url" autocomplete="off"', hint: 'Pasta com criativos, textos e vídeos que o afiliado pode usar.' })}
         </section>
         <section class="panel panel--flush">
-          <div class="aff-head">${panelHead('Afiliados deste curso', '', 'A comissão personalizada vale só para este curso. Vazio usa o padrão do curso.')}</div>
+          <div class="aff-head">${panelHead('Afiliados deste ' + nm(), '', 'A comissão personalizada vale só aqui. Vazio usa o padrão do ' + nm() + '.')}</div>
           <div id="aff-list">${skel(120)}</div>
         </section>
       </div>`;
     }
     function loadAffList(force) {
-      if (isNew || !course) { var h = $p('#aff-list'); if (h) h.innerHTML = String(emptyState('Salve o curso primeiro', 'Os afiliados aparecem aqui depois que o curso for criado.', '', 'users')); return; }
+      if (isNew || !course) { var h = $p('#aff-list'); if (h) h.innerHTML = String(emptyState('Salve o ' + nm() + ' primeiro', 'Os afiliados aparecem aqui depois que ele for criado.', '', 'users')); return; }
       getAffiliates(force !== false).then(function (res) {
         if (!ctx.live()) return;
         S.counts.aff = (res.pending || []).length; paintCounts();
@@ -1816,7 +1832,7 @@
     }
     function paintAffList() {
       var el = $p('#aff-list'); if (!el || !affRows) return;
-      if (!affRows.length) { el.innerHTML = String(emptyState('Nenhum afiliado neste curso ainda', draft.aff_enabled ? 'Quando alguém pedir afiliação, o pedido aparece aqui e em Afiliados.' : 'Ligue “Aceitar afiliados” e salve para abrir o programa deste curso.', '', 'users')); return; }
+      if (!affRows.length) { el.innerHTML = String(emptyState('Nenhum afiliado neste ' + nm() + ' ainda', draft.aff_enabled ? 'Quando alguém pedir afiliação, o pedido aparece aqui e em Afiliados.' : 'Ligue “Aceitar afiliados” e salve para abrir o programa deste ' + nm() + '.', '', 'users')); return; }
       el.innerHTML = String(H`<div class="table-wrap table-wrap--bare"><table class="table table--dense">
         <thead><tr><th>Afiliado</th><th>Status</th><th class="num">Comissão</th><th></th></tr></thead>
         <tbody>${affRows.map(function (r) {
@@ -1842,8 +1858,8 @@
     }
     function validate() {
       if (String(draft.title || '').trim().length < 2) {
-        setTab('essencial'); markErr('title', 'Dê um título ao curso.'); var t = $p('[data-f="title"]'); if (t) t.focus();
-        return 'Dê um título ao curso.';
+        setTab('essencial'); markErr('title', 'Dê um título ao ' + nm() + '.'); var t = $p('[data-f="title"]'); if (t) t.focus();
+        return 'Dê um título ao ' + nm() + '.';
       }
       if (!(draft.methods || []).length) { setTab('oferta'); return 'Escolha ao menos uma forma de pagamento (Pix ou Cartão).'; }
       var cu = String(draft.checkout_url || '').trim(); if (cu && !/^https?:\/\//i.test(cu)) { setTab('oferta'); return 'O checkout externo precisa começar com https://'; }
@@ -1860,7 +1876,7 @@
         drop('courses', 'affs');
         if (wasNew) {
           S.guard = null; S.autoGen = r.course.id;
-          B.toast('Curso criado', 'ok');
+          B.toast(capFirst(nm()) + ' criado', 'ok');
           B.router.go('/curso/' + r.course.id + '?aba=lp', { replace: true });
           return r;
         }
@@ -1868,7 +1884,7 @@
         course = r.course; draft = toDraft(course); snap = JSON.stringify(payload());
         if (!lpDirty()) { lpDraft = course.lp ? clone(course.lp) : null; lpSnap = lpDraft ? JSON.stringify(lpDraft) : ''; }
         rebuildTabs();
-        if (!o.stay) { B.toast('Curso salvo', 'ok'); }
+        if (!o.stay) { B.toast(capFirst(nm()) + ' salvo', 'ok'); }
         if (built.lp) reloadPreview();
         return r;
       }, function (e) { B.fail(e); throw e; });
@@ -1894,7 +1910,8 @@
 
     /* =================== eventos =================== */
     function afterDraft(path, t) {
-      if (path === 'kind') { var gb = $p('[data-game-box]'); if (gb) gb.hidden = draft.kind !== 'game'; }
+      // trocou o tipo: as palavras das outras abas mudam junto, então elas são montadas de novo ao abrir
+      if (path === 'kind') { var gb = $p('[data-game-box]'); if (gb) gb.hidden = draft.kind !== 'game'; paintHead(); paintSlug(); Object.keys(built).forEach(function (k) { if (k !== 'essencial' && k !== 'lp') built[k] = false; }); }
       if (path === 'title') {
         if (!slugTouched) { draft.slug = B.slug(draft.title); var si = $p('[data-f="slug"]'); if (si) si.value = draft.slug; }
         markErr('title', ''); paintHead(); paintSlug(); paintVisual();
@@ -1978,9 +1995,9 @@
         },
         'ad-edit': function (el) { adModal(Number(el.dataset.i)); },
         archive: function (el) {
-          B.confirm({ title: 'Arquivar curso', text: '“' + (draft.title || 'Curso') + '” sai do catálogo, da página de vendas e da área dos alunos. Quem já comprou deixa de ver o curso enquanto ele estiver arquivado. Nada é apagado.', ok: 'Arquivar', danger: true }).then(function (ok) {
+          B.confirm({ title: 'Arquivar ' + nm(), text: '“' + (draft.title || capFirst(nm())) + '” sai do catálogo, da página de vendas e da conta de quem tem. Quem já comprou deixa de ver enquanto estiver arquivado. Nada é apagado.', ok: 'Arquivar', danger: true }).then(function (ok) {
             if (!ok) return;
-            busy(el, B.api('adminCourseDelete', { id: course.id })).then(function () { drop('courses'); S.guard = null; B.toast('Curso arquivado', 'ok'); B.router.go('/cursos'); }).catch(B.fail);
+            busy(el, B.api('adminCourseDelete', { id: course.id })).then(function () { drop('courses'); S.guard = null; B.toast(capFirst(nm()) + ' arquivado', 'ok'); B.router.go('/cursos'); }).catch(B.fail);
           });
         },
         'img-up': function (el) {
@@ -2012,7 +2029,7 @@
             refreshDirty();
           }).catch(B.fail);
         },
-        'season-add': function () { if (isNew) { B.toast('Crie o curso antes de adicionar temporadas.', 'info'); return; } seasonModal(null); },
+        'season-add': function () { if (isNew) { B.toast('Crie o ' + nm() + ' antes de adicionar temporadas.', 'info'); return; } seasonModal(null); },
         'season-edit': function (el) { var s = findSeason(el.dataset.id); if (s) seasonModal(s); },
         'season-toggle': function (el) {
           var id = el.dataset.id, open = openSeasons[id] === false; openSeasons[id] = open;
@@ -2033,7 +2050,7 @@
         'lesson-down': function (el) { var s = findSeason(el.dataset.s); if (s) busy(el, move('Lessons', s.lessons.map(function (l) { return l.id; }), el.dataset.id, 1)).catch(B.fail); },
         'lesson-del': function (el) {
           var f = findLesson(el.dataset.id); if (!f) return;
-          B.confirm({ title: 'Excluir aula', text: '“' + f.l.title + '” será excluída, junto com o progresso dos alunos nela. Não dá para desfazer.', ok: 'Excluir aula', danger: true }).then(function (ok) {
+          B.confirm({ title: 'Excluir aula', text: '“' + f.l.title + '” será excluída, junto com o progresso de quem já assistiu. Não dá para desfazer.', ok: 'Excluir aula', danger: true }).then(function (ok) {
             if (!ok) return;
             B.api('adminLessonDelete', { id: f.l.id }).then(function (r) { applyContent(r.course); B.toast('Aula excluída', 'ok'); }).catch(B.fail);
           });
@@ -2045,7 +2062,7 @@
           } else generate({});
         },
         'lp-reset': function (el) {
-          B.confirm({ title: 'Voltar ao modelo automático', text: 'O texto gerado e as suas edições na página de vendas serão descartados. A página volta a ser montada sozinha a partir dos dados do curso.', ok: 'Voltar ao modelo', danger: true }).then(function (ok) {
+          B.confirm({ title: 'Voltar ao modelo automático', text: 'O texto gerado e as suas edições na página de vendas serão descartados. A página volta a ser montada sozinha a partir dos dados do ' + nm() + '.', ok: 'Voltar ao modelo', danger: true }).then(function (ok) {
             if (!ok) return;
             busy(el, B.api('adminLPReset', { course_id: course.id })).then(function () {
               afterLPChange(null, ''); gen = { running: false, step: 0, warn: '', fresh: false };
@@ -2114,9 +2131,9 @@
   function igLink(v) { v = String(v || '').trim(); if (!v) return ''; return /^https?:/i.test(v) ? v : 'https://instagram.com/' + v.replace(/^@/, '').replace(/\/$/, ''); }
   function igName(v) { v = String(v || '').trim(); var m = v.match(/instagram\.com\/([\w.]+)/i); return '@' + (m ? m[1] : v.replace(/^@/, '')); }
   function openUrl(u) { if (u) { try { window.open(u, '_blank', 'noopener'); } catch (e) {} } }
-  function roleChip(u) { var r = (u && u.roles) || []; return r.indexOf('admin') > -1 ? chip('Admin', 'info') : r.indexOf('affiliate') > -1 ? chip('Afiliado', 'mustard') : chip('Aluno', ''); }
+  function roleChip(u) { var r = (u && u.roles) || []; return r.indexOf('admin') > -1 ? chip('Admin', 'info') : r.indexOf('affiliate') > -1 ? chip('Afiliado', 'mustard') : chip('Cliente', ''); }
   function sumBy(list, k) { return round2(list.reduce(function (s, x) { return s + (Number(x[k]) || 0); }, 0)); }
-  function avgPct(u) { var c = u.courses || []; return c.length ? Math.round(c.reduce(function (s, x) { return s + (x.pct || 0); }, 0) / c.length) : 0; }
+  function avgPct(u) { var c = (u.courses || []).filter(function (x) { return B.kindWord(x) === 'curso'; }); return c.length ? Math.round(c.reduce(function (s, x) { return s + (x.pct || 0); }, 0) / c.length) : 0; }
 
   /* =====================================================================
      VENDAS
@@ -2134,7 +2151,8 @@
     var n = Number(p) || 30;
     return { from: dayStart(now - (n - 1) * DAY), to: dayEnd(now) };
   }
-  function utmText(o) { return [o.utm_source, o.utm_medium].filter(Boolean).join(' / ') || (o.src === 'lp' ? 'Página de vendas' : ''); }
+  var CANAL = { lp: 'Página de vendas', page: 'Página de checkout', app: 'Área de cursos', jogos: 'Loja de jogos', apps: 'Loja de sistemas e apps', upsell: 'Oferta pós-compra', seller: 'Atendimento comercial', sub: 'Assinatura' };
+  function utmText(o) { return [o.utm_source, o.utm_medium].filter(Boolean).join(' / ') || CANAL[o.src] || ''; }
 
   function pageSales(ctx) {
     var root = pageEl(), qs = ctx.query;
@@ -2147,7 +2165,8 @@
 
     function isFiltered() { return Object.keys(DEF).some(function (k) { return F[k] !== DEF[k]; }); }
     function slugOf(id) { var c = courses.filter(function (x) { return x.id === id; })[0]; return c ? c.slug : ''; }
-    function recoveryLink(o) { var s = slugOf(o.course_id); return s ? siteLink(s, '&checkout=1&email=' + encodeURIComponent(o.email || '')) : ''; }
+    // cobrança por link ainda aberta: o melhor link é o do próprio pagamento; assinatura não passa pelo checkout
+    function recoveryLink(o) { if (o.status === 'pending' && o.pay_url) return o.pay_url; if (o.sub_id) return ''; var s = slugOf(o.course_id); return s ? siteLink(s, '&checkout=1&email=' + encodeURIComponent(o.email || '')) : ''; }
 
     setTitle('Vendas');
     root.innerHTML = String(H`${pgHead('Vendas', 'Pedidos, cobranças e carrinhos abandonados, com a origem de cada venda.', csvButton('csv'))}
@@ -2161,7 +2180,7 @@
 
     function paintFilters() {
       var el = $('#sales-filters', root); if (!el) return;
-      var cOpts = [['', 'Todos os cursos']].concat(courses.map(function (c) { return [c.id, c.title]; }));
+      var cOpts = [['', 'Todos os produtos']].concat(courses.map(function (c) { return [c.id, c.title]; }));
       var aOpts = [['', 'Todos'], ['__direct', 'Direto (sem afiliado)']].concat(affs.filter(function (a) { return a.aff_code; }).map(function (a) { return [a.aff_code, a.aff_code + ' · ' + a.name]; }));
       if (F.aff && !aOpts.some(function (x) { return x[0] === F.aff; })) aOpts.push([F.aff, F.aff]);
       var sOpts = [['', 'Todos']].concat(sellers.map(function (s) { return [s.id, s.name]; }));
@@ -2171,7 +2190,7 @@
         <div class="fbar__custom" id="f-custom" ${F.periodo === 'custom' ? '' : raw('hidden')}>
           ${fld({ l: 'De', t: 'date', f: 'de', v: F.de })}${fld({ l: 'Até', t: 'date', f: 'ate', v: F.ate })}
         </div>
-        ${fld({ l: 'Curso', t: 'select', f: 'curso', v: F.curso, opts: cOpts })}
+        ${fld({ l: 'Produto', t: 'select', f: 'curso', v: F.curso, opts: cOpts })}
         ${fld({ l: 'Status', t: 'select', f: 'status', v: F.status, opts: SALE_ST })}
         ${fld({ l: 'Pagamento', t: 'select', f: 'metodo', v: F.metodo, opts: [['', 'Todos'], ['pix', 'Pix'], ['card', 'Cartão']] })}
         ${fld({ l: 'Afiliado', t: 'select', f: 'aff', v: F.aff, opts: aOpts })}
@@ -2218,7 +2237,7 @@
         <section class="kband" aria-label="Totais dos pedidos filtrados">
           ${kpiTile('Bruto', moneyK(t.gross), plural(t.approved, 'venda aprovada', 'vendas aprovadas'), 'kpi--hero')}
           ${kpiTile('Líquido', moneyK(t.net), 'após taxas e comissões')}
-          ${kpiTile('Taxas', moneyK(t.fees), t.gross ? B.fmt.pct(t.fees / t.gross * 100) + ' do bruto' : 'do Mercado Pago')}
+          ${kpiTile('Taxas', moneyK(t.fees), t.gross ? B.fmt.pct(t.fees / t.gross * 100) + ' do bruto' : 'de quem cobra')}
           ${kpiTile('Comissões', moneyK(t.commissions), 'para afiliados')}
           ${kpiTile('Aprovadas', int(t.approved), 'de ' + plural(data.count, 'pedido', 'pedidos'))}
           ${kpiTile('Ticket médio', moneyK(t.ticket), 'por venda aprovada')}
@@ -2229,7 +2248,7 @@
         ${os.length ? H`
           <div class="list-cap"><span class="t-sm t-muted">${data.count > os.length ? 'Mostrando os ' + int(os.length) + ' mais recentes de ' + int(data.count) + '. Refine os filtros para ver o resto.' : plural(os.length, 'pedido', 'pedidos') + (filtered ? ' com estes filtros' : ' no período')}</span>${filtered ? H`<button class="btn btn--sm btn--ghost" type="button" data-act="clear">${ic('x')}Limpar filtros</button>` : ''}</div>
           <div class="table-wrap"><table class="table sales">
-            <thead><tr><th>Data</th><th>Cliente</th><th>Curso</th><th class="num">Valor</th><th>Pagamento</th><th>Status</th><th>Afiliado</th><th>Origem</th></tr></thead>
+            <thead><tr><th>Data</th><th>Cliente</th><th>Produto</th><th class="num">Valor</th><th>Pagamento</th><th>Status</th><th>Afiliado</th><th>Origem</th></tr></thead>
             <tbody>${os.map(saleRow)}</tbody>
           </table></div>`
         : H`<div class="panel">${emptyState(filtered ? 'Nenhum pedido com estes filtros' : 'Ainda não há pedidos no período', filtered ? 'Amplie o período ou limpe os filtros para ver mais.' : 'Quando alguém iniciar uma compra, ela aparece aqui, mesmo que o pagamento não seja concluído.', filtered ? H`<button class="btn" type="button" data-act="clear">Limpar filtros</button>` : '', 'wallet')}</div>`}`);
@@ -2258,19 +2277,19 @@
             ['Afiliado', o.aff_code ? o.aff_code : 'Direto'],
             seller ? ['Vendedor', seller] : null,
             o.parent_order_id ? ['Oferta pós-compra', H`<span class="od__v">Comprada logo após outro pedido</span><button type="button" class="btn btn--sm btn--ghost" data-go="${o.parent_order_id}">Ver pedido de origem</button>`] : null,
-            o.banner_id ? ['Banner', 'Veio de um banner da área do aluno'] : null,
-            ['Canal', o.src === 'lp' || o.src === 'page' ? 'Página de vendas' : o.src === 'app' ? 'Área do aluno' : o.src === 'upsell' ? 'Oferta pós-compra' : o.src === 'seller' ? 'Atendimento comercial' : (o.src || '—')]
+            o.banner_id ? ['Banner', 'Veio de um banner dentro da plataforma'] : null,
+            ['Canal', CANAL[o.src] || o.src || '—']
           ])}</section>
           </div>
           <div class="od__col">
           <section style="order:2"><h4 class="t-hud-sub">Valores</h4>${dl([
             ['Preço de tabela', money(o.price)],
             o.discount > 0 ? ['Desconto', H`− ${money(o.discount)}${o.coupon ? H` ${chip(o.coupon, 'mustard')}` : ''}`] : (o.coupon ? ['Cupom', chip(o.coupon, 'mustard')] : null),
-            o.bump_type ? ['Order bump', H`<span class="od__v">${o.bump_title || (o.bump_type === 'course' ? 'Outro curso' : 'Produto')}</span><b>+ ${money(o.bump_amount)}</b>`] : null,
+            o.bump_type ? ['Order bump', H`<span class="od__v">${o.bump_title || (o.bump_type === 'course' ? 'Outro produto do BRASA' : 'Produto avulso')}</span><b>+ ${money(o.bump_amount)}</b>`] : null,
             ['Total cobrado', H`<b>${money(o.amount)}</b>`],
             o.method === 'card' ? ['Parcelas', (o.installments || 1) + 'x'] : null,
             o.method === 'card' && o.card_brand ? ['Cartão', H`<span class="od__v">${CARD_BRAND[String(o.card_brand).toLowerCase()] || o.card_brand}</span>`] : null,
-            ['Taxa do Mercado Pago', o.fee ? money(o.fee) : '—'],
+            ['Taxa ' + payName(o.provider, true), o.fee ? money(o.fee) : '—'],
             ['Comissão do afiliado', o.commission ? money(o.commission) : '—'],
             seller ? ['Comissão do vendedor', o.seller_commission ? H`${money(o.seller_commission)} <span class="t-xs t-faint">${seller}</span>` : H`— <span class="t-xs t-faint">${seller}</span>`] : null,
             ['Líquido para você', o.status === 'approved' ? H`<b class="t-ok">${money(net)}</b>` : '—']
@@ -2279,7 +2298,9 @@
             ['Pedido criado', B.fmt.datetime(o.created_at)],
             o.paid_at ? ['Pago em', B.fmt.datetime(o.paid_at)] : null,
             ['ID do pedido', H`<code class="od__v">${o.id}</code>${copyBtn(o.id, 'Copiar ID do pedido')}`],
-            o.mp_payment_id ? ['ID do pagamento', H`<code class="od__v">${o.mp_payment_id}</code>${copyBtn(o.mp_payment_id, 'Copiar ID do pagamento')}`] : null,
+            o.amount > 0 && o.provider ? ['Quem cobrou', payName(o.provider)] : null,
+            o.mp_payment_id ? [o.provider === 'infinitepay' ? 'Transação (NSU)' : 'ID do pagamento', H`<code class="od__v">${o.mp_payment_id}</code>${copyBtn(o.mp_payment_id, 'Copiar ID do pagamento')}`] : null,
+            o.receipt_url ? ['Comprovante', H`<a href="${B.safeUrl(o.receipt_url)}" target="_blank" rel="noopener">Abrir o comprovante</a>`] : null,
             o.status_detail ? ['Detalhe do status', H`<code class="od__v">${o.status_detail}</code>`] : null
           ])}</section>
           </div>
@@ -2287,14 +2308,42 @@
       </div>`;
     }
 
+    function afterSale(txt) { B.toast(txt, 'ok'); drop('affs'); if (ctx.live()) load(); }
+    // a InfinitePay não devolve dinheiro por aqui: a pessoa estorna no app deles e depois marca o pedido
+    function refundIP(o) { return new Promise(function (fim) {
+      var feito = false;
+      B.modal({
+        title: 'Reembolsar pedido', onClose: function () { fim(feito); },
+        body: String(H`<div class="stack" style="--gap:14px">
+          <p>A InfinitePay só devolve o dinheiro pelo aplicativo ou pela Conta Web dela. São dois passos:</p>
+          <ol class="steps-ol"><li>Na InfinitePay, abra a venda de <b>${money(o.amount)}</b> de <b>${o.name}</b>${o.paid_at ? ', paga em ' + B.fmt.datetime(o.paid_at) : ''}, e faça o estorno.</li>
+            <li>Volte aqui e confirme. O acesso a “${o.course_title}” é encerrado e a comissão do afiliado (se houver) é cancelada.</li></ol>
+          ${o.mp_payment_id ? H`<div class="row" style="--gap:8px"><span class="t-sm t-muted">Transação (NSU)</span><code class="od__v">${o.mp_payment_id}</code>${copyBtn(o.mp_payment_id, 'Copiar a transação')}</div>` : ''}
+          ${o.receipt_url ? H`<a class="t-sm" href="${B.safeUrl(o.receipt_url)}" target="_blank" rel="noopener">Abrir o comprovante</a>` : ''}</div>`),
+        actions: [{ label: 'Cancelar' }, { label: 'Já estornei, encerrar o acesso', kind: 'danger', icon: 'refresh', onClick: function () {
+          return B.api('adminRefund', { order_id: o.id, manual: true }).then(function () { feito = true; afterSale('Reembolso registrado'); });
+        } }]
+      });
+    }); }
+    // o aviso da InfinitePay não chegou, mas a venda aparece no app dela
+    function confirmIP(o) { return new Promise(function (fim) {
+      var feito = false;
+      function done(method) { return B.api('adminConfirmPayment', { order_id: o.id, method: method }).then(function () { feito = true; afterSale('Pagamento confirmado. O acesso foi liberado.'); }); }
+      B.modal({
+        title: 'Confirmar o pagamento', onClose: function () { fim(feito); },
+        body: String(H`<p>Use só depois de ver no app da InfinitePay a venda de <b>${money(o.amount)}</b> de <b>${o.name}</b>. O acesso é liberado na hora e o e-mail de compra é enviado, como numa venda normal.</p><p class="t-sm t-muted" style="margin-top:10px">Como a pessoa pagou?</p>`),
+        actions: [{ label: 'Cancelar' }, { label: 'Pix', icon: 'pix', onClick: function () { return done('pix'); } }, { label: 'Cartão', icon: 'card', onClick: function () { return done('card'); } }]
+      });
+    }); }
     function refund(o) {
+      if (o.provider === 'infinitepay') return refundIP(o);
       return B.confirm({
         title: 'Reembolsar pedido',
         text: 'Devolver ' + money(o.amount) + ' para ' + o.name + '? O acesso a “' + o.course_title + '” é encerrado e a comissão do afiliado (se houver) é cancelada. Não dá para desfazer.',
         ok: 'Reembolsar ' + money(o.amount), danger: true
       }).then(function (ok) {
         if (!ok) return false;
-        return B.api('adminRefund', { order_id: o.id }).then(function () { B.toast('Reembolso registrado', 'ok'); drop('affs'); if (ctx.live()) load(); return true; });
+        return B.api('adminRefund', { order_id: o.id }).then(function () { afterSale('Reembolso registrado'); return true; });
       });
     }
 
@@ -2303,8 +2352,9 @@
       var open = o.status === 'pending' || o.status === 'expired' || o.status === 'failed';
       var link = recoveryLink(o), actions = [{ label: 'Fechar' }];
       if (o.status !== 'refunded' && o.status !== 'chargeback') actions.push({ label: 'WhatsApp com mensagem pronta', icon: 'whatsapp', kind: 'primary', onClick: function () { waOpen('order', o.id, null, open ? 'wa_order_recovery' : (o.status === 'approved' ? 'wa_order_access' : '')); return false; } });
-      if (open && link) actions.push({ label: 'Copiar link de recuperação', icon: 'link', onClick: function () { B.copy(link); return false; } });
-      if (o.status === 'approved') actions.push({ label: 'Reembolsar', icon: 'refresh', kind: 'danger', onClick: function () { return refund(o); } });
+      if (open && link) actions.push({ label: link === o.pay_url ? 'Copiar link do pagamento' : 'Copiar link de recuperação', icon: 'link', onClick: function () { B.copy(link); return false; } });
+      if (open && o.provider === 'infinitepay') actions.push({ label: 'Achei esse pagamento', icon: 'check', onClick: function () { return confirmIP(o); } });
+      if (o.status === 'approved' && o.amount > 0) actions.push({ label: 'Reembolsar', icon: 'refresh', kind: 'danger', onClick: function () { return refund(o); } });
       var m = B.modal({ title: 'Pedido de ' + firstName(o.name), size: 'wide', body: String(orderBody(o)), actions: actions });
       B.on(m.body, 'click', '[data-go]', function (ev, el) {
         var pid = el.dataset.go, inList = data && data.orders.some(function (x) { return x.id === pid; });
@@ -2335,7 +2385,7 @@
       retry: function () { load(); },
       csv: function () {
         if (!data || !data.orders.length) { B.toast('Não há pedidos para exportar.', 'info'); return; }
-        exportCsv('vendas', ['Data', 'Pedido', 'Cliente', 'E-mail', 'Telefone', 'Curso', 'Valor', 'Cupom', 'Pagamento', 'Parcelas', 'Status', 'Afiliado', 'Comissão', 'Taxa', 'Líquido', 'Fonte', 'Mídia', 'Campanha', 'Order bump', 'Valor do bump', 'Oferta pós-compra', 'Vendedor', 'Comissão do vendedor', 'Bandeira', 'Motivo da recusa'],
+        exportCsv('vendas', ['Data', 'Pedido', 'Cliente', 'E-mail', 'Telefone', 'Produto', 'Valor', 'Cupom', 'Pagamento', 'Parcelas', 'Status', 'Afiliado', 'Comissão', 'Taxa', 'Líquido', 'Fonte', 'Mídia', 'Campanha', 'Order bump', 'Valor do bump', 'Oferta pós-compra', 'Vendedor', 'Comissão do vendedor', 'Bandeira', 'Motivo da recusa'],
           data.orders.map(function (o) {
             return [B.fmt.datetime(o.created_at), o.id, o.name, o.email, o.phone, o.course_title, num2(o.amount), o.coupon, METHOD[o.method] || o.method, o.installments || '', (ORDER_ST[o.status] || [o.status])[0], o.aff_code, num2(o.commission), num2(o.fee), num2((o.net || o.amount) - (o.commission || 0) - (o.seller_commission || 0)), o.utm_source, o.utm_medium, o.utm_campaign,
               o.bump_title || '', o.bump_type ? num2(o.bump_amount) : '', o.parent_order_id ? 'Sim' : '', o.seller_name || '', o.seller_id ? num2(o.seller_commission) : '', o.card_brand || '', o.status_message || ''];
@@ -2351,8 +2401,8 @@
   function pageStudents(ctx) {
     var root = pageEl(), F = { q: '', course: '', inactive: 0 }, seq = 0, data = null, courses = [], opened = null;
     var deb = B.debounce(function () { load(); }, 320);
-    setTitle('Alunos');
-    root.innerHTML = String(H`${pgHead('Alunos', 'Quem comprou, quanto já assistiu e quando voltou.', H`${csvButton('csv')}<button class="btn btn--primary" type="button" data-act="grant">${ic('plus')}Liberar acesso</button>`)}
+    setTitle('Clientes');
+    root.innerHTML = String(H`${pgHead('Clientes', 'Quem tem conta: o que comprou, onde parou nos cursos e quando voltou.', H`${csvButton('csv')}<button class="btn btn--primary" type="button" data-act="grant">${ic('plus')}Liberar acesso</button>`)}
       <div id="stu-filters">${skel(70)}</div>
       <div id="stu-out" class="sales-out">${bandSkel(4)}${skel(300)}</div>`);
     getCourses().catch(function () { return []; }).then(function (cs) {
@@ -2361,7 +2411,7 @@
       var el = $('#stu-filters', root);
       el.innerHTML = String(H`<form class="fbar fbar--students" role="search">
         ${fld({ l: 'Buscar', t: 'search', f: 'q', v: F.q, ph: 'Nome, e-mail ou telefone', cls: 'fbar__q', attrs: 'autocomplete="off" enterkeyhint="search"' })}
-        ${fld({ l: 'Curso', t: 'select', f: 'course', v: F.course, opts: [['', 'Todos os cursos']].concat(courses.map(function (c) { return [c.id, c.title]; })) })}
+        ${fld({ l: 'Produto', t: 'select', f: 'course', v: F.course, opts: [['', 'Todos os produtos']].concat(courses.map(function (c) { return [c.id, c.title]; })) })}
         <div class="field fbar__idle"><label id="idl-l">Parados há</label>
           <div class="seg" role="group" aria-labelledby="idl-l">${[[0, 'Todos'], [7, '7 dias'], [14, '14 dias'], [30, '30 dias']].map(function (x) { return H`<button type="button" data-act="idle" data-d="${x[0]}" class="${F.inactive === x[0] ? 'is-active' : ''}" aria-pressed="${String(F.inactive === x[0])}">${x[1]}</button>`; })}</div></div>
       </form>`);
@@ -2383,7 +2433,7 @@
 
     function stuRow(u) {
       var cs = u.courses || [], extra = cs.length - 2;
-      return H`<tr class="is-click" data-act="open-student" data-id="${u.id}" tabindex="0" role="button" aria-label="Abrir aluno ${u.name}">
+      return H`<tr class="is-click" data-act="open-student" data-id="${u.id}" tabindex="0" role="button" aria-label="Abrir cliente ${u.name}">
         <td><div class="cell-person">${raw(B.avatar(u, 36))}<div class="min0"><div class="ellipsis cell-name"><b>${u.name}</b></div><div class="t-xs t-faint ellipsis cell-name">${u.email}</div></div>${u.status === 'blocked' ? chip('Bloqueado', 'bad') : (!u.has_password ? chip('Sem senha', 'warn') : '')}</div></td>
         <td><div class="chips">${cs.slice(0, 2).map(function (c) { return H`<span class="chip chip--clip${c.status === 'active' ? ' chip--mustard' : ''}" title="${c.title}">${trunc(c.title, 26)}</span>`; })}${extra > 0 ? H`<span class="chip">+${extra}</span>` : ''}${cs.length ? '' : H`<span class="t-faint">—</span>`}</div></td>
         ${plusHtml('stuCells', u)}
@@ -2401,19 +2451,19 @@
       var filtered = !!(F.q.trim() || F.course || F.inactive);
       out.classList.remove('is-busy'); out.removeAttribute('aria-busy');
       out.innerHTML = String(H`
-        <section class="kband" aria-label="Resumo dos alunos">
-          ${kpiTile('Alunos', int(data.count), filtered ? 'com estes filtros' : 'cadastrados', 'kpi--hero')}
+        <section class="kband" aria-label="Resumo dos clientes">
+          ${kpiTile('Clientes', int(data.count), filtered ? 'com estes filtros' : 'cadastrados', 'kpi--hero')}
           ${kpiTile('Ativos em 7 dias', int(act7), list.length ? B.fmt.pct(act7 / list.length * 100, 0) + ' da lista' : '—')}
-          ${kpiTile('Parados há 30+ dias', int(idle), 'com curso e sem voltar', idle ? 'kpi--warn' : '')}
+          ${kpiTile('Parados há 30+ dias', int(idle), 'com acesso e sem voltar', idle ? 'kpi--warn' : '')}
           ${kpiTile('Sem senha criada', int(nopass), 'ainda não abriram o acesso', nopass ? 'kpi--warn' : '')}
         </section>
         ${list.length ? H`
-          ${data.count > list.length || F.inactive ? H`<div class="list-cap"><span class="t-sm t-muted">${(F.inactive ? 'Só quem tem acesso ativo e não entra há ' + F.inactive + ' dias ou mais, dos mais antigos para os mais recentes. ' : '') + (data.count > list.length ? 'Mostrando ' + int(list.length) + ' de ' + int(data.count) + '. Use a busca para achar quem você procura.' : plural(data.count, 'aluno', 'alunos') + '.')}</span></div>` : ''}
+          ${data.count > list.length || F.inactive ? H`<div class="list-cap"><span class="t-sm t-muted">${(F.inactive ? 'Só quem tem acesso ativo e não entra há ' + F.inactive + ' dias ou mais, dos mais antigos para os mais recentes. ' : '') + (data.count > list.length ? 'Mostrando ' + int(list.length) + ' de ' + int(data.count) + '. Use a busca para achar quem você procura.' : plural(data.count, 'cliente', 'clientes') + '.')}</span></div>` : ''}
           <div class="table-wrap"><table class="table students">
-            <thead><tr><th>Aluno</th><th>Cursos</th><th>Onde parou</th><th>Último acesso</th><th>Último contato</th><th class="num">Gasto</th><th class="num">Nível</th><th class="num" aria-label="WhatsApp"></th></tr></thead>
+            <thead><tr><th>Cliente</th><th>Produtos</th><th>Onde parou</th><th>Último acesso</th><th>Último contato</th><th class="num">Gasto</th><th class="num">Nível</th><th class="num" aria-label="WhatsApp"></th></tr></thead>
             <tbody>${list.map(stuRow)}</tbody>
           </table></div>`
-        : H`<div class="panel">${emptyState(filtered ? (F.inactive && !F.q.trim() && !F.course ? 'Ninguém parado há ' + F.inactive + ' dias' : 'Ninguém encontrado') : 'Ainda não há alunos', filtered ? (F.inactive ? 'Todo mundo com acesso ativo entrou nesse período. Mude o prazo ou os outros filtros para ver mais.' : 'Tente outro nome, e-mail ou curso.') : 'Quem comprar um curso aparece aqui. Você também pode liberar acesso manualmente.', filtered ? '' : H`<button class="btn btn--primary" type="button" data-act="grant">${ic('plus')}Liberar acesso</button>`, 'users')}</div>`}`);
+        : H`<div class="panel">${emptyState(filtered ? (F.inactive && !F.q.trim() && !F.course ? 'Ninguém parado há ' + F.inactive + ' dias' : 'Ninguém encontrado') : 'Ainda não há clientes', filtered ? (F.inactive ? 'Todo mundo com acesso ativo entrou nesse período. Mude o prazo ou os outros filtros para ver mais.' : 'Tente outro nome, e-mail ou produto.') : 'Quem criar conta ou comprar aparece aqui. Você também pode liberar acesso manualmente.', filtered ? '' : H`<button class="btn btn--primary" type="button" data-act="grant">${ic('plus')}Liberar acesso</button>`, 'users')}</div>`}`);
     }
 
     function studentBody(u) {
@@ -2426,16 +2476,16 @@
         ${dl([['Cadastro', B.fmt.date(u.created_at)], ['Último acesso', u.last_seen ? B.fmt.rel(u.last_seen) : 'Nunca'], ['Total gasto', u.spent > 0 ? money(u.spent) : '—'], ['Nível', 'Nv ' + u.level + ' · ' + int(u.xp) + ' XP'],
           ['Onde parou', cur ? cur.course_title + (cur.label ? ' · ' + cur.label : '') + ' · ' + cur.pct + '%' : '—'],
           ['Último contato', lc ? B.fmt.rel(lc.ts) + ' · ' + (lc.type === 'wa' ? 'WhatsApp' : 'E-mail') : 'Nunca contatado']])}
-        <h4 class="t-hud-sub stu__h">Matrículas</h4>
+        <h4 class="t-hud-sub stu__h">Produtos na conta</h4>
         ${(u.courses || []).length ? H`<ul class="enr">${u.courses.map(function (c) {
           return H`<li class="enr__it"><div class="enr__main min0">
               <div class="enr__title ellipsis">${c.title}</div>
               <div class="enr__meta t-xs t-faint">${stChip(ENR_ST, c.status)}<span>${SRC_TXT[c.source] || c.source || ''}</span><span>desde ${B.fmt.date(c.created_at)}</span>${c.expires_at ? H`<span>${c.expires_at < Date.now() ? 'expirou' : 'expira'} em ${B.fmt.date(c.expires_at)}</span>` : H`<span>acesso vitalício</span>`}</div>
-              ${progBar(c.pct)}
+              ${B.kindWord(c) === 'curso' ? progBar(c.pct) : ''}
             </div>
             ${c.status === 'active' ? H`<button type="button" class="btn btn--sm btn--danger" data-m="revoke" data-id="${c.enrollment_id}">Revogar</button>` : ''}
           </li>`;
-        })}</ul>` : H`<p class="hint">Esta pessoa ainda não tem nenhum curso.</p>`}
+        })}</ul>` : H`<p class="hint">Esta pessoa ainda não tem nenhum produto.</p>`}
         <h4 class="t-hud-sub stu__h">Falar com ${firstName(u.name)}</h4>
         <div class="row stu__talk">
           <button type="button" class="btn btn--sm btn--primary" data-wa="student" data-id="${u.id}" data-initial="${!u.has_password ? 'wa_access' : (u.days_away >= 7 ? 'wa_inactive' : '')}">${ic('whatsapp')}WhatsApp com mensagem pronta</button>
@@ -2458,7 +2508,7 @@
     }
     function openStudent(id) {
       var u = data && data.students.filter(function (x) { return x.id === id; })[0]; if (!u) return;
-      var m = B.modal({ title: 'Aluno', size: 'wide', body: String(studentBody(u)), actions: [{ label: 'Fechar' }], onClose: function () { if (opened && opened.u === u) opened = null; } });
+      var m = B.modal({ title: 'Cliente', size: 'wide', body: String(studentBody(u)), actions: [{ label: 'Fechar' }], onClose: function () { if (opened && opened.u === u) opened = null; } });
       function repaint() { m.body.innerHTML = String(studentBody(u)); paint(); plus('studentModal', m, u); }
       opened = { u: u, m: m, repaint: repaint };
       plus('studentModal', m, u);
@@ -2466,7 +2516,7 @@
         var a = el.dataset.m;
         if (a === 'revoke') {
           var e = (u.courses || []).filter(function (x) { return x.enrollment_id === el.dataset.id; })[0]; if (!e) return;
-          B.confirm({ title: 'Revogar acesso', text: u.name + ' deixa de ver “' + e.title + '” agora. O pedido e o pagamento não mudam; para devolver o dinheiro, use Vendas > Reembolsar.', ok: 'Revogar acesso', danger: true }).then(function (ok) {
+          B.confirm({ title: 'Revogar acesso', text: u.name + ' perde o acesso a “' + e.title + '” agora. O pedido e o pagamento não mudam; para devolver o dinheiro, use Vendas > Reembolsar.', ok: 'Revogar acesso', danger: true }).then(function (ok) {
             if (!ok) return;
             busy(el, B.api('adminRevoke', { enrollment_id: e.enrollment_id })).then(function () { e.status = 'revoked'; repaint(); B.toast('Acesso revogado', 'ok'); }).catch(B.fail);
           });
@@ -2486,10 +2536,10 @@
           var blocking = u.status !== 'blocked';
           var run = function () {
             busy(el, B.api('adminUser', { user_id: u.id, status: blocking ? 'blocked' : 'active' })).then(function () {
-              u.status = blocking ? 'blocked' : 'active'; repaint(); B.toast(blocking ? 'Aluno bloqueado' : 'Aluno desbloqueado', 'ok');
+              u.status = blocking ? 'blocked' : 'active'; repaint(); B.toast(blocking ? 'Cliente bloqueado' : 'Cliente desbloqueado', 'ok');
             }).catch(B.fail);
           };
-          if (blocking) B.confirm({ title: 'Bloquear aluno', text: u.name + ' não consegue mais entrar na plataforma até você desbloquear. Os cursos e o histórico continuam guardados.', ok: 'Bloquear', danger: true }).then(function (ok) { if (ok) run(); });
+          if (blocking) B.confirm({ title: 'Bloquear cliente', text: u.name + ' não consegue mais entrar na plataforma até você desbloquear. As compras e o histórico continuam guardados.', ok: 'Bloquear', danger: true }).then(function (ok) { if (ok) run(); });
           else run();
         }
       });
@@ -2497,14 +2547,14 @@
 
     function grantModal() {
       var cs = courses.filter(function (c) { return c.status !== 'archived'; });
-      if (!cs.length) { B.toast('Crie um curso antes de liberar acesso.', 'info'); return; }
+      if (!cs.length) { B.toast('Crie um produto antes de liberar acesso.', 'info'); return; }
       var m = B.modal({
         title: 'Liberar acesso',
         body: String(H`<form class="stack" style="--gap:14px" novalidate>
           <p class="t-sm t-muted">Dê acesso sem cobrança a um curso, jogo, livro ou sistema: bônus, parceria, teste. Num sistema por assinatura (como o Agenda Studio), vira cortesia: a pessoa usa sem pagar e o painel mostra "Cortesia do Brasa". Se a pessoa ainda não tem conta, criamos uma e enviamos o link para ela criar a senha.</p>
           ${fld({ l: 'E-mail', n: 'email', t: 'email', req: true, ph: 'pessoa@email.com', attrs: 'autocomplete="off" inputmode="email"' })}
           ${fld({ l: 'Nome', n: 'name', ph: 'Como a pessoa quer ser chamada', attrs: 'autocomplete="off"' })}
-          ${fld({ l: 'Curso', n: 'course_id', t: 'select', v: F.course, opts: cs.map(function (c) { return [c.id, c.title]; }) })}
+          ${fld({ l: 'Produto', n: 'course_id', t: 'select', v: F.course, opts: cs.map(function (c) { return [c.id, c.title]; }) })}
           ${fld({ l: 'Dias de acesso', n: 'days', t: 'number', ph: '0', post: 'dias', attrs: 'min="0" max="3650" step="1" inputmode="numeric"', hint: 'Vazio ou zero segue o prazo do produto (num sistema, para sempre). Com dias, a cortesia acaba sozinha.' })}
           ${sw({ l: 'Avisar a pessoa por e-mail', n: 'notify', v: true, hint: 'Envia o acesso, ou o link para criar a senha.' })}
         </form>`),
@@ -2547,8 +2597,8 @@
         load();
       },
       csv: function () {
-        if (!data || !data.students.length) { B.toast('Não há alunos para exportar.', 'info'); return; }
-        exportCsv('alunos', ['Nome', 'E-mail', 'Telefone', 'Cursos', 'Progresso médio (%)', 'Gasto', 'Último acesso', 'Dias sem acessar', 'Onde parou', 'Último contato', 'Cadastro', 'Nível', 'Status'],
+        if (!data || !data.students.length) { B.toast('Não há clientes para exportar.', 'info'); return; }
+        exportCsv('clientes', ['Nome', 'E-mail', 'Telefone', 'Produtos', 'Progresso médio nos cursos (%)', 'Gasto', 'Último acesso', 'Dias sem acessar', 'Onde parou', 'Último contato', 'Cadastro', 'Nível', 'Status'],
           data.students.map(function (u) {
             var cur = u.current, lc = u.last_contact;
             return [u.name, u.email, u.phone, (u.courses || []).map(function (c) { return c.title; }).join(' | '), avgPct(u), num2(u.spent), u.last_seen ? B.fmt.datetime(u.last_seen) : '', u.days_away == null ? '' : u.days_away,
@@ -2565,7 +2615,7 @@
   function pageAffiliates(ctx) {
     var root = pageEl(), data = null, tab = ctx.query.get('aba') || '';
     setTitle('Afiliados');
-    root.innerHTML = String(H`${pgHead('Afiliados', 'Quem divulga os seus cursos, quanto vendeu e o que falta pagar.')}${bandSkel(4)}${skel(260)}`);
+    root.innerHTML = String(H`${pgHead('Afiliados', 'Quem divulga os seus produtos, quanto vendeu e o que falta pagar.')}${bandSkel(4)}${skel(260)}`);
     load();
 
     function load() {
@@ -2583,7 +2633,7 @@
       var d = data, aff = d.affiliates, avail = sumBy(aff, 'available'), wait = sumBy(aff, 'pending'), paid = sumBy(aff, 'paid');
       var withBal = aff.filter(function (a) { return a.available > 0; }).length, paidN = aff.filter(function (a) { return a.paid > 0; }).length;
       root.innerHTML = String(H`
-        ${pgHead('Afiliados', 'Quem divulga os seus cursos, quanto vendeu e o que falta pagar.')}
+        ${pgHead('Afiliados', 'Quem divulga os seus produtos, quanto vendeu e o que falta pagar.')}
         <section class="kband" aria-label="Resumo do programa">
           ${kpiTile('Pedidos pendentes', int(d.pending.length), d.pending.length ? 'esperando a sua resposta' : 'nada na fila', d.pending.length ? 'kpi--warn' : '')}
           ${kpiTile('Disponível para pagar', moneyK(avail), withBal ? plural(withBal, 'afiliado com saldo', 'afiliados com saldo') : 'nenhum saldo liberado', avail ? 'kpi--hero' : '')}
@@ -2596,9 +2646,9 @@
 
     function pendPane() {
       var p = data.pending;
-      if (!p.length) return H`<div class="panel">${emptyState('Nenhum pedido pendente', 'Quando alguém pedir para divulgar um curso, o pedido aparece aqui e no número do menu. Prefere aprovar sozinho? Ligue a aprovação automática na aba Afiliação do curso.', H`<a class="btn" href="#/cursos">Ver cursos</a>`, 'check')}</div>`;
+      if (!p.length) return H`<div class="panel">${emptyState('Nenhum pedido pendente', 'Quando alguém pedir para divulgar um produto, o pedido aparece aqui e no número do menu. Prefere aprovar sozinho? Ligue a aprovação automática na aba Afiliação do produto.', H`<a class="btn" href="#/cursos">Ver produtos</a>`, 'check')}</div>`;
       return H`<div class="pend">${p.map(function (q) {
-        var u = q.user || { name: 'Conta removida' }, c = q.course || { title: '(curso removido)', aff_commission: 0 };
+        var u = q.user || { name: 'Conta removida' }, c = q.course || { title: '(produto removido)', aff_commission: 0 };
         return H`<article class="panel pend__card">
           <div class="pend__who">${raw(B.avatar(u, 44))}<div class="min0"><b class="ellipsis" style="display:block">${u.name}</b><div class="t-xs t-faint ellipsis">${u.email || ''}</div>${u.instagram ? H`<a class="t-xs" href="${B.safeUrl(igLink(u.instagram))}" target="_blank" rel="noopener">${igName(u.instagram)}</a>` : ''}</div><span class="t-xs t-faint nowrap">${B.fmt.rel(q.created_at)}</span></div>
           ${dl([['Quer divulgar', c.title], ['Comissão padrão', B.fmt.pct(c.aff_commission, 0)]])}
@@ -2623,9 +2673,9 @@
     }
     function affPane() {
       var aff = data.affiliates;
-      if (!aff.length) return H`<div class="panel">${emptyState('Nenhum afiliado ainda', 'Abra o programa em um curso (aba Afiliação) e publique o curso. Quem pedir para divulgar aparece em Pedidos pendentes.', H`<a class="btn" href="#/cursos">Ver cursos</a>`, 'users')}</div>`;
+      if (!aff.length) return H`<div class="panel">${emptyState('Nenhum afiliado ainda', 'Abra o programa em um produto (aba Afiliação) e publique. Quem pedir para divulgar aparece em Pedidos pendentes.', H`<a class="btn" href="#/cursos">Ver produtos</a>`, 'users')}</div>`;
       return H`<div class="table-wrap"><table class="table affs">
-        <thead><tr><th>Afiliado</th><th>Código</th><th class="num">Cursos</th><th class="num">Cliques</th><th class="num">Vendas</th><th class="num">Receita</th><th class="num">No mês</th><th class="num">A liberar</th><th class="num">Disponível</th><th class="num">Pago</th><th>Chave Pix</th><th></th></tr></thead>
+        <thead><tr><th>Afiliado</th><th>Código</th><th class="num">Produtos</th><th class="num">Cliques</th><th class="num">Vendas</th><th class="num">Receita</th><th class="num">No mês</th><th class="num">A liberar</th><th class="num">Disponível</th><th class="num">Pago</th><th>Chave Pix</th><th></th></tr></thead>
         <tbody>${aff.map(affRow)}</tbody></table></div>`;
     }
     function payPane() {
@@ -2649,7 +2699,7 @@
         ${dl([['Cliques', int(p.clicks)], ['Vendas', int(p.sales)], ['Receita', money(p.revenue)], ['Disponível', money(p.available)],
           ['Vendas no mês', int(p.month_sales)], ['Vendido no mês', money(p.month_revenue)], ['Comissão do mês', money(p.month_commission)], ['Em garantia', money(p.pending)]])}
         <div class="row stu__talk"><button type="button" class="btn btn--sm btn--primary" data-wa="affiliate" data-id="${p.id}" data-initial="${p.available > 0 ? 'wa_aff_payout' : 'wa_aff_month'}">${ic('whatsapp')}WhatsApp com mensagem pronta</button></div>
-        <h4 class="t-hud-sub stu__h">Afiliações por curso</h4>
+        <h4 class="t-hud-sub stu__h">Afiliações por produto</h4>
         ${(p.affiliations || []).length ? H`<ul class="enr">${p.affiliations.map(function (a) {
           return H`<li class="enr__it enr__it--wrap"><div class="enr__main min0">
               <div class="enr__title ellipsis">${a.course_title}</div>
@@ -2662,7 +2712,7 @@
               ${a.status === 'rejected' || a.status === 'blocked' ? H`<button type="button" class="btn btn--sm" data-m="st" data-id="${a.id}" data-st="approved">${a.status === 'blocked' ? 'Desbloquear' : 'Aprovar'}</button>` : ''}
             </div>
           </li>`;
-        })}</ul><p class="hint">Comissão em branco usa o percentual padrão do curso (mostrado no campo).</p>` : H`<p class="hint">Sem afiliações.</p>`}
+        })}</ul><p class="hint">Comissão em branco usa o percentual padrão do produto (mostrado no campo).</p>` : H`<p class="hint">Sem afiliações.</p>`}
       </div>`;
     }
     function manage(id) {
@@ -2743,7 +2793,7 @@
         ${list.length ? H`
           <div class="list-cap"><span class="t-sm t-muted">${plural(list.length, 'cupom', 'cupons')} · ${act} ${act === 1 ? 'ativo' : 'ativos'} · ${plural(uses, 'uso', 'usos')} no total</span></div>
           <div class="table-wrap"><table class="table coupons">
-            <thead><tr><th>Código</th><th>Desconto</th><th>Curso</th><th class="num">Usos</th><th>Validade</th><th>Afiliado</th><th>Ativo</th><th></th></tr></thead>
+            <thead><tr><th>Código</th><th>Desconto</th><th>Produto</th><th class="num">Usos</th><th>Validade</th><th>Afiliado</th><th>Ativo</th><th></th></tr></thead>
             <tbody>${list.map(row)}</tbody></table></div>`
         : H`<div class="panel">${emptyState('Nenhum cupom ainda', 'Crie um código para usar em anúncios, e-mails de recuperação ou parcerias.', H`<button class="btn btn--primary" type="button" data-act="new">${ic('plus')}Criar o primeiro cupom</button>`, 'tag')}</div>`}`);
     }
@@ -2751,7 +2801,7 @@
     function genCode() { var w = ['BRASA', 'FOGO', 'VIP', 'AMIGO', 'LANCA']; return w[Math.floor(Math.random() * w.length)] + (10 + Math.floor(Math.random() * 90)); }
     function couponModal(c) {
       var edit = !!c; c = c || { code: '', type: 'percent', value: 10, course_id: '', max_uses: 0, expires_at: 0, aff_code: '', active: true };
-      var cOpts = [['', 'Todos os cursos']].concat(courses.filter(function (x) { return x.status !== 'archived' || x.id === c.course_id; }).map(function (x) { return [x.id, x.title]; }));
+      var cOpts = [['', 'Todos os produtos']].concat(courses.filter(function (x) { return x.status !== 'archived' || x.id === c.course_id; }).map(function (x) { return [x.id, x.title]; }));
       var aOpts = [['', 'Nenhum']].concat(affs.filter(function (a) { return a.aff_code; }).map(function (a) { return [a.aff_code, a.aff_code + ' · ' + a.name]; }));
       if (c.aff_code && !aOpts.some(function (x) { return x[0] === c.aff_code; })) aOpts.push([c.aff_code, c.aff_code]);
       var m = B.modal({
@@ -2786,7 +2836,7 @@
             if (edit) o.id = c.id;
             return B.api('adminCouponSave', { coupon: o }).then(function (r) {
               var cs = courses.filter(function (x) { return x.id === r.coupon.course_id; })[0];
-              var row2 = Object.assign({ course_title: cs ? cs.title : 'Todos os cursos' }, r.coupon);
+              var row2 = Object.assign({ course_title: cs ? cs.title : 'Todos os produtos' }, r.coupon);
               if (edit) { var i = list.indexOf(byId(c.id)); if (i > -1) list[i] = Object.assign({}, list[i], row2); }
               else list.unshift(row2);
               B.toast(edit ? 'Cupom salvo' : 'Cupom criado', 'ok'); if (ctx.live()) paint();
@@ -2827,7 +2877,7 @@
   function pageSupport(ctx) {
     var root = pageEl(), threads = [], sel = ctx.query.get('u') || '', msgs = [], timer = null, sending = false, listErr = '';
     setTitle('Suporte');
-    root.innerHTML = String(H`${pgHead('Suporte', 'Conversas com alunos e afiliados. Quando a pessoa está fora do painel, a resposta também vai por e-mail.')}
+    root.innerHTML = String(H`${pgHead('Suporte', 'Conversas com clientes e afiliados. Quando a pessoa está fora do painel, a resposta também vai por e-mail.')}
       <div class="sup${sel ? ' is-open' : ''}" id="sup">
         <aside class="sup__list" aria-label="Conversas"><div id="sup-list" class="sup__scroll">${skel(66)}${skel(66)}${skel(66)}</div></aside>
         <section class="sup__thread" id="sup-thread" aria-label="Conversa"></section>
@@ -2860,7 +2910,7 @@
     function paintList() {
       var el = $('#sup-list', root); if (!el) return;
       if (listErr) { el.innerHTML = String(emptyState('Não foi possível carregar', listErr, H`<button class="btn" type="button" data-act="retry">${ic('refresh')}Tentar de novo</button>`, 'alert')); return; }
-      if (!threads.length) { el.innerHTML = String(emptyState('Nenhuma conversa ainda', 'Quando alguém escrever pelo painel do aluno ou do afiliado, a conversa aparece aqui.', '', 'chat')); return; }
+      if (!threads.length) { el.innerHTML = String(emptyState('Nenhuma conversa ainda', 'Quando alguém escrever pela conta ou pelo painel do afiliado, a conversa aparece aqui.', '', 'chat')); return; }
       el.innerHTML = String(H`<ul class="thr-list">${threads.map(thrItem)}</ul>`);
     }
     function bubble(m) {
@@ -2933,8 +2983,8 @@
      CONFIGURAÇÕES
      ===================================================================== */
   var AI_MODELS = [['claude-sonnet-5-5', 'Claude Sonnet 5.5 · recomendado para textos de venda'], ['claude-haiku-5-5', 'Claude Haiku 5.5 · mais barato e rápido'], ['claude-opus-5-5', 'Claude Opus 5.5 · máxima qualidade']];
-  var NUM_KEYS = ['max_installments', 'pix_expiration_min', 'commission_release_days', 'recovery_delay_min', 'aff_default_commission', 'aff_default_cookie_days', 'crm_inactive_days', 'seller_default_commission', 'seller_default_max_discount'];
-  var SET_ANCHOR = { mercadopago: 'set-mercadopago', ia: 'set-ia', enderecos: 'set-enderecos', pixel: 'set-pixel', github: 'set-github', marca: 'set-marca', comercial: 'set-comercial', email: 'set-email' };
+  var NUM_KEYS = ['ip_card_fee', 'ip_link_hours', 'max_installments', 'pix_expiration_min', 'commission_release_days', 'recovery_delay_min', 'aff_default_commission', 'aff_default_cookie_days', 'crm_inactive_days', 'seller_default_commission', 'seller_default_max_discount'];
+  var SET_ANCHOR = { pagamento: 'set-pagamento', mercadopago: 'set-mercadopago', ia: 'set-ia', enderecos: 'set-enderecos', pixel: 'set-pixel', github: 'set-github', marca: 'set-marca', comercial: 'set-comercial', email: 'set-email' };
 
   function pageSettings(ctx) {
     var root = pageEl(), st = null, orig = '', logs = null, logLevel = '', logsOpen = false;
@@ -2982,7 +3032,7 @@
         ${st.demo ? H`<div class="note">${ic('info')}<span><b>Modo demonstração.</b> Tudo fica só neste navegador e os testes de conexão são simulados. Em produção, as chaves ficam guardadas no servidor e nunca voltam para a tela.</span></div>` : ''}
         <div class="set-cols">
           ${panel('marca', 'Marca', 'Como a plataforma se apresenta.', H`
-            <div class="note note--warn">${ic('alert')}<span>O nome da marca aparece em toda a plataforma: página de vendas, área do aluno, painel do afiliado, e-mails e certificados.</span></div>
+            <div class="note note--warn">${ic('alert')}<span>O nome da marca aparece em toda a plataforma: lojas, páginas de vendas, painel do afiliado, e-mails e certificados.</span></div>
             ${cf('brand_name', { l: 'Nome da marca', req: true, attrs: 'maxlength="40" autocomplete="off"' })}
             ${cf('brand_tagline', { l: 'Frase da marca', attrs: 'maxlength="120" autocomplete="off"', hint: 'Aparece sob o nome em algumas telas e nos e-mails.' })}
             <div class="field">
@@ -2996,31 +3046,43 @@
               ${cf('admin_email', { l: 'E-mail do administrador', t: 'email', attrs: 'autocomplete="off" inputmode="email"', hint: 'Recebe avisos de venda e testes.' })}
               ${cf('email_sender_name', { l: 'Nome do remetente', attrs: 'maxlength="60" autocomplete="off"', hint: 'Como os e-mails aparecem na caixa de entrada.' })}
             </div>`)}
-          ${panel('atendimento', 'Atendimento', 'Onde o aluno pede ajuda e lê as regras.', H`
+          ${panel('atendimento', 'Atendimento', 'Onde o cliente pede ajuda e lê as regras.', H`
             ${cf('support_whatsapp', { l: 'WhatsApp de atendimento', ph: '5511999999999', attrs: 'inputmode="tel" autocomplete="off"', hint: 'Com DDI e DDD, só números. Vira o botão de ajuda nas páginas.' })}
             ${cf('support_email', { l: 'E-mail de atendimento', t: 'email', attrs: 'autocomplete="off" inputmode="email"' })}
             ${cf('terms_url', { l: 'Link dos Termos de uso', t: 'url', ph: 'https://…', attrs: 'inputmode="url" autocomplete="off"' })}
             ${cf('privacy_url', { l: 'Link da Política de privacidade', t: 'url', ph: 'https://…', attrs: 'inputmode="url" autocomplete="off"' })}`)}
           ${panel('enderecos', 'Endereços', 'De onde a plataforma é servida.', H`
             ${cf('site_url', { l: 'Endereço do site', t: 'url', ph: u.site || 'https://usuario.github.io/brasa/', attrs: 'inputmode="url" autocomplete="off"', hint: 'Onde a plataforma está publicada (GitHub Pages ou domínio próprio). Entra nos links dos e-mails e nos links que você copia.' })}
-            ${cf('api_url', { l: 'Endereço da API (Apps Script)', t: 'url', ph: 'https://script.google.com/macros/s/…/exec', attrs: 'inputmode="url" autocomplete="off"', hint: 'O link do Web App publicado, terminado em /exec.' })}
-            <div class="field"><label for="set-webhook">Webhook do Mercado Pago</label>
-              <div class="input-group"><input class="input" id="set-webhook" readonly value="${u.webhook || ''}" placeholder="Preencha o endereço da API e salve" aria-label="Endereço do webhook"><button type="button" class="btn btn--sm addon-btn" ${u.webhook ? H`data-copy="${u.webhook}"` : raw('disabled')}>${ic('copy')}Copiar</button></div>
-              <div class="hint">No Mercado Pago, abra <b>Suas integrações</b> &gt; sua aplicação &gt; <b>Webhooks</b>, marque o evento <b>Pagamentos</b> e cole este endereço. É por ele que o Pix e o cartão viram venda aprovada.</div></div>`)}
-          ${panel('mercadopago', 'Mercado Pago', 'Cobrança por Pix e cartão.', H`
+            ${cf('api_url', { l: 'Endereço da API (Apps Script)', t: 'url', ph: 'https://script.google.com/macros/s/…/exec', attrs: 'inputmode="url" autocomplete="off"', hint: 'O link do Web App publicado, terminado em /exec.' })}`)}
+          ${panel('pagamento', 'Pagamentos', 'Quem cobra os seus clientes.', H`
+            <div class="note${st.pay && st.pay.ready ? '' : ' note--warn'}">${ic(st.pay && st.pay.ready ? 'check' : 'alert')}<span>${st.pay && st.pay.ready ? H`<b>${st.pay.name}</b> está cobrando as vendas novas.` : H`<b>As vendas estão paradas.</b> Falta a chave ${payName(c.pay_provider || 'infinitepay', true)} logo abaixo.`}</span></div>
+            ${cf('pay_provider', { l: 'Cobrar por', t: 'select', opts: [['infinitepay', 'InfinitePay (o cliente paga na página dela)'], ['mercadopago', 'Mercado Pago (o cliente paga sem sair do site)']], hint: 'Vale para os pedidos novos. Os que já foram abertos seguem com quem cobrou.' })}
+            ${cf('checkout_cpf', { l: 'CPF no checkout', t: 'select', opts: [['off', 'Não pedir'], ['optional', 'Opcional'], ['required', 'Obrigatório']], hint: 'Serve para emitir a nota; no Mercado Pago também reduz recusas no cartão. Pedir CPF tira conversão.' })}
+            <div class="set-sub">
+              <h3 class="t-hud-sub">InfinitePay</h3>
+              ${secretField('INFINITEPAY_API_KEY', 'Chave da API do Checkout', 'No app ou na Conta Web da InfinitePay, dentro do Checkout Integrado. Começa com inchk_. Fica guardada no servidor e nunca volta para a tela.')}
+              ${cf('ip_handle', { l: 'InfiniteTag que recebe', ph: 'nome-da-conta', attrs: 'autocomplete="off" autocapitalize="off" spellcheck="false"', hint: 'O nome da conta, sem o $. Vazio usa a mesma conta da Brasa Store. Precisa ser a conta da chave.' })}
+              ${testBtn('ip')}
+              <div class="grid-2">
+                ${cf('ip_card_fee', { l: 'Taxa do cartão à vista', t: 'number', post: '%', attrs: 'min="0" max="30" step="0.01" inputmode="decimal"', hint: 'Só para o seu relatório: a InfinitePay não informa a taxa de cada venda. Pix não tem taxa.' })}
+                ${cf('ip_link_hours', { l: 'Link do pagamento vale por', t: 'number', post: 'horas', attrs: 'min="1" max="720" step="1" inputmode="numeric"', hint: 'Depois disso a pessoa abre outro pagamento.' })}
+              </div>
+              <p class="hint">O aviso de pagamento vai junto em cada cobrança: não precisa cadastrar nada na InfinitePay. Reembolso é feito no app dela e depois marcado em Vendas.</p>
+            </div>`)}
+          ${panel('mercadopago', 'Mercado Pago', c.pay_provider === 'mercadopago' ? 'Cobrança por Pix e cartão dentro do site.' : 'Pausado. As chaves ficam guardadas para quando você quiser voltar.', H`
             ${secretField('MP_ACCESS_TOKEN', 'Access Token de produção', 'Em Suas integrações > Credenciais de produção. Começa com APP_USR-. Fica guardado no servidor e nunca volta para a tela.')}
             ${testBtn('mp')}
+            <div class="field"><label for="set-webhook">Webhook</label>
+              <div class="input-group"><input class="input" id="set-webhook" readonly value="${u.webhook || ''}" placeholder="Preencha o endereço da API e salve" aria-label="Endereço do webhook"><button type="button" class="btn btn--sm addon-btn" ${u.webhook ? H`data-copy="${u.webhook}"` : raw('disabled')}>${ic('copy')}Copiar</button></div>
+              <div class="hint">No Mercado Pago, abra <b>Suas integrações</b> &gt; sua aplicação &gt; <b>Webhooks</b>, marque o evento <b>Pagamentos</b> e cole este endereço. É por ele que o Pix e o cartão viram venda aprovada.</div></div>
             <div class="grid-2">
               ${cf('pix_expiration_min', { l: 'Pix expira em', t: 'number', post: 'min', attrs: 'min="5" max="1440" step="5" inputmode="numeric"', hint: 'Depois disso o QR Code vence.' })}
-              ${cf('max_installments', { l: 'Parcelas máximas', t: 'select', opts: inst, attrs: 'data-num', hint: 'Limite geral. Cada curso pode ter menos.' })}
+              ${cf('max_installments', { l: 'Parcelas máximas', t: 'select', opts: inst, attrs: 'data-num', hint: 'Limite geral. Cada produto pode ter menos.' })}
             </div>
-            <div class="grid-2">
-              ${cf('installment_rate', { l: 'Juros do cartão ao mês', t: 'number', post: '%', attrs: 'min="0" max="20" step="0.01" inputmode="decimal"', hint: 'Repassado ao cliente nas parcelas. Zero vende sem juros.' })}
-              ${cf('checkout_cpf', { l: 'CPF no checkout', t: 'select', opts: [['off', 'Não pedir'], ['optional', 'Opcional'], ['required', 'Obrigatório']], hint: 'Pedir CPF reduz recusas no cartão, mas tira conversão.' })}
-            </div>
+            ${cf('installment_rate', { l: 'Juros do cartão ao mês', t: 'number', post: '%', attrs: 'min="0" max="20" step="0.01" inputmode="decimal"', hint: 'Repassado ao cliente nas parcelas. Zero vende sem juros.' })}
             ${plusHtml('settingsCard', SH)}`)}
           ${panel('pixel', 'Pixel e API de Conversões', 'Meta Ads.', H`
-            ${cf('pixel_id', { l: 'Pixel padrão da Meta', ph: '1234567890123456', attrs: 'inputmode="numeric" autocomplete="off"', hint: 'Usado em todos os cursos sem pixel próprio. Só números.' })}
+            ${cf('pixel_id', { l: 'Pixel padrão da Meta', ph: '1234567890123456', attrs: 'inputmode="numeric" autocomplete="off"', hint: 'Usado em todos os produtos sem pixel próprio. Só números.' })}
             ${secretField('META_CAPI_TOKEN', 'Token da API de Conversões', 'Gerenciador de Eventos > sua origem de dados > Configurações > API de Conversões. Sem ele, só o Pixel do navegador dispara.')}
             ${cf('meta_api_version', { l: 'Versão da Graph API', ph: 'v24.0', attrs: 'autocomplete="off"', hint: 'Troque só se a Meta descontinuar a versão atual.' })}
             ${cf('meta_ad_account', { l: 'ID da conta de anúncios', ph: '1697542581992916', attrs: 'inputmode="numeric" autocomplete="off"', hint: 'Gerenciador de Anúncios, ao lado do nome da conta. Usado na página Anúncios.' })}
@@ -3044,7 +3106,7 @@
               ${cf('commission_release_days', { l: 'Liberar após', t: 'number', post: 'dias', attrs: 'min="0" max="60" step="1" inputmode="numeric"' })}
             </div>
             ${plusHtml('settingsAffBump', SH)}
-            <p class="hint">A comissão padrão vale para cursos novos. A venda só fica disponível para pagamento depois do prazo de liberação, para cobrir a garantia.</p>`)}
+            <p class="hint">A comissão padrão vale para produtos novos. A venda só fica disponível para pagamento depois do prazo de liberação, para cobrir a garantia.</p>`)}
           ${plusHtml('settingsCrm', SH)}
           ${panel('rotinas', 'Rotinas automáticas', 'O que roda sozinho.', H`
             ${csw('notify_sales', { l: 'Avisar cada venda por e-mail', hint: 'Um e-mail para o administrador a cada venda aprovada.' })}
@@ -3107,6 +3169,9 @@
       need('aff_default_commission', c.aff_default_commission >= 0 && c.aff_default_commission <= 90, 'A comissão vai de 0 a 90.');
       need('pix_expiration_min', c.pix_expiration_min >= 5 && c.pix_expiration_min <= 1440, 'Entre 5 e 1440 minutos.');
       need('installment_rate', c.installment_rate >= 0 && c.installment_rate <= 0.2, 'Entre 0% e 20%.');
+      need('ip_handle', !c.ip_handle || /^[$@]?[\w.-]{2,60}$/.test(c.ip_handle), 'Só o nome da conta, sem espaços.');
+      need('ip_card_fee', c.ip_card_fee == null || (c.ip_card_fee >= 0 && c.ip_card_fee <= 30), 'Entre 0% e 30%.');
+      need('ip_link_hours', c.ip_link_hours == null || (c.ip_link_hours >= 1 && c.ip_link_hours <= 720), 'Entre 1 e 720 horas.');
       need('mp_public_key', !c.mp_public_key || /^(APP_USR|TEST)-\S+$/.test(c.mp_public_key), 'A Public Key começa com APP_USR- (produção) ou TEST- (testes).');
       need('crm_inactive_days', c.crm_inactive_days == null || (c.crm_inactive_days >= 0 && c.crm_inactive_days <= 365), 'Entre 0 e 365 dias. Zero desliga.');
       need('seller_default_commission', c.seller_default_commission == null || (c.seller_default_commission >= 0 && c.seller_default_commission <= 90), 'A comissão vai de 0 a 90.');
@@ -3118,7 +3183,7 @@
     }
     function applyGlobals() {
       var c = st.config;
-      if (B.boot0) { B.boot0.installment_rate = c.installment_rate; B.boot0.max_installments = c.max_installments; B.boot0.checkout_cpf = c.checkout_cpf; B.boot0.pixel_id = c.pixel_id; B.boot0.aff_default_commission = c.aff_default_commission; B.boot0.affiliate_program = c.affiliate_program; }
+      if (B.boot0) { B.boot0.pay_provider = c.pay_provider; B.boot0.installment_rate = c.installment_rate; B.boot0.max_installments = c.max_installments; B.boot0.checkout_cpf = c.checkout_cpf; B.boot0.pixel_id = c.pixel_id; B.boot0.aff_default_commission = c.aff_default_commission; B.boot0.affiliate_program = c.affiliate_program; }
       B.loadBrand().then(function () {
         $$('.adm-side .brand, .adm-top .brand').forEach(function (a) { a.innerHTML = B.brandMark(); });
         setTitle('Configurações');

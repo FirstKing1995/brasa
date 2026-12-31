@@ -35,14 +35,13 @@
     if (s.minutes) out.push(B.fmt.dur(s.minutes));
     return out.join('<span class="dotsep" aria-hidden="true"></span>');
   };
-  A.rate = function () { return (B.boot0 && B.boot0.installment_rate) || 0.0299; };
   A.priceHtml = function (c, opts) {
     opts = opts || {};
     if (!(c.price > 0)) return '<span class="price__now">Grátis</span>';
-    var n = c.max_installments || 12, inst = B.installment(c.price, n, A.rate());
+    var x = B.parcel(c.price, c.max_installments || 12);
     return (c.anchor_price > c.price ? '<span class="price__was t-strike t-num">' + B.fmt.money(c.anchor_price) + '</span>' : '') +
       '<span class="price__now t-num">' + B.fmt.money(c.price) + '</span>' +
-      (n > 1 && !opts.short ? '<span class="price__inst">ou ' + n + 'x de ' + B.fmt.money(inst) + '* no cartão</span>' : '');
+      (x.text && !opts.short ? '<span class="price__inst">ou ' + x.full + '</span>' : '');
   };
 
   /* ---------------- ações comuns ---------------- */
@@ -53,7 +52,6 @@
     var h = A.state.home, owned = h ? h.courses.filter(function (x) { return x.owned; }).map(function (x) { return x.id; }) : [];
     B.checkout.open({
       course: c, user: A.user(), src: 'app', owned: owned, coupon: extra.coupon || '', banner_id: extra.banner_id || '',
-      checkout: { installment_rate: A.rate(), checkout_cpf: (B.boot0 && B.boot0.checkout_cpf) || 'optional' },
       onPaid: function () {
         A.dropHome();
         setTimeout(function () {

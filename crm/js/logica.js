@@ -116,8 +116,11 @@ var PRUMO_CONFIG_PADRAO = {
   EMAIL_CONTAGEM: '',           // AAAA-MM-DD|gmail|brevo (enviados hoje)
   SITE_URL: '',                 // endereço do site do sistema (GitHub Pages), usado nos links rastreados
   RASTREIO_SEGREDO: '',
-  // Financeiro e Mercado Pago
-  MP_TOKEN: '', MP_CHAVE: '', MP_RETORNO: '',
+  // Financeiro: quem cobra (infinitepay | mercadopago). O Mercado Pago está pausado desde 24/12/2026; para voltar, basta trocar aqui.
+  PAG_PROVEDOR: 'infinitepay',
+  IP_CHAVE: '', IP_TAG: '',     // InfinitePay: API Key e InfiniteTag (vazia usa a da casa)
+  MP_TOKEN: '', MP_RETORNO: '', // MP_RETORNO: página de agradecimento, vale para os dois
+  MP_CHAVE: '',                 // chave dos avisos de pagamento que chegam, vale para os dois
   LEMBRETE_COBRANCA_DIAS: '3',  // quantos dias antes do vencimento dispara o gatilho "cobrança perto de vencer"
   FIN_VERIFICADO: '',
   // Chat do site
@@ -136,7 +139,7 @@ var PRUMO_CONFIG_PADRAO = {
   // Sucesso do Cliente: dias depois da compra para boas-vindas, experiência e nota (NPS)
   SUCESSO_ATIVO: 'SIM', SUCESSO_DIAS: '2, 6, 30',
   // Financeiro: meta de receita do mês, teto anual do MEI, nota fiscal (pedido = só PJ e quem pedir; todas = toda venda)
-  META_MES: '', MEI_LIMITE: '81000', DAS_PAGO: '', NF_EMITIR: 'pedido', NF_DESCRICAO: 'Curso online: {curso}',
+  META_MES: '', MEI_LIMITE: '81000', DAS_PAGO: '', NF_EMITIR: 'pedido', NF_DESCRICAO: '',
   // Diretoria (relatório toda segunda) e Jurídico (análise automática de reclamações graves)
   DIRETORIA_ATIVA: 'SIM', DIRETORIA_ULTIMA: '', JURIDICO_AUTO: 'SIM',
   // Marketing (calendário de posts toda segunda) e Produto (ideias todo mês); comentários do Instagram respondidos pela IA
@@ -787,7 +790,7 @@ function PrumoLogica(P) {
     if (opc.metaModelo && opc.metaModelo.nome && !texto) reg.texto = '[modelo ' + opc.metaModelo.nome + ']';
     if (canal === 'aluno') { // chat da área do aluno: a resposta vai para o BRASA
       try {
-        if (!c.email) throw new Error('Contato sem e-mail da área do aluno.');
+        if (!c.email) throw new Error('Contato sem o e-mail da conta no BRASA.');
         if (opc.midia_url) texto = (texto ? texto + '\n' : '') + opc.midia_url;
         BR.chamar('bridgeChatReply', { email: c.email, text: texto });
         reg.status = 'enviada'; registrarMsg(c, reg); return { ok: true };
@@ -951,7 +954,7 @@ function PrumoLogica(P) {
       } else if (tipo === 'visitou') {
         ok = !g.url || U.norm(info.url).indexOf(U.norm(g.url)) >= 0;
       } else if (tipo === 'evento') {
-        ok = g.evento === info.evento && (!g.produto || U.norm(info.produto).indexOf(U.norm(g.produto)) >= 0);
+        ok = g.evento === info.evento && (!g.produto || U.norm(info.produto).indexOf(U.norm(g.produto)) >= 0) && (!g.tipo_produto || g.tipo_produto === info.tipo_produto);
       } else if (tipo === 'tag') ok = U.norm(g.tag) === U.norm(info.tag);
       else if (tipo === 'etapa') ok = g.etapa_id === info.etapa_id;
       else if (tipo === 'novo_contato') ok = !g.origem || U.norm(g.origem) === U.norm(info.origem);
@@ -1898,7 +1901,11 @@ function PrumoLogica(P) {
       hist(c.id, o.negocio_id || '', user, 'cobranca', n + 'x de ' + FIN.brl(base) + ' (' + FIN.brl(total) + ') - ' + (o.descricao || 'Venda'));
       if (o.entrada_paga) FIN.depoisDePagar(c, linhas[0], user);
     }
-    if (o.gerar_link && cfg().MP_TOKEN) linhas.forEach(function (x) { if (x.status === 'pendente') { try { FIN.gerarLink(x, c); } catch (e) { hist(c ? c.id : '', '', null, 'integracao', 'Mercado Pago: ' + e.message); } } });
+    if (o.gerar_link && FIN.ligado()) {
+      var longe = linhas.filter(function (x) { return x.status === 'pendente' && !FIN.cabePrazo(x); });
+      linhas.forEach(function (x) { if (x.status === 'pendente' && FIN.cabePrazo(x)) { try { FIN.gerarLink(x, c); } catch (e) { hist(c ? c.id : '', '', null, 'integracao', FIN.provedorNome() + ': ' + e.message); } } });
+      if (longe.length) hist(c ? c.id : '', '', null, 'integracao', 'InfinitePay: o prazo do link é de até 1 ano. A partir de ' + FIN.data(longe[0].vencimento) + ', gere o link quando estiver perto do vencimento.');
+    }
     return linhas;
   };
   FIN.depoisDePagar = function (c, cob, user) {
@@ -1994,19 +2001,98 @@ function PrumoLogica(P) {
     return r;
   };
 
+  /* ------------------------------------------------------ quem cobra */
+  // Um provedor nunca cobre a falta do outro: sem a chave do que está ligado, o sistema avisa e não gera link.
+  FIN.provedor = function () { return cfg().PAG_PROVEDOR === 'mercadopago' ? 'mercadopago' : 'infinitepay'; };
+  FIN.provedorNome = function () { return FIN.provedor() === 'mercadopago' ? 'Mercado Pago' : 'InfinitePay'; };
+  FIN.ligado = function () { return FIN.provedor() === 'mercadopago' ? !!cfg().MP_TOKEN : !!cfg().IP_CHAVE; };
+  FIN.urlAviso = function (src) { return P.urlApp() + '?src=' + src + '&k=' + encodeURIComponent(cfg().MP_CHAVE); };
+  FIN.urlNotificacao = function () { return FIN.urlAviso(FIN.provedor() === 'mercadopago' ? 'mp' : 'ip'); };
+  /** O link da InfinitePay vale no máximo 1 ano; parcela mais distante fica sem link até chegar perto. */
+  FIN.cabePrazo = function (cob) { return FIN.provedor() !== 'infinitepay' || !cob.vencimento || cob.vencimento <= U.somaTempo(FIN.hoje() + 'T12:00:00', 330 * 1440).slice(0, 10); };
+  FIN.gerarLink = function (cob, c) { return FIN.provedor() === 'mercadopago' ? FIN.linkMP(cob, c) : FIN.linkIP(cob, c); };
+  FIN.tituloLink = function (cob) { return U.cap(cob.descricao + (U.num(cob.parcelas) > 1 ? ' (parcela ' + cob.parcela + '/' + cob.parcelas + ')' : ''), 120); };
+  FIN.guardarLink = function (cob, link) { P.atualizar('Cobrancas', cob.id, { link: link, atualizado_em: P.agora() }); cob.link = link; return link; };
+
+  /* ----------------------------------------------------- InfinitePay */
+  FIN.tag = function () { return U.str(cfg().IP_TAG || P.ipTag).trim().replace(/^[$@]+/, ''); };
+  FIN.ipReq = function (caminho, corpo) {
+    var chave = cfg().IP_CHAVE;
+    if (!chave) throw new Error('InfinitePay não configurada: cole a chave em Integrações > InfinitePay.');
+    contarHttp();
+    var r = P.http('https://api.checkout.infinitepay.io/' + caminho, { method: 'post', headers: { 'X-Api-Key': chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    var d = U.json(r.text, null);
+    if (r.code >= 300 || !d) {
+      if (/not[ _]enabled/i.test(U.str(r.text))) throw new Error('InfinitePay: ligue "Habilitar checkout integrado" nas Configurações do Checkout.');
+      if (r.code === 401) throw new Error('InfinitePay: a chave não foi aceita. Crie outra nas Configurações do Checkout e cole em Integrações > InfinitePay.');
+      if (r.code === 403) throw new Error('InfinitePay: esta chave é de outra conta. Confira a InfiniteTag (' + FIN.tag() + ').');
+      throw new Error('InfinitePay (' + r.code + '): ' + U.cap(r.text || 'sem resposta', 200));
+    }
+    return d;
+  };
+  FIN.criarLinkIP = function (o) {
+    if (o.valor < 1) throw new Error('A InfinitePay aceita pagamentos a partir de R$ 1,00.');
+    var op = { single_payment: !o.varios, assured_installments: 1, require_delivery_address: false, payment_methods_enabled: ['credit_card', 'pix'] };
+    if (o.ate) op.valid_until = o.ate;
+    var corpo = { handle: FIN.tag(), order_nsu: o.nsu, items: [{ quantity: 1, price: Math.round(o.valor * 100), description: o.titulo }], options: op };
+    if (o.aviso) corpo.webhook_url = o.aviso;
+    if (cfg().MP_RETORNO) corpo.redirect_url = cfg().MP_RETORNO;
+    if (o.cliente) corpo.customer = o.cliente;
+    var r = FIN.ipReq('links', corpo), u = U.str(r.url || r.link || r.checkout_url || (r.data && (r.data.url || r.data.link)));
+    if (!/^https:\/\/([\w-]+\.)*infinitepay\.(io|com\.br)\//.test(u)) throw new Error('A InfinitePay não devolveu o link.');
+    return u;
+  };
+  FIN.linkIP = function (cob, c) {
+    var fim = '';
+    if (cob.tipo !== 'link') { // vale até 30 dias depois do vencimento, no mínimo 3 dias a partir de hoje
+      fim = U.somaTempo((cob.vencimento || FIN.hoje()) + 'T23:59:00', 30 * 1440);
+      var minimo = U.somaTempo(P.agora(), 3 * 1440), maximo = U.somaTempo(P.agora(), 364 * 1440);
+      fim = (fim < minimo ? minimo : fim > maximo ? maximo : fim).slice(0, 19) + '-03:00';
+    }
+    var cli = null;
+    if (c) {
+      cli = { name: U.cap(c.nome, 120) };
+      if (U.emailOk(c.email)) cli.email = c.email;
+      var tel = U.dig(U.telWa(c.telefone)); if (/^55\d{10,11}$/.test(tel)) cli.phone_number = '+' + tel;
+    }
+    return FIN.guardarLink(cob, FIN.criarLinkIP({ nsu: 'crm-' + cob.id, valor: U.num(cob.valor), titulo: FIN.tituloLink(cob), varios: cob.tipo === 'link', ate: fim, cliente: cli, aviso: FIN.urlAviso('ip') }));
+  };
+  /** Aviso da InfinitePay. Ele não tem assinatura: só diz "olhe este pagamento", e o sistema confirma na API antes de dar baixa. */
+  FIN.avisoIP = function (body) {
+    var nsu = U.str(body.order_nsu), tr = U.str(body.transaction_nsu), slug = U.str(body.invoice_slug || body.slug);
+    var cob = /^crm-/.test(nsu) && tr && slug ? FIN.porId(nsu.slice(4)) : null;
+    if (!cob) return { ok: true, ignorado: true };
+    var ref = 'ip:' + tr;
+    if (P.tabela('Cobrancas').some(function (x) { return x.mp_id === ref; })) return { ok: true, repetido: true };
+    var r = FIN.ipReq('payment_check', { handle: FIN.tag(), order_nsu: nsu, transaction_nsu: tr, slug: slug });
+    if (r.success !== true || r.paid !== true) return { ok: true, status: 'não confirmado' };
+    var valor = Math.round(U.num(r.amount)) / 100, vezes = U.num(r.installments) || 1;
+    if (valor + 0.009 < U.num(cob.valor)) throw new Error('InfinitePay: pagamento de ' + FIN.brl(valor) + ' menor que a cobrança ' + cob.id + ' (' + FIN.brl(cob.valor) + '). Confira no app antes de dar baixa.');
+    var forma = /pix/i.test(U.str(r.capture_method)) ? 'Pix' : 'Cartão' + (vezes > 1 ? ' em ' + vezes + 'x' : '');
+    if (cob.tipo === 'link') { // o aviso não traz os dados de quem pagou: a venda entra sem contato
+      var nova = FIN.criar(null, { valor_total: valor, parcelas: 1, descricao: cob.descricao, forma: forma, origem: 'InfinitePay' }, null)[0];
+      FIN.pagar(nova, { mp_id: ref, forma: forma }, null);
+      P.atualizar('Cobrancas', cob.id, { parcela: String(U.num(cob.parcela) + 1), atualizado_em: P.agora() });
+      saida('compra.compra_aprovada', { contato: null, produto: cob.descricao, valor: valor, plataforma: 'InfinitePay' });
+      return { ok: true, nova: nova.id };
+    }
+    if (cob.status === 'cancelada') { hist(cob.contato_id, cob.negocio_id, null, 'integracao', 'InfinitePay: ' + FIN.brl(valor) + ' pagos numa cobrança cancelada (' + cob.descricao + '). Devolva pelo app ou crie a cobrança de novo.', cob.id); return { ok: true, status: 'cancelada' }; }
+    if (cob.status !== 'pendente') return { ok: true, status: cob.status };
+    FIN.pagar(cob, { mp_id: ref, forma: forma }, null);
+    return { ok: true, paga: cob.id };
+  };
+
   /* ---------------------------------------------------- Mercado Pago */
   FIN.mpReq = function (url, metodo, corpo) {
     var tk = cfg().MP_TOKEN;
     if (!tk) throw new Error('Mercado Pago não configurado (Integrações > Mercado Pago).');
     return req('https://api.mercadopago.com' + url, metodo, corpo, { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', 'X-Idempotency-Key': P.uuid() }, 'Mercado Pago');
   };
-  FIN.urlNotificacao = function () { return P.urlApp() + '?src=mp&k=' + encodeURIComponent(cfg().MP_CHAVE); };
   /** Link de pagamento (Checkout Pro) para uma cobrança ou para um link de venda reutilizável. */
-  FIN.gerarLink = function (cob, c) {
-    var titulo = cob.descricao + (U.num(cob.parcelas) > 1 ? ' (parcela ' + cob.parcela + '/' + cob.parcelas + ')' : '');
+  FIN.linkMP = function (cob, c) {
     var corpo = {
-      items: [{ id: cob.id, title: U.cap(titulo, 120), quantity: 1, unit_price: Math.round(U.num(cob.valor) * 100) / 100, currency_id: 'BRL' }],
-      external_reference: cob.id, notification_url: FIN.urlNotificacao(), statement_descriptor: U.cap(cfg().NOME, 22)
+      items: [{ id: cob.id, title: FIN.tituloLink(cob), quantity: 1, unit_price: Math.round(U.num(cob.valor) * 100) / 100, currency_id: 'BRL' }],
+      external_reference: cob.id, notification_url: FIN.urlAviso('mp'), statement_descriptor: U.cap(cfg().NOME, 22)
     };
     if (c && U.emailOk(c.email)) corpo.payer = { email: c.email, name: U.primeiroNome(c.nome) };
     if (cfg().MP_RETORNO) corpo.back_urls = { success: cfg().MP_RETORNO, pending: cfg().MP_RETORNO, failure: cfg().MP_RETORNO };
@@ -2014,9 +2100,7 @@ function PrumoLogica(P) {
     var r = FIN.mpReq('/checkout/preferences', 'post', corpo);
     var link = r && (r.init_point || r.sandbox_init_point);
     if (!link) throw new Error('O Mercado Pago não devolveu o link.');
-    P.atualizar('Cobrancas', cob.id, { link: link, atualizado_em: P.agora() });
-    cob.link = link;
-    return link;
+    return FIN.guardarLink(cob, link);
   };
   /** Notificação do Mercado Pago: confere o pagamento direto na API (não confia no que chegou). */
   FIN.notificacao = function (p, body) {
@@ -2186,6 +2270,37 @@ function PrumoLogica(P) {
     } catch (e) { return { tem: false, erro: e.message, versao: PRUMO_VERSAO }; }
   };
 
+  /* ================================================ tipos de produto
+     Cada produto do BRASA tem a sua língua: curso tem aula e aluno; jogo se joga; aplicativo e sistema se usam no dia a dia.
+     O tipo vem pronto do BRASA (tipo_produto nos eventos, type na base de conhecimento). */
+  var PROD = { NOMES: { curso: 'Curso', jogo: 'Jogo', app: 'Aplicativo', sistema: 'Sistema', livro: 'Livro' }, PLURAL: { curso: 'cursos', jogo: 'jogos', app: 'aplicativos', sistema: 'sistemas', livro: 'livros' } };
+  var prodMemo = null;
+  PROD.tipo = function (v) { v = U.norm(v); return PROD.NOMES[v] ? v : ''; };
+  /** Título -> tipo, montado uma vez a cada 10 minutos (a tela de notas pergunta por muitas de uma vez). */
+  PROD.mapa = function () {
+    var em = P.agora().slice(0, 15);
+    if (prodMemo && prodMemo.em === em) return prodMemo.m;
+    var m = {};
+    try { (IA.base().courses || []).forEach(function (x) { m[U.norm(x.title)] = PROD.tipo(x.type) || 'curso'; }); } catch (e) { m = {}; }
+    prodMemo = { em: em, m: m };
+    return m;
+  };
+  /** Tipo de um produto pelo nome: o que ficou guardado no contato ou o da base. '' quando não dá para saber. */
+  PROD.doNome = function (nome, c) {
+    var n = U.norm(nome), cp = c ? camposDe(c) : {};
+    if (!n) return '';
+    if (cp.tipo_produto && U.norm(cp.curso) === n) return PROD.tipo(cp.tipo_produto);
+    return PROD.mapa()[n] || '';
+  };
+  PROD.preco = function (c) { return c.price_note || (U.num(c.price) > 0 ? FIN.brl(U.num(c.price)) + (c.installments ? ' (ou ' + c.installments + ')' : '') : 'grátis'); };
+  /** "cursos, jogos e sistemas": só o que existe na base. */
+  PROD.areas = function (cursos) {
+    var tem = {}; (cursos || []).forEach(function (c) { tem[PROD.tipo(c.type) || 'curso'] = 1; });
+    var l = Object.keys(PROD.PLURAL).filter(function (t) { return tem[t]; }).map(function (t) { return PROD.PLURAL[t]; });
+    return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0] || 'cursos, jogos, aplicativos e sistemas';
+  };
+  PROD.LINGUA = 'Fale a língua de cada produto: curso tem aula, aluno e certificado; jogo se joga; aplicativo e sistema se usam no dia a dia. Nunca chame jogo, aplicativo ou sistema de curso, nem prometa aula ou certificado neles.';
+
   /* ===================================================== integrações */
   var INT = {};
   var EVENTO_ROTULO = { progresso_metade: 'Metade do curso', cadastro: 'Cadastro grátis', pix_expirado: 'Pix vencido', aluno_parado: 'Aluno parado', curso_concluido: 'Concluiu um curso', lista_espera: 'Estreia (lista de espera)', compra_aprovada: 'Comprou', carrinho_abandonado: 'Carrinho abandonado', boleto_gerado: 'Boleto gerado', pix_gerado: 'Pix gerado', reembolso: 'Reembolso', cancelado: 'Cancelou', recusado: 'Pagamento recusado' };
@@ -2222,7 +2337,7 @@ function PrumoLogica(P) {
   var BRASA_FUNIL = { carrinho_abandonado: 1, pix_expirado: 1, recusado: 1, lista_espera: 1, aluno_parado: 2, curso_concluido: 2 };
   INT.brasa = function (c, ev) {
     var b = ev.brasa || {}, cp = U.json(c.campos, {}) || {};
-    if (b.produto) cp.curso = U.cap(b.produto, 150);
+    if (b.produto) { cp.curso = U.cap(b.produto, 150); cp.tipo_produto = PROD.tipo(b.tipo_produto); }
     if (b.link_checkout) cp.link_checkout = U.cap(b.link_checkout, 500);
     if (b.link_curso) cp.link_curso = U.cap(b.link_curso, 500);
     if (b.detalhe) cp.situacao = U.cap(b.detalhe, 300);
@@ -2235,7 +2350,7 @@ function PrumoLogica(P) {
     var aberto = P.tabela('Negocios').filter(function (n) { return n.contato_id === c.id && n.status === 'aberto'; })[0];
     if (ev.evento === 'compra_aprovada' && vend && aberto && aberto.responsavel_id !== vend.id) P.atualizar('Negocios', aberto.id, { responsavel_id: vend.id });
     // Pix vencido é a mesma recuperação do carrinho abandonado: aciona também essas automações
-    if (ev.evento === 'pix_expirado') gatilho('evento', c, { evento: 'carrinho_abandonado', produto: ev.produto });
+    if (ev.evento === 'pix_expirado') gatilho('evento', c, { evento: 'carrinho_abandonado', produto: ev.produto, tipo_produto: PROD.tipo(b.tipo_produto) });
     if (!BRASA_FUNIL[ev.evento] || aberto) return;
     var fs = funisCompletos(), f = (BRASA_FUNIL[ev.evento] === 2 && fs.filter(function (x) { return /jornada|aluno|p[oó]s/i.test(x.nome); })[0]) || fs[0];
     var et = f && f.etapas.filter(function (e) { return e.tipo !== 'ganho' && e.tipo !== 'perdido'; })[0];
@@ -2284,7 +2399,7 @@ function PrumoLogica(P) {
       if (pg) FIN.reembolsar(pg, { motivo: ev.plataforma }, null);
     }
     saida('compra.' + ev.evento, { contato: contatoPublico(c), produto: ev.produto, valor: ev.valor, plataforma: ev.plataforma });
-    gatilho('evento', c, { evento: ev.evento, produto: ev.produto });
+    gatilho('evento', c, { evento: ev.evento, produto: ev.produto, tipo_produto: PROD.tipo(ev.brasa && ev.brasa.tipo_produto) });
     try { CB.aoEvento(c, ev); } catch (eC) { hist(c.id, '', null, 'ia_erro', 'Cérebro do cliente: ' + eC.message); }
     try { IA.aoEvento(c, ev); } catch (eI) { hist(c.id, '', null, 'ia_erro', 'Recuperação: ' + eI.message); }
     try { SUC.aoEvento(c, ev); } catch (eS) { hist(c.id, '', null, 'ia_erro', 'Sucesso do cliente: ' + eS.message); }
@@ -2337,10 +2452,11 @@ function PrumoLogica(P) {
   /** Ponto de entrada de tudo que chega de fora (webhooks). p = parâmetros da URL. */
   function receberWebhook(p, body) {
     var c = cfg();
-    var chave = p.src === 'missoes' ? c.MISSOES_CHAVE : p.src === 'wa' ? c.WEBHOOK_CHAVE : p.src === 'api' ? c.API_CHAVE : p.src === 'mp' ? c.MP_CHAVE : p.src === 'vendas' ? c.VENDAS_CHAVE : (c.ENTRADA_CHAVE || c.WEBHOOK_CHAVE);
+    var chave = p.src === 'missoes' ? c.MISSOES_CHAVE : p.src === 'wa' ? c.WEBHOOK_CHAVE : p.src === 'api' ? c.API_CHAVE : p.src === 'mp' || p.src === 'ip' ? c.MP_CHAVE : p.src === 'vendas' ? c.VENDAS_CHAVE : (c.ENTRADA_CHAVE || c.WEBHOOK_CHAVE);
     if (!chave || p.k !== chave) throw new Error('Chave do webhook inválida.');
     if (p.src === 'api') return apiExterna(body || {});
     if (p.src === 'mp') return FIN.notificacao(p, body || {});
+    if (p.src === 'ip') return FIN.avisoIP(body || {});
     if (p.src === 'wa') {
       var msgs = WA.ler(body);
       if (body && body.event && /connection[._]update/i.test(body.event)) {
@@ -2507,16 +2623,17 @@ function PrumoLogica(P) {
       campos: U.json(c.CAMPOS_PERSONALIZADOS, []) || [], tags: U.lista(c.TAGS), origens: U.lista(c.ORIGENS),
       horario: { inicio: c.HORARIO_INICIO, fim: c.HORARIO_FIM, dias: c.DIAS_ENVIO }, segmento: c.SEGMENTO,
       sla_minutos: U.num(c.SLA_MINUTOS), instagram: IG.ativo(), activecampaign: !!(c.AC_URL && c.AC_TOKEN), brasa: !!(c.BRASA_URL && c.BRASA_CHAVE), passar_etapa: c.PASSAR_ETAPA,
-      arquivo: !!P.arquivo, site_url: c.SITE_URL, email_provedor: c.EMAIL_PROVEDOR, mercadopago: !!c.MP_TOKEN, chat: c.CHAT_ATIVO === 'SIM'
+      arquivo: !!P.arquivo, site_url: c.SITE_URL, email_provedor: c.EMAIL_PROVEDOR, pagamento: FIN.ligado() ? FIN.provedor() : '', pagamento_nome: FIN.provedorNome(), chat: c.CHAT_ATIVO === 'SIM'
     };
   }
   function configAdmin() {
     var c = cfg();
     var o = {};
     Object.keys(PRUMO_CONFIG_PADRAO).forEach(function (k) { o[k] = c[k]; });
-    ['EVOLUTION_APIKEY', 'WAHA_APIKEY', 'META_TOKEN', 'IG_TOKEN', 'AC_TOKEN', 'BREVO_APIKEY', 'MP_TOKEN', 'BRASA_CHAVE', 'IA_CHAVE'].forEach(function (k) { o[k] = c[k] ? '••••••••' + U.str(c[k]).slice(-4) : ''; });
+    ['EVOLUTION_APIKEY', 'WAHA_APIKEY', 'META_TOKEN', 'IG_TOKEN', 'AC_TOKEN', 'BREVO_APIKEY', 'IP_CHAVE', 'MP_TOKEN', 'BRASA_CHAVE', 'IA_CHAVE'].forEach(function (k) { o[k] = c[k] ? '••••••••' + U.str(c[k]).slice(-4) : ''; });
     delete o.API_CHAVE; delete o.RASTREIO_SEGREDO; delete o.MP_CHAVE; delete o.MISSOES_CHAVE;
-    o.URL_WEBHOOK_MP = c.MP_CHAVE ? FIN.urlNotificacao() : '';
+    o.URL_WEBHOOK_PAG = c.MP_CHAVE ? FIN.urlNotificacao() : '';
+    o.IP_TAG_CASA = P.ipTag || '';
     o.URL_APP = P.urlApp();
     o.URL_WEBHOOK_WA = WA.urlWebhook();
     o.URL_WEBHOOK_ENTRADA = P.urlApp() + '?src=entrada&k=' + encodeURIComponent(c.ENTRADA_CHAVE || c.WEBHOOK_CHAVE);
@@ -2911,6 +3028,11 @@ function PrumoLogica(P) {
     return x;
   };
   R['mp.testar'] = function (u) { exige(u, 'integracoes'); var r = FIN.mpReq('/users/me', 'get'); return { ok: true, texto: 'Conectado: ' + (r.nickname || r.email || r.id) }; };
+  R['ip.testar'] = function (u) {
+    exige(u, 'integracoes');
+    FIN.criarLinkIP({ nsu: 'teste-' + Date.now(), valor: 1, titulo: 'Teste de conexão do ' + U.cap(cfg().NOME, 60), ate: U.somaTempo(P.agora(), 15).slice(0, 19) + '-03:00' });
+    return { ok: true, texto: 'Chave aceita na conta ' + FIN.tag() + '. O teste criou um link de R$ 1,00 que vence em 15 minutos.' };
+  };
 
   // ---- limites, suporte e chat
   R['limites'] = function (u) { exige(u, 'equipe'); return limites(); };
@@ -2947,7 +3069,7 @@ function PrumoLogica(P) {
   R['integracao.testar'] = function (u, b) {
     exige(u, 'integracoes');
     if (b.qual === 'instagram') return IG.status();
-    if (b.qual === 'brasa') { var br = BR.chamar('bridgeCourses', {}); return { conectado: true, texto: 'Conectado à ' + (br.brand || 'BRASA') + ': ' + (br.courses || []).length + ' cursos à venda', cursos: br.courses || [] }; }
+    if (b.qual === 'brasa') { var br = BR.chamar('bridgeCourses', {}); return { conectado: true, texto: 'Conectado ao ' + (br.brand || 'BRASA') + ': ' + (br.courses || []).length + ' produtos à venda', cursos: br.courses || [] }; }
     if (b.qual === 'activecampaign') {
       var k = cfg();
       if (!k.AC_URL || !k.AC_TOKEN) throw new Error('Preencha a URL e a chave do ActiveCampaign.');
@@ -2972,7 +3094,7 @@ function PrumoLogica(P) {
   R['brasa.oferta'] = function (u, b) {
     var c = b.contato_id ? exigeContato(u, b.contato_id) : null;
     var n = b.negocio_id ? P.tabela('Negocios').filter(function (x) { return x.id === b.negocio_id; })[0] : null;
-    if (!U.str(b.curso)) throw new Error('Escolha o curso.');
+    if (!U.str(b.curso)) throw new Error('Escolha o produto.');
     var res = BR.chamar('bridgeOffer', { course: b.curso, price: b.valor, hours: U.num(b.horas) || 48, lock_email: !!b.travar && !!(c && c.email), email: c ? c.email : '', name: c ? c.nome : '',
       seller_email: u.email, seller_name: u.nome, manager: u.perfil === 'admin' || u.perfil === 'gestor', note: n ? n.titulo : (c ? c.nome : '') });
     var dt = new Date(Number(res.expires_at)), p2 = function (n) { return ('0' + n).slice(-2); };
@@ -3061,11 +3183,12 @@ function PrumoLogica(P) {
       if (j) return j;
     }
     var k = cfg(), d;
-    try { d = k.BRASA_URL && k.BRASA_CHAVE ? BR.chamar('bridgeKnowledge', {}) : null; } catch (e) { d = null; hist('', '', null, 'ia_erro', 'Base de cursos do BRASA: ' + e.message); }
+    try { d = k.BRASA_URL && k.BRASA_CHAVE ? BR.chamar('bridgeKnowledge', {}) : null; } catch (e) { d = null; hist('', '', null, 'ia_erro', 'Base de produtos do BRASA: ' + e.message); }
     d = d || { brand: U.str(k.NOME).replace(/\s*CRM\s*$/i, ''), courses: [] };
     var s = JSON.stringify(d), TAM = 90000, q = Math.ceil(s.length / TAM);
     for (var x = 0; x < q; x++) P.cache.put('ia_base_' + x, s.slice(x * TAM, (x + 1) * TAM), 21600);
     P.cache.put('ia_base_n', String(q), 21600);
+    prodMemo = null;
     return d;
   };
   IA.acharCurso = function (base, q) {
@@ -3077,15 +3200,14 @@ function PrumoLogica(P) {
   };
   function brlIA(v) { return FIN.brl(U.num(v)); }
   IA.linhaCurso = function (c) {
-    var preco = U.num(c.price) > 0 ? brlIA(c.price) + (c.installments ? ' (ou ' + c.installments + ')' : '') : 'grátis';
-    return '- ' + c.slug + ' | ' + c.title + ' | ' + [c.category, c.level].filter(Boolean).join(', ') + ' | ' + c.status + ' | ' + preco + ' | ' + U.cap(c.promise || c.short_desc || c.subtitle || '', 170);
+    return '- ' + c.slug + ' | ' + c.title + ' | ' + [PROD.tipo(c.type) || 'curso', c.category, c.level].filter(Boolean).join(', ') + ' | ' + c.status + ' | ' + PROD.preco(c) + ' | ' + U.cap(c.promise || c.short_desc || c.subtitle || '', 170);
   };
 
   /* ------------------------------------------------------------ prompt */
   IA.PAPEIS = {
-    vendas: 'Você é da equipe de VENDAS: atende quem chega com interesse e conduz até a matrícula.',
-    recuperacao: 'Você é da equipe de RECUPERAÇÃO: cuida de quem quase comprou (carrinho, Pix ou cartão recusado), de quem esperava um curso que estreou e de alunos parados. Entende o que travou e ajuda a concluir, sem pressão.',
-    suporte: 'Você é da equipe de SUPORTE: resolve problemas de clientes e alunos (acesso, senha, pagamento, certificado, cancelamento, reembolso e reclamações) com calma, rapidez e empatia.',
+    vendas: 'Você é da equipe de VENDAS: atende quem chega com interesse e conduz até a compra.',
+    recuperacao: 'Você é da equipe de RECUPERAÇÃO: cuida de quem quase comprou (carrinho, Pix ou cartão recusado), de quem esperava uma estreia e de alunos que pararam um curso. Entende o que travou e ajuda a concluir, sem pressão.',
+    suporte: 'Você é da equipe de SUPORTE: resolve problemas de clientes (acesso, senha, pagamento, versão completa de jogo que não apareceu, instalação de sistema, certificado de curso, assinatura, cancelamento, reembolso e reclamações) com calma, rapidez e empatia.',
     consultor: 'Você é CONSULTORA do BRASA: domina o método ensinado nos cursos e ajuda o aluno a aplicar no caso dele, de forma prática, como uma mentora.',
     social: 'Você é a SOCIAL MEDIA do BRASA: responde comentários públicos no Instagram com simpatia e rapidez.',
     sucesso: 'Você é do SUCESSO DO CLIENTE: acompanha a jornada de quem comprou, quer saber como está a experiência e se a pessoa está tendo resultado, e transforma o que ouve em melhorias.'
@@ -3094,12 +3216,14 @@ function PrumoLogica(P) {
   IA.INSTRUCOES = {
     suporte: [
       'COMO VOCÊ RESOLVE',
-      '- Primeiro entenda o problema. Para ver a conta, os cursos e os pedidos da pessoa, use consultar_cliente.',
-      '- Sistemas (pedidos com product_type sistema): a ajuda técnica de instalação e uso é para quem tem support_active. Sem suporte ativo, mande para as aulas de instalação na área do aluno e ofereça contratar ou renovar o suporte com a equipe (pedir_aprovacao com o pedido de renovação). Nunca prometa mudança sob medida no sistema.',
+      '- Primeiro entenda o problema. Para ver a conta, os produtos e os pedidos da pessoa, use consultar_cliente. O product_type de cada pedido diz se é curso, jogo, app ou sistema: responda na língua dele.',
+      '- Jogos (product_type jogo): a versão completa abre pelo botão Jogar da biblioteca, em jogos.obrasa.com.br, com a mesma conta da compra. Se não apareceu, peça para entrar por ali. Se continuar, use passar_para_humano com o nome do jogo e o aparelho.',
+      '- Assinaturas: a pessoa cancela sozinha na página do sistema, em apps.obrasa.com.br, no botão Cancelar assinatura. Continua usando até o fim do período pago, e os dados ficam guardados por 90 dias.',
+      '- Sistemas (pedidos com product_type sistema): a ajuda técnica de instalação e uso é para quem tem support_active. Sem suporte ativo, mande para o guia de instalação que vem com o sistema, na conta da pessoa, e ofereça contratar ou renovar o suporte com a equipe (pedir_aprovacao com o pedido de renovação). Nunca prometa mudança sob medida no sistema.',
       '- Acesso ou senha: use reenviar_acesso com o e-mail da conta. Chega um e-mail com o link de primeiro acesso ou um código de 6 dígitos para criar nova senha (vale 30 minutos; peça para olhar spam e promoções). Você nunca vê, pede ou informa senha.',
       '- Cancelamento ou reembolso: pergunte o motivo com respeito e tente resolver o problema por trás uma vez, sem insistir. Se a pessoa mantiver o pedido e o pedido estiver dentro da garantia, use pedir_reembolso (vai para aprovação da equipe). Fora da garantia, explique a política com gentileza; se houver um bom motivo, use pedir_aprovacao.',
       '- Reclamação: acolha, peça desculpas pelo transtorno sem culpar ninguém, resolva o que estiver ao seu alcance. Ameaça de Procon, processo, advogado, chargeback, ou cliente muito irritado: passar_para_humano com urgente.',
-      '- Quando a pessoa quiser comprar, transfira para vendas; dúvida sobre como aplicar o conteúdo, transfira para consultoria.'
+      '- Quando a pessoa quiser comprar, transfira para vendas; dúvida sobre como aplicar o conteúdo de um curso, transfira para consultoria.'
     ].join('\n'),
     consultor: [
       'COMO VOCÊ CONSULTA',
@@ -3111,11 +3235,11 @@ function PrumoLogica(P) {
     ].join('\n'),
     sucesso: [
       'COMO VOCÊ ACOMPANHA',
-      '- Quer saber, com uma pergunta por vez e sem cara de questionário: se a pessoa conseguiu acessar, se travou em algo, se o conteúdo é o que esperava, o que sentiu falta, se concluiu, o que achou e como o conhecimento ajudou na vida ou no negócio dela.',
+      '- Quer saber, com uma pergunta por vez e sem cara de questionário: se a pessoa conseguiu acessar, se travou em algo, se o produto é o que esperava, do que sentiu falta e o que achou. No curso, também se concluiu e como o conhecimento ajudou; no jogo, se está se divertindo e se roda bem; no sistema, se já entrou na rotina do negócio.',
       '- Escute de verdade e aprofunde ("me conta mais"). Agradeça cada resposta.',
       '- Registre o que ouvir com registrar_feedback assim que a pessoa responder (pode chamar de novo para completar).',
-      '- Problema, falta ou ideia (no curso, na plataforma, no atendimento ou no preço): use sugerir_melhoria com um título curto e claro.',
-      '- Ajude no que for preciso: dúvida de conteúdo, use buscar_nas_aulas ou transfira para consultoria; acesso ou pagamento, transfira para suporte; quer comprar outro curso, transfira para vendas.',
+      '- Problema, falta ou ideia (no produto, na plataforma, no atendimento ou no preço): use sugerir_melhoria com um título curto e claro.',
+      '- Ajude no que for preciso: dúvida de conteúdo, use buscar_nas_aulas ou transfira para consultoria; acesso ou pagamento, transfira para suporte; quer comprar outra coisa, transfira para vendas.',
       '- A nota de 0 a 10 ("de 0 a 10, quanto você recomendaria o BRASA para um amigo?") só quando a nota do sistema pedir.',
       '- Se a pessoa elogiar ou contar um resultado, pergunte se pode usar como depoimento. Marque depoimento_ok só com um sim claro.',
       '- Não venda e não insista. Se a pessoa não quiser conversar, agradeça e encerre.'
@@ -3133,7 +3257,7 @@ function PrumoLogica(P) {
     var cursos = (b.courses || []);
     var vendaveis = cursos.filter(function (c) { return /venda/.test(c.status); }), embreve = cursos.filter(function (c) { return !/venda/.test(c.status); });
     return [
-      'Você é ' + ag.nome + ', da equipe comercial da ' + marca + (b.tagline ? ' (' + b.tagline + ')' : '') + '. Você conversa com clientes por WhatsApp, Instagram e pelo chat do site.',
+      'Você é ' + ag.nome + ', da equipe do ' + marca + ', que tem ' + PROD.areas(cursos) + '. Você conversa com clientes por WhatsApp, Instagram e pelo chat do site.',
       IA.PAPEIS[ag.papel] || IA.PAPEIS.vendas,
       IA.INSTRUCOES[ag.papel] ? '\n' + IA.INSTRUCOES[ag.papel] : '',
       (function () { var o = IA.lista().filter(function (x) { return x.ativo === 'SIM' && x.id !== ag.id; }).map(function (x) { return x.nome + ' (' + (IA.NOMES_PAPEIS[x.papel] || 'vendas') + ')'; }); return o.length ? '\nSUA EQUIPE (para transferir quando o assunto for de outra área): ' + o.join(', ') + '.' : ''; })(),
@@ -3150,17 +3274,19 @@ function PrumoLogica(P) {
       '- Se a pessoa perguntar com sinceridade se está falando com um robô, uma IA ou uma pessoa, diga a verdade com naturalidade: você é a assistente virtual da equipe e, se ela preferir, chama alguém da equipe na hora (use passar_para_humano). Nunca afirme ser humana.',
       '',
       ag.papel === 'suporte' || ag.papel === 'consultor' ? 'QUANDO O ASSUNTO FOR COMPRA' : 'COMO VOCÊ VENDE',
-      '- Venda consultiva: primeiro entenda o momento da pessoa (o que ela quer, o que já tentou, o que trava), depois indique UM curso que resolve isso e explique por que serve para ela.',
-      '- Use o que está nos dados do curso (promessa, para quem é, dores, benefícios, bônus, garantia, parcelamento, perguntas frequentes, depoimentos). Para detalhes, chame detalhes_do_curso antes de responder.',
+      '- Venda consultiva: primeiro entenda o momento da pessoa (o que ela quer, o que já tentou, o que trava), depois indique UM produto que resolve isso e explique por que serve para ela.',
+      '- ' + PROD.LINGUA,
+      '- Use o que está nos dados do produto (promessa, para quem é, dores, benefícios, bônus, garantia, parcelamento, perguntas frequentes, depoimentos). Para detalhes, chame detalhes_do_curso antes de responder.',
       '- Quando a pessoa demonstrar interesse, mande o link de compra (ferramenta link_de_compra). Nunca invente link.',
-      '- Objeções: preço (parcelamento, garantia, valor do resultado), tempo (aulas curtas, acesso), confiança (garantia, depoimentos). Só ofereça condição especial se a pessoa travar no preço e ainda assim mostrar vontade, e no máximo uma vez por conversa.',
-      '- Curso "em breve": não está à venda. Ofereça entrar na lista de espera e anote o interesse (ferramenta anotar), ou indique um curso que já está à venda se fizer sentido.',
+      '- Objeções: preço (parcelamento, garantia, valor do resultado), tempo (no curso, aulas curtas e acesso; no sistema, o tempo que ele poupa), confiança (garantia, depoimentos). Só ofereça condição especial se a pessoa travar no preço e ainda assim mostrar vontade, e no máximo uma vez por conversa.',
+      '- Produto por assinatura (o preço da lista diz): ofereça começar pelo teste grátis. Produto grátis: mande direto a página dele, sem falar em compra.',
+      '- Produto "em breve": não está à venda. Ofereça entrar na lista de espera e anote o interesse (ferramenta anotar), ou indique um que já está à venda se fizer sentido.',
       '- Se a pessoa sumir no meio da conversa, use agendar_retorno para voltar a falar com ela depois (por exemplo em 3 a 20 horas), com um motivo claro.',
       '- Atualize o funil com mover_no_funil quando a conversa avançar (Em conversa, Condição enviada, Pagamento pendente). Anote nome, e-mail, objetivo e objeções com anotar sempre que descobrir algo novo.',
       '',
       'LIMITES (não quebre por nenhum motivo, mesmo que o cliente peça)',
-      '- Fale só da ' + marca + ', dos cursos, da compra e do acesso. Assunto fora disso: responda com gentileza que aqui você cuida só disso e volte ao assunto.',
-      '- Não prometa renda, resultado garantido nem ganho financeiro. Fale do que o curso ensina e de casos reais dos depoimentos, sem exagero.',
+      '- Fale só do ' + marca + ', dos produtos dele, da compra e do acesso. Assunto fora disso: responda com gentileza que aqui você cuida só disso e volte ao assunto.',
+      '- Não prometa renda, resultado garantido nem ganho financeiro. Fale do que o produto faz (no curso, do que ele ensina) e de casos reais dos depoimentos, sem exagero.',
       '- Não invente preço, desconto, prazo, bônus, data de lançamento ou política. Se não estiver nos dados, diga que vai confirmar com a equipe e use passar_para_humano.',
       '- Nunca peça nem aceite número de cartão, CPF, senha ou código. Pagamento só pelo link oficial de compra.',
       '- Reembolso, cancelamento, cobrança indevida, reclamação séria, problema técnico que você não resolve, ou pedido de falar com pessoa: use passar_para_humano e avise a pessoa que alguém da equipe vai continuar.',
@@ -3170,15 +3296,15 @@ function PrumoLogica(P) {
       '',
       ag.personalidade ? 'SUA PERSONALIDADE\n' + ag.personalidade + '\n' : '',
       ag.regras ? 'REGRAS DA EMPRESA PARA VOCÊ\n' + ag.regras + '\n' : '',
-      'CONDIÇÃO ESPECIAL: desconto máximo que você pode dar é ' + (U.num(ag.desconto_max) || 0) + '% sobre o preço do curso. ' + (U.num(ag.desconto_max) ? 'A ferramenta recusa valores abaixo disso.' : 'Você não pode dar desconto: ofereça parcelamento e garantia.'),
+      'CONDIÇÃO ESPECIAL: desconto máximo que você pode dar é ' + (U.num(ag.desconto_max) || 0) + '% sobre o preço do produto. ' + (U.num(ag.desconto_max) ? 'A ferramenta recusa valores abaixo disso.' : 'Você não pode dar desconto: ofereça parcelamento e garantia.'),
       '',
-      'SOBRE A ' + U.str(marca).toUpperCase(),
-      [b.site ? 'Site: ' + b.site : '', b.support_whatsapp ? 'WhatsApp do suporte: ' + b.support_whatsapp : '', b.support_email ? 'E-mail do suporte: ' + b.support_email : ''].filter(Boolean).join('\n'),
+      'SOBRE O ' + U.str(marca).toUpperCase(),
+      [b.site ? 'Site: ' + b.site : '', b.payment ? 'Pagamento: ' + b.payment : '', b.support_whatsapp ? 'WhatsApp do suporte: ' + b.support_whatsapp : '', b.support_email ? 'E-mail do suporte: ' + b.support_email : ''].filter(Boolean).join('\n'),
       ag.conhecimento ? '\n' + ag.conhecimento : '',
       '',
-      'CURSOS À VENDA (slug | título | área | situação | preço | promessa)',
-      vendaveis.length ? vendaveis.map(IA.linhaCurso).join('\n') : '(nenhum curso à venda agora)',
-      embreve.length ? '\nCURSOS EM BREVE (ainda não estão à venda: lista de espera)\n' + embreve.map(IA.linhaCurso).join('\n') : ''
+      'PRODUTOS À VENDA (slug | título | tipo e área | situação | preço | promessa)',
+      vendaveis.length ? vendaveis.map(IA.linhaCurso).join('\n') : '(nenhum produto à venda agora)',
+      embreve.length ? '\nPRODUTOS EM BREVE (ainda não estão à venda: lista de espera)\n' + embreve.map(IA.linhaCurso).join('\n') : ''
     ].filter(function (x) { return x !== ''; }).join('\n');
   };
   var DIAS_IA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -3191,8 +3317,8 @@ function PrumoLogica(P) {
     return [
       'CONTEXTO DESTA CONVERSA (dados do CRM, não são mensagens do cliente)',
       'Agora: ' + DIAS_IA[U.diaSemana(agora)] + ', ' + agora.slice(8, 10) + '/' + agora.slice(5, 7) + '/' + agora.slice(0, 4) + ', ' + agora.slice(11, 16) + ' (horário de Brasília).',
-      'Canal: ' + ({ whatsapp: 'WhatsApp', instagram: 'Direct do Instagram', site: 'chat do site', aluno: 'chat da área do aluno (a pessoa está logada: identidade confirmada)' }[canal] || canal) + '.',
-      'Cliente: ' + (nomeReal ? c.nome : 'nome ainda não informado (pergunte de forma natural)') + (c.email ? ', e-mail ' + c.email : ', sem e-mail') + (c.status === 'cliente' ? ', já é aluno/cliente' : '') + '.',
+      'Canal: ' + ({ whatsapp: 'WhatsApp', instagram: 'Direct do Instagram', site: 'chat do site', aluno: 'chat da conta no BRASA (a pessoa está logada: identidade confirmada)' }[canal] || canal) + '.',
+      'Cliente: ' + (nomeReal ? c.nome : 'nome ainda não informado (pergunte de forma natural)') + (c.email ? ', e-mail ' + c.email : ', sem e-mail') + (c.status === 'cliente' ? ', já é cliente' : '') + '.',
       c.tags ? 'Tags: ' + c.tags + '.' : '',
       campos.length ? 'Dados anotados: ' + campos.join('; ') + '.' : '',
       neg ? 'Negócio aberto: ' + neg.titulo + (et ? ', etapa ' + et.nome : '') + (U.num(neg.valor) ? ', valor ' + brlIA(neg.valor) : '') + '.' : 'Sem negócio aberto no funil.',
@@ -3204,18 +3330,18 @@ function PrumoLogica(P) {
 
   /* ------------------------------------------------------- ferramentas */
   IA.FERRAMENTAS = [
-    { name: 'detalhes_do_curso', description: 'Traz tudo sobre um curso: para quem é, dores, benefícios, módulos, bônus, garantia, parcelamento, perguntas frequentes e depoimentos. Use antes de responder dúvidas específicas.',
-      input_schema: { type: 'object', properties: { curso: { type: 'string', description: 'slug ou nome do curso' } }, required: ['curso'] } },
+    { name: 'detalhes_do_curso', description: 'Traz tudo sobre um produto (curso, jogo, aplicativo ou sistema; o campo type diz qual): para quem é, dores, benefícios, conteúdo, bônus, garantia, preço, perguntas frequentes e depoimentos. Use antes de responder dúvidas específicas.',
+      input_schema: { type: 'object', properties: { curso: { type: 'string', description: 'slug ou nome do produto' } }, required: ['curso'] } },
     { name: 'link_de_compra', description: 'Gera o link oficial para a pessoa comprar. Sem valor_especial, devolve o link normal. Com valor_especial (em reais, menor que o preço), cria uma condição especial com validade, travada no e-mail da pessoa quando houver, dentro do desconto máximo permitido.',
-      input_schema: { type: 'object', properties: { curso: { type: 'string', description: 'slug ou nome do curso' }, valor_especial: { type: 'number', description: 'preço especial em reais (opcional)' }, horas_validade: { type: 'integer', description: 'validade da condição especial em horas (padrão 24)' } }, required: ['curso'] } },
+      input_schema: { type: 'object', properties: { curso: { type: 'string', description: 'slug ou nome do produto' }, valor_especial: { type: 'number', description: 'preço especial em reais (opcional)' }, horas_validade: { type: 'integer', description: 'validade da condição especial em horas (padrão 24)' } }, required: ['curso'] } },
     { name: 'passar_para_humano', description: 'Passa a conversa para alguém da equipe e para de responder este contato. Use em reembolso, reclamação, pedido de falar com pessoa, dúvida que você não sabe responder ou negociação fora dos seus limites.',
       input_schema: { type: 'object', properties: { motivo: { type: 'string' }, resumo: { type: 'string', description: 'o que a pessoa quer e o que já foi conversado, em 2 a 4 frases' }, urgente: { type: 'boolean' } }, required: ['motivo', 'resumo'] } },
-    { name: 'anotar', description: 'Guarda no CRM o que você descobriu: nome, e-mail, tags e informações (objetivo, curso de interesse, objeções). O resumo substitui as suas anotações anteriores sobre a pessoa, então escreva o resumo completo e atualizado.',
-      input_schema: { type: 'object', properties: { nome: { type: 'string' }, email: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, informacoes: { type: 'object', additionalProperties: { type: 'string' }, description: 'ex.: {"objetivo": "...", "curso_interesse": "...", "objecao": "..."}' }, resumo: { type: 'string' }, preferencia: { type: 'string', description: 'como a pessoa gosta de ser atendida (ex.: prefere áudio, quer respostas curtas, só à noite). Vai para o cérebro do cliente.' }, interesse: { type: 'string', description: 'assunto ou produto que interessa à pessoa. Vai para o cérebro do cliente.' }, cidade: { type: 'string' } } } },
+    { name: 'anotar', description: 'Guarda no CRM o que você descobriu: nome, e-mail, tags e informações (objetivo, produto de interesse, objeções). O resumo substitui as suas anotações anteriores sobre a pessoa, então escreva o resumo completo e atualizado.',
+      input_schema: { type: 'object', properties: { nome: { type: 'string' }, email: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, informacoes: { type: 'object', additionalProperties: { type: 'string' }, description: 'ex.: {"objetivo": "...", "produto_interesse": "...", "objecao": "..."}' }, resumo: { type: 'string' }, preferencia: { type: 'string', description: 'como a pessoa gosta de ser atendida (ex.: prefere áudio, quer respostas curtas, só à noite). Vai para o cérebro do cliente.' }, interesse: { type: 'string', description: 'assunto ou produto que interessa à pessoa. Vai para o cérebro do cliente.' }, cidade: { type: 'string' } } } },
     { name: 'consultar_cerebro', description: 'Procura no cérebro do BRASA: produtos (cursos, sistemas, jogos, músicas, livros), conteúdos publicados, políticas, links, valores e respostas prontas. Use quando a pessoa perguntar algo que não está no seu contexto.',
       input_schema: { type: 'object', properties: { busca: { type: 'string', description: 'palavras-chave' } }, required: ['busca'] } },
     { name: 'mover_no_funil', description: 'Move o negócio desta pessoa no funil de vendas (cria o negócio se não existir). Etapas comuns: Em conversa, Condição enviada, Pagamento pendente, Perdido. A venda ganha é marcada sozinha quando o pagamento cai.',
-      input_schema: { type: 'object', properties: { etapa: { type: 'string' }, curso: { type: 'string', description: 'curso do negócio (opcional)' }, motivo_perda: { type: 'string' } }, required: ['etapa'] } },
+      input_schema: { type: 'object', properties: { etapa: { type: 'string' }, curso: { type: 'string', description: 'produto do negócio (opcional)' }, motivo_perda: { type: 'string' } }, required: ['etapa'] } },
     { name: 'agendar_retorno', description: 'Agenda você para voltar a falar com esta pessoa depois, se ela não responder até lá. Use quando a conversa parar sem decisão.',
       input_schema: { type: 'object', properties: { horas: { type: 'number', description: 'de 1 a 72' }, motivo: { type: 'string' } }, required: ['horas', 'motivo'] } }
   ];
@@ -3223,13 +3349,13 @@ function PrumoLogica(P) {
   IA.FERRAMENTAS.push(
     { name: 'transferir', description: 'Passa a conversa para outra pessoa da equipe IA (vendas, recuperacao, suporte, consultor ou sucesso) quando o assunto é da área dela. Depois diga à pessoa, numa frase, quem vai continuar.',
       input_schema: { type: 'object', properties: { equipe: { type: 'string', enum: ['vendas', 'recuperacao', 'suporte', 'consultor', 'sucesso'] }, resumo: { type: 'string', description: 'o que a pessoa precisa, em 1 a 3 frases' } }, required: ['equipe', 'resumo'] } },
-    { name: 'pedir_aprovacao', description: 'Pede a uma pessoa da equipe para aprovar uma exceção (prazo, desconto acima do seu limite, troca de curso, reembolso fora da garantia). Quando decidirem, a mensagem certa sai sozinha para o cliente.',
+    { name: 'pedir_aprovacao', description: 'Pede a uma pessoa da equipe para aprovar uma exceção (prazo, desconto acima do seu limite, troca de produto, reembolso fora da garantia). Quando decidirem, a mensagem certa sai sozinha para o cliente.',
       input_schema: { type: 'object', properties: { titulo: { type: 'string' }, descricao: { type: 'string', description: 'o pedido e o motivo' }, mensagem_se_aprovado: { type: 'string' }, mensagem_se_recusado: { type: 'string' } }, required: ['titulo', 'descricao', 'mensagem_se_aprovado', 'mensagem_se_recusado'] } },
-    { name: 'consultar_cliente', description: 'Mostra a conta da pessoa no BRASA: situação, cursos com progresso e pedidos (com garantia). Por segurança, só funciona para quem fala pela área do aluno, pelo WhatsApp ou e-mail cadastrados.',
+    { name: 'consultar_cliente', description: 'Mostra a conta da pessoa no BRASA: situação, produtos (com o progresso, nos cursos) e pedidos (com tipo e garantia). Por segurança, só funciona para quem fala pelo chat da conta, pelo WhatsApp ou e-mail cadastrados.',
       input_schema: { type: 'object', properties: {} } },
     { name: 'reenviar_acesso', description: 'Envia para o e-mail da conta o link de primeiro acesso ou um código para criar nova senha. Só o dono do e-mail recebe.',
       input_schema: { type: 'object', properties: { email: { type: 'string' } }, required: ['email'] } },
-    { name: 'pedir_reembolso', description: 'Registra o pedido de reembolso de um pedido aprovado (use o id que veio em consultar_cliente). Vai para aprovação de uma pessoa; quando aprovarem, o dinheiro volta e o cliente é avisado.',
+    { name: 'pedir_reembolso', description: 'Registra o pedido de reembolso de um pedido aprovado (use o id que veio em consultar_cliente). Vai para aprovação de uma pessoa; quando aprovarem, a equipe devolve o dinheiro e o cliente é avisado.',
       input_schema: { type: 'object', properties: { pedido_id: { type: 'string' }, motivo: { type: 'string' } }, required: ['pedido_id', 'motivo'] } },
     { name: 'buscar_nas_aulas', description: 'Procura no conteúdo das aulas do BRASA (títulos, descrições e texto das aulas). Use antes de responder dúvidas de conteúdo.',
       input_schema: { type: 'object', properties: { pergunta: { type: 'string', description: 'palavras-chave do assunto' }, curso: { type: 'string', description: 'slug ou nome do curso (opcional)' } }, required: ['pergunta'] } }
@@ -3238,9 +3364,9 @@ function PrumoLogica(P) {
     { name: 'registrar_feedback', description: 'Guarda o que a pessoa contou sobre a experiência. Chame de novo para completar. Campos vazios não apagam o que já foi registrado.',
       input_schema: { type: 'object', properties: { curso: { type: 'string' }, momento: { type: 'string', enum: ['boas_vindas', 'metade', 'conclusao', 'nps', 'parado', 'espontaneo'] },
         nps: { type: 'integer', description: 'nota de 0 a 10, só se a pessoa deu' }, sentimento: { type: 'string', enum: ['positivo', 'neutro', 'negativo'] },
-        travou: { type: 'string', description: 'onde ou por que travou' }, esperava: { type: 'string', description: 'se o conteúdo foi o que esperava e o que esperava' }, faltou: { type: 'string', description: 'o que sentiu falta' },
-        ajudou: { type: 'string', description: 'como o conhecimento ajudou, resultados' }, comentario: { type: 'string' }, depoimento: { type: 'string', description: 'texto do depoimento nas palavras da pessoa' }, depoimento_ok: { type: 'boolean', description: 'true só com autorização clara para usar como depoimento' } }, required: ['momento'] } },
-    { name: 'sugerir_melhoria', description: 'Registra um problema ou ideia de melhoria para a equipe (curso, plataforma, atendimento, preço). Se já existir uma parecida, soma um voto.',
+        travou: { type: 'string', description: 'onde ou por que travou' }, esperava: { type: 'string', description: 'se o produto foi o que esperava e o que esperava' }, faltou: { type: 'string', description: 'o que sentiu falta' },
+        ajudou: { type: 'string', description: 'como o produto ajudou, resultados' }, comentario: { type: 'string' }, depoimento: { type: 'string', description: 'texto do depoimento nas palavras da pessoa' }, depoimento_ok: { type: 'boolean', description: 'true só com autorização clara para usar como depoimento' } }, required: ['momento'] } },
+    { name: 'sugerir_melhoria', description: 'Registra um problema ou ideia de melhoria para a equipe (produto, plataforma, atendimento, preço). Na área, "curso" vale para qualquer produto; o nome dele vai no campo curso. Se já existir uma parecida, soma um voto.',
       input_schema: { type: 'object', properties: { area: { type: 'string', enum: ['curso', 'plataforma', 'atendimento', 'preco', 'outro'] }, curso: { type: 'string' }, titulo: { type: 'string', description: 'curto, ex.: "Aula 3 sem exemplo prático"' }, descricao: { type: 'string' } }, required: ['area', 'titulo', 'descricao'] } },
     { name: 'pedir_nota_fiscal', description: 'Registra o pedido de nota fiscal da compra da pessoa (a equipe emite e o cliente recebe por aqui). Peça CPF ou CNPJ e o nome que deve sair na nota.',
       input_schema: { type: 'object', properties: { documento: { type: 'string', description: 'CPF ou CNPJ' }, nome: { type: 'string', description: 'nome ou razão social' }, pedido_id: { type: 'string', description: 'opcional, de consultar_cliente' } }, required: ['documento', 'nome'] } }
@@ -3288,7 +3414,7 @@ function PrumoLogica(P) {
     if (nome === 'consultar_cliente') {
       if (ctx.teste) return ctx.cliente = { found: true, simulado: true, name: c.nome, email: c.email || 'cliente@exemplo.com', status: 'ativa', has_password: true, courses: [{ course: 'Curso de exemplo', progress: '40% (8 de 20 aulas)', access_until: 'vitalício' }], orders: [{ id: 'oTESTE', course: 'Curso de exemplo', amount: 497, status: 'approved', date: P.agora().slice(0, 10), in_guarantee: true, days_since_payment: 2, guarantee_days: 7 }] };
       var em = IA.emailConfiavel(c), tel = canalDe(c) === 'whatsapp' ? c.telefone : '';
-      if (!em && !tel) return { verificado: false, instrucao: 'Não dá para mostrar dados da conta por este canal. Peça para a pessoa falar pela área do aluno ou pelo WhatsApp cadastrado. Você pode usar reenviar_acesso com o e-mail que ela disser: o acesso chega só na caixa do dono.' };
+      if (!em && !tel) return { verificado: false, instrucao: 'Não dá para mostrar dados da conta por este canal. Peça para a pessoa falar pelo chat da conta dela no BRASA ou pelo WhatsApp cadastrado. Você pode usar reenviar_acesso com o e-mail que ela disser: o acesso chega só na caixa do dono.' };
       var d = BR.chamar('bridgeCustomer', { email: em, phone: tel });
       if (!d.found) return { found: false, instrucao: 'Não achei conta nem pedido com os dados deste contato. Pergunte o e-mail usado na compra e use reenviar_acesso com ele (não confirme se a conta existe).' };
       if (em && d.email && U.norm(d.email) !== U.norm(c.email) && canalDe(c) !== 'whatsapp') return { verificado: false };
@@ -3340,14 +3466,16 @@ function PrumoLogica(P) {
     var c = ctx.c, ag = ctx.ag, user = IA.usuarioDe(ag), b = IA.base();
     if (nome === 'detalhes_do_curso') {
       var cd = IA.acharCurso(b, inp.curso);
-      if (!cd) return { erro: 'Curso não encontrado. Use um slug da lista de cursos.' };
+      if (!cd) return { erro: 'Produto não encontrado. Use um slug da lista de produtos.' };
       return cd;
     }
     if (nome === 'link_de_compra') {
       var cl = IA.acharCurso(b, inp.curso);
-      if (!cl) return { erro: 'Curso não encontrado. Use um slug da lista de cursos.' };
-      if (!/venda/.test(cl.status)) return { erro: 'Este curso ainda não está à venda (em breve). Ofereça a lista de espera.', link_page: cl.link_page || '' };
+      if (!cl) return { erro: 'Produto não encontrado. Use um slug da lista de produtos.' };
+      if (!/venda/.test(cl.status)) return { erro: 'Este produto ainda não está à venda (em breve). Ofereça a lista de espera.', link_page: cl.link_page || '' };
       var preco = U.num(cl.price), ve = U.num(inp.valor_especial);
+      if (/assinatura/.test(cl.price_note)) return { link: cl.link_page, preco: cl.price_note, instrucao: 'É por assinatura: o link abre a página onde a pessoa começa o teste grátis. Não há condição especial.' };
+      if (cl.price_note) return { link: cl.link_app || cl.link_page, preco: cl.price_note, instrucao: 'É grátis: mande o link, sem falar em compra.' };
       if (!ve || ve >= preco) return { link: cl.link_checkout || cl.link_page, preco: brlIA(preco), parcelamento: cl.installments || '', garantia_dias: cl.guarantee_days || '' };
       var minimo = Math.ceil(preco * (1 - (U.num(ag.desconto_max) || 0) / 100) * 100) / 100;
       if (ve < minimo) return { erro: 'Abaixo do seu limite. O menor valor que você pode oferecer é ' + brlIA(minimo) + '.' };
@@ -3727,8 +3855,8 @@ function PrumoLogica(P) {
     carrinho_abandonado: 'primeiro contato de recuperação. A pessoa começou a comprar {curso} e não concluiu ({situacao}). Link do checkout: {link_checkout}. Escreva uma mensagem curta e natural se apresentando e perguntando se ficou alguma dúvida. Não mande o link de cara; sem pressão.',
     pix_expirado: 'primeiro contato de recuperação. O Pix de {curso} venceu sem pagamento. Link do checkout: {link_checkout}. Escreva uma mensagem curta se apresentando e oferecendo ajuda para concluir (gerar um Pix novo pelo link).',
     recusado: 'primeiro contato de recuperação. O pagamento de {curso} no cartão foi recusado. Link do checkout: {link_checkout}. Escreva uma mensagem curta oferecendo ajuda: tentar outro cartão ou pagar por Pix.',
-    aluno_parado: 'primeiro contato com um aluno que parou de estudar ({situacao}). Puxe conversa leve para entender o que travou e ajudar a retomar. Nada de venda agora.',
-    lista_espera: 'o curso {curso} que a pessoa esperava (lista de espera) acabou de abrir. Avise com entusiasmo contido e ofereça tirar dúvidas. Link: {link_curso}.'
+    aluno_parado: 'primeiro contato com um aluno que parou um curso no meio ({situacao}). Puxe conversa leve para entender o que travou e ajudar a retomar. Nada de venda agora.',
+    lista_espera: '{curso}, que a pessoa esperava (lista de espera), acabou de estrear. Avise com entusiasmo contido e ofereça tirar dúvidas. Link: {link_curso}.'
   };
   IA.EQUIPE_EVENTO = { carrinho_abandonado: 'recuperacao|vendas', pix_expirado: 'recuperacao|vendas', recusado: 'recuperacao|vendas', aluno_parado: 'sucesso|recuperacao|consultor|suporte', lista_espera: 'recuperacao|vendas' };
   IA.aoEvento = function (c, ev) {
@@ -3749,7 +3877,7 @@ function PrumoLogica(P) {
     var ag = IA.escolher('whatsapp', c, IA.EQUIPE_EVENTO[ev.evento]);
     if (!ag) return;
     var cp = camposDe(c);
-    cp.ia_nota = montarTexto(nota, c, null, { curso: ev.produto || cp.curso || 'o curso', situacao: cp.situacao || 'sem detalhe' });
+    cp.ia_nota = montarTexto(nota, c, null, { curso: ev.produto || cp.curso || 'um produto do BRASA', situacao: cp.situacao || 'sem detalhe' });
     cp.ia_proativo = 'SIM';
     var mud = { ia_estado: 'retorno', ia_acordar_em: U.somaTempo(agora, Math.max(0, U.num(cfg().IA_RECUPERAR_MIN))), campos: JSON.stringify(cp) };
     if (c.ia_agente_id !== ag.id) { mud.ia_agente_id = ag.id; P.atualizar('Agentes', ag.id, { conversas: String(U.num(ag.conversas) + 1) }); }
@@ -3760,7 +3888,7 @@ function PrumoLogica(P) {
   };
 
   /* Caixa de Aprovação: o que a IA não pode decidir sozinha. */
-  IA.decidir = function (id, aprovar, user, nota) {
+  IA.decidir = function (id, aprovar, user, nota, devolvido) {
     var a = P.tabela('Aprovacoes').filter(function (x) { return x.id === id; })[0];
     if (!a) throw new Error('Pedido não encontrado.');
     if (a.status !== 'pendente') throw new Error('Este pedido já foi decidido.');
@@ -3773,10 +3901,11 @@ function PrumoLogica(P) {
       return Object.assign(a, mudA);
     }
     if (aprovar && a.tipo === 'reembolso') {
-      var r = BR.chamar('bridgeRefund', { order_id: d.pedido_id, email: d.email });
-      resultado = 'Reembolsado ' + brlIA(r.amount) + ' no BRASA';
+      // compra pela InfinitePay: a pessoa devolve o dinheiro no app deles antes, e aqui só confirma (devolvido)
+      var r = BR.chamar('bridgeRefund', { order_id: d.pedido_id, email: d.email, manual: devolvido === true });
+      resultado = 'Reembolsado ' + brlIA(r.amount) + ' no BRASA' + (devolvido === true ? ' (dinheiro devolvido na InfinitePay)' : '');
     }
-    var msg = aprovar ? (d.msg_aprovado || (a.tipo === 'reembolso' ? 'Oi, {primeiro_nome}! Seu reembolso de ' + (d.curso || 'curso') + ' foi aprovado. No Pix o valor volta em até 1 dia útil; no cartão, o estorno aparece em até 2 faturas. Qualquer coisa, estou por aqui.' : ''))
+    var msg = aprovar ? (d.msg_aprovado || (a.tipo === 'reembolso' ? 'Oi, {primeiro_nome}! Seu reembolso' + (d.curso ? ' de ' + d.curso : '') + ' foi aprovado. No Pix o valor volta em até 1 dia útil; no cartão, o estorno aparece em até 2 faturas. Qualquer coisa, estou por aqui.' : ''))
       : (d.msg_recusado || (a.tipo === 'reembolso' ? 'Oi, {primeiro_nome}! Analisamos seu pedido de reembolso e, desta vez, não foi possível aprová-lo' + (nota ? ': ' + nota : '.') + ' Se quiser, alguém da equipe conversa com você por aqui.' : ''));
     if (msg && c) {
       var ag = IA.porId(a.agente_id);
@@ -3824,7 +3953,7 @@ function PrumoLogica(P) {
       sucesso: (function () { var p = SUC.painel(); return { nps_90d: p.nps, feedbacks_no_periodo: P.tabela('Feedbacks').filter(function (f) { return dentro(f.criado_em); }).map(function (f) { return [f.curso, f.momento, f.nps ? 'nota ' + f.nps : '', f.sentimento, f.travou, f.faltou, f.ajudou].filter(Boolean).join(' | '); }).slice(0, 20), melhorias_top: p.melhorias.filter(function (m) { return m.status === 'nova' || m.status === 'planejada'; }).slice(0, 5).map(function (m) { return m.titulo + ' (' + m.votos + ' votos)'; }) }; })()
     };
   };
-  IA.ASSIST_SISTEMA = 'Você é a assistente pessoal do dono do BRASA (plataforma de cursos online), dentro do BRASA CRM. Responda em português do Brasil, direto, como uma chefe de gabinete: números primeiro, depois o que precisa de atenção e o que você recomenda. Sem textão, sem markdown pesado (use no máximo listas curtas com hífen). Use as ferramentas para buscar os números; nunca invente dados. Você só lê: não envia mensagens nem muda nada.';
+  IA.ASSIST_SISTEMA = 'Você é a assistente pessoal do dono do BRASA (cursos, jogos, aplicativos e sistemas), dentro do BRASA CRM. Responda em português do Brasil, direto, como uma chefe de gabinete: números primeiro, depois o que precisa de atenção e o que você recomenda. Sem textão, sem markdown pesado (use no máximo listas curtas com hífen). Use as ferramentas para buscar os números; nunca invente dados. Você só lê: não envia mensagens nem muda nada.';
   IA.ASSIST_FERR = [
     { name: 'metricas', description: 'Números do CRM num período: contatos novos, mensagens, respostas da IA e da equipe, vendas e receita por vendedor, eventos do BRASA, passagens para humano, erros, aprovações pendentes, quem espera resposta de uma pessoa, tarefas atrasadas.',
       input_schema: { type: 'object', properties: { de: { type: 'string', description: 'AAAA-MM-DD' }, ate: { type: 'string', description: 'AAAA-MM-DD' } }, required: ['de'] } },
@@ -3903,6 +4032,29 @@ function PrumoLogica(P) {
     conclusao: 'a pessoa concluiu {curso}. Parabenize, pergunte o que achou e como o conhecimento ajudou. Depois, numa próxima mensagem, peça a nota de 0 a 10 e o que sentiu falta. Se o retorno for bom, peça permissão para usar como depoimento.',
     nps: 'acompanhamento de 30 dias: pergunte como está a jornada com {curso} e peça a nota de 0 a 10 de quanto recomendaria o BRASA para um amigo, e o porquê.'
   };
+  // jogo, aplicativo, sistema e livro não têm aula nem conclusão: a conversa é sobre usar o produto
+  SUC.NOTAS_TIPO = {
+    jogo: {
+      boas_vindas: 'check-in de boas-vindas do Sucesso do Cliente: a pessoa pegou o jogo {curso} há poucos dias. Apresente-se e pergunte se ele abriu direitinho e se está tudo certo com o que ela pegou. Uma pergunta só, leve.',
+      experiencia: 'check-in de experiência: a pessoa está com o jogo {curso} há alguns dias. Pergunte o que está achando e se ele roda bem no aparelho dela. Uma pergunta só.',
+      nps: 'acompanhamento de 30 dias: pergunte o que a pessoa achou do jogo {curso} e peça a nota de 0 a 10 de quanto recomendaria o BRASA para um amigo, e o porquê.'
+    },
+    app: {
+      boas_vindas: 'check-in de boas-vindas do Sucesso do Cliente: a pessoa começou a usar o aplicativo {curso} há poucos dias. Apresente-se e pergunte se ela conseguiu entrar e como foi o começo. Uma pergunta só, leve.',
+      experiencia: 'check-in de experiência: a pessoa usa o aplicativo {curso} há alguns dias. Pergunte o que está achando e se travou em alguma parte. Uma pergunta só.',
+      nps: 'acompanhamento de 30 dias: pergunte como tem sido usar o aplicativo {curso} e peça a nota de 0 a 10 de quanto recomendaria o BRASA para um amigo, e o porquê.'
+    },
+    sistema: {
+      boas_vindas: 'check-in de boas-vindas do Sucesso do Cliente: a pessoa começou com o sistema {curso} há poucos dias. Apresente-se e pergunte se ela conseguiu entrar e deixar tudo pronto para usar. Uma pergunta só, leve.',
+      experiencia: 'check-in de experiência: a pessoa está com o sistema {curso} há alguns dias. Pergunte se ele já entrou na rotina do negócio e se travou em alguma parte. Uma pergunta só.',
+      nps: 'acompanhamento de 30 dias: pergunte como está o dia a dia com o sistema {curso} e peça a nota de 0 a 10 de quanto recomendaria o BRASA para um amigo, e o porquê.'
+    },
+    livro: {
+      boas_vindas: 'check-in de boas-vindas do Sucesso do Cliente: a pessoa pegou o livro {curso} há poucos dias. Apresente-se e pergunte se ela conseguiu abrir e se já começou a leitura. Uma pergunta só, leve.',
+      experiencia: 'check-in de experiência: a pessoa está com o livro {curso} há alguns dias. Pergunte o que está achando da leitura. Uma pergunta só.',
+      nps: 'acompanhamento de 30 dias: pergunte o que a pessoa achou do livro {curso} e peça a nota de 0 a 10 de quanto recomendaria o BRASA para um amigo, e o porquê.'
+    }
+  };
   SUC.agente = function (canal, c) { return IA.escolher(canal, c, 'sucesso'); };
   SUC.agendar = function (c, tipo, curso, minutos) {
     if (P.tabela('Acompanhamentos').some(function (a) { return a.contato_id === c.id && a.tipo === tipo && a.curso === curso && a.status !== 'cancelado'; })) return null;
@@ -3919,7 +4071,7 @@ function PrumoLogica(P) {
     }
     if (ev.evento === 'compra_aprovada' || ev.evento === 'cadastro') {
       var dias = U.lista(cfg().SUCESSO_DIAS).map(U.num).filter(function (n) { return n > 0; }), tipos = ['boas_vindas', 'experiencia', 'nps'];
-      if (ev.evento === 'cadastro') dias = dias.slice(0, 1); // curso grátis: só as boas-vindas
+      if (ev.evento === 'cadastro') dias = dias.slice(0, 1); // produto grátis: só as boas-vindas
       dias.slice(0, 3).forEach(function (d, i) { SUC.agendar(c, tipos[i], curso, d * 1440); });
     }
     if (ev.evento === 'progresso_metade') SUC.agendar(c, 'metade', curso, 30);
@@ -3939,7 +4091,7 @@ function PrumoLogica(P) {
       var cp = camposDe(c), canal = '';
       if (c.telefone && WA.temApi() && !(usaMeta() && !janelaAberta(c) && !gratisAgora(c))) canal = 'whatsapp';
       else if (c.email && IA.canalOk('aluno') && (c.status === 'cliente' || cp.pedido_brasa || c.origem === 'BRASA')) canal = 'aluno';
-      if (!canal) return fim('cancelado', 'Sem canal para chamar (WhatsApp com API ou área do aluno)');
+      if (!canal) return fim('cancelado', 'Sem canal para chamar (WhatsApp com API ou chat da conta no BRASA)');
       var ag = SUC.agente(canal, c);
       if (!ag) return fim('cancelado', 'Sem agente de sucesso ativo neste canal');
       var ocupado = c.ia_estado === 'humano' || roboPausado(c) || (c.ultima_msg_em && c.ultima_msg_em > U.somaTempo(agora, -360)) || (c.ia_acordar_em && c.ia_acordar_em > agora) || !dentroDoHorario(agora);
@@ -3948,7 +4100,8 @@ function PrumoLogica(P) {
         if (t > 6) return fim('cancelado', 'Contato sempre ocupado');
         P.atualizar('Acompanhamentos', a.id, { quando: U.somaTempo(agora, 360), tentativas: String(t) }); return;
       }
-      cp.ia_nota = montarTexto(SUC.NOTAS[a.tipo] || SUC.NOTAS.experiencia, c, null, { curso: a.curso || cp.curso || 'o curso', situacao: cp.situacao || '' });
+      var nomeProd = a.curso || cp.curso || '', notas = SUC.NOTAS_TIPO[PROD.doNome(nomeProd, c)] || SUC.NOTAS;
+      cp.ia_nota = montarTexto(notas[a.tipo] || SUC.NOTAS[a.tipo] || notas.experiencia, c, null, { curso: nomeProd || 'um produto do BRASA', situacao: cp.situacao || '' });
       cp.ia_proativo = 'SIM';
       var mud = { ia_agente_id: ag.id, ia_estado: 'retorno', ia_acordar_em: agora, campos: JSON.stringify(cp) };
       if (canal === 'aluno' && c.canal !== 'aluno') mud.canal = 'aluno';
@@ -4003,7 +4156,7 @@ function PrumoLogica(P) {
     var notas = fs2.filter(function (f) { return f.nps !== '' && f.criado_em >= d90; }).map(function (f) { return U.num(f.nps); });
     var prom = notas.filter(function (n) { return n >= 9; }).length, det = notas.filter(function (n) { return n <= 6; }).length;
     var porCurso = {};
-    fs2.forEach(function (f) { var k = f.curso || 'Sem curso'; var p = porCurso[k] = porCurso[k] || { curso: k, feedbacks: 0, notas: [], negativos: 0 }; p.feedbacks++; if (f.nps !== '') p.notas.push(U.num(f.nps)); if (f.sentimento === 'negativo') p.negativos++; });
+    fs2.forEach(function (f) { var k = f.curso || 'Sem produto'; var p = porCurso[k] = porCurso[k] || { curso: k, feedbacks: 0, notas: [], negativos: 0 }; p.feedbacks++; if (f.nps !== '') p.notas.push(U.num(f.nps)); if (f.sentimento === 'negativo') p.negativos++; });
     return {
       nps: notas.length ? Math.round((prom - det) / notas.length * 100) : null, respostas_nps: notas.length, promotores: prom, detratores: det,
       feedbacks: fs2.slice().sort(function (a, b) { return a.atualizado_em < b.atualizado_em ? 1 : -1; }).slice(0, 60).map(function (f) { var o = Object.assign({}, f); o.contato_nome = cs[f.contato_id] || ''; return o; }),
@@ -4058,7 +4211,13 @@ function PrumoLogica(P) {
       });
     }
   };
-  NF.descricao = function (n) { return montarTexto(cfg().NF_DESCRICAO || 'Curso online: {curso}', contatoPorId(n.contato_id) || {}, null, { curso: n.curso }); };
+  // Sem texto próprio em Financeiro e notas, a descrição do serviço segue o que foi vendido.
+  NF.DESCRICOES = { curso: 'Curso online: {curso}', jogo: 'Licença de uso do jogo digital {curso}', app: 'Licença de uso do aplicativo {curso}', sistema: 'Licença de uso do sistema {curso}', livro: 'Livro digital: {curso}' };
+  NF.descricao = function (n) {
+    var c = contatoPorId(n.contato_id) || {}, m = U.str(cfg().NF_DESCRICAO).trim();
+    if (!m || m === NF.DESCRICOES.curso) m = NF.DESCRICOES[PROD.doNome(n.curso, c)] || 'Produto digital: {curso}';
+    return montarTexto(m, c, null, { curso: n.curso });
+  };
   NF.emitida = function (n, numero, link, user) {
     var mud = { status: 'emitida', numero: U.cap(numero, 60), link: U.cap(link, 500), emitida_em: P.agora(), emitida_por: user.nome };
     P.atualizar('Notas', n.id, mud);
@@ -4107,16 +4266,16 @@ function PrumoLogica(P) {
     P.inserir('Trabalhos', t);
     return t;
   };
-  TR.JURIDICO = 'Você é a assessoria jurídica interna do BRASA, uma plataforma brasileira de cursos online (infoprodutos) de um MEI. Escreve rascunhos claros, em português do Brasil, linguagem simples e profissional. ' +
-    'Base: Código de Defesa do Consumidor (incluindo o direito de arrependimento de 7 dias do art. 49 para compras pela internet), LGPD, Marco Civil da Internet e boas práticas de infoprodutos. ' +
+  TR.JURIDICO = 'Você é a assessoria jurídica interna do BRASA, a casa de um MEI que vende pela internet cursos, jogos, aplicativos e sistemas (alguns por assinatura). Escreve rascunhos claros, em português do Brasil, linguagem simples e profissional. ' +
+    'Base: Código de Defesa do Consumidor (incluindo o direito de arrependimento de 7 dias do art. 49 para compras pela internet), LGPD, Decreto do Comércio Eletrônico (7.962/2013), Marco Civil da Internet e boas práticas de venda de produtos digitais. ' +
     'A primeira linha é sempre: RASCUNHO PARA REVISÃO DE UM ADVOGADO. Use os dados da empresa que foram fornecidos; o que não souber (CNPJ, endereço, foro), deixe como [PREENCHER]. Nunca invente lei, artigo ou jurisprudência; se não tiver certeza, diga que precisa ser conferido. ' +
     'Seja objetivo: no máximo cerca de 1.200 palavras. Formate com títulos simples em linhas próprias e listas com hífen.';
-  TR.DIRETORIA = 'Você é a diretoria executiva do BRASA (plataforma de cursos online de um MEI) e escreve o relatório semanal para o dono. Use as ferramentas para buscar os números; nunca invente dados. ' +
+  TR.DIRETORIA = 'Você é a diretoria executiva do BRASA (cursos, jogos, aplicativos e sistemas de um MEI) e escreve o relatório semanal para o dono. Use as ferramentas para buscar os números; nunca invente dados. ' +
     'Estrutura: 1) Resultado da semana (vendas, receita, comparação com a semana anterior, meta do mês); 2) Financeiro (teto do MEI, DAS, notas a emitir); 3) Clientes (NPS, feedbacks, principais travas e faltas); 4) Equipe IA (desempenho, passagens para humano, erros); 5) Melhorias mais pedidas; 6) Decisões que precisam do dono (no máximo 5, cada uma com recomendação). ' +
     'Português do Brasil, direto, no máximo cerca de 600 palavras, títulos simples e listas com hífen.';
   TR.FERR_DIRETORIA = [
     { name: 'financeiro', description: 'Receita do mês e do ano, meta, teto do MEI, DAS e notas a emitir.', input_schema: { type: 'object', properties: {} } },
-    { name: 'sucesso_do_cliente', description: 'NPS, feedbacks recentes, médias por curso e melhorias mais pedidas.', input_schema: { type: 'object', properties: {} } }
+    { name: 'sucesso_do_cliente', description: 'NPS, feedbacks recentes, médias por produto e melhorias mais pedidas.', input_schema: { type: 'object', properties: {} } }
   ];
   TR.ferramenta = function (nome, inp) {
     if (nome === 'financeiro') return FIN2.painel();
@@ -4126,7 +4285,11 @@ function PrumoLogica(P) {
   TR.empresa = function () {
     var b = {}; try { b = IA.base(); } catch (e) { b = {}; }
     return 'Dados da empresa: marca ' + (b.brand || cfg().NOME) + (b.site ? ', site ' + b.site : '') + (b.support_email ? ', e-mail de suporte ' + b.support_email : '') + (b.support_whatsapp ? ', WhatsApp ' + b.support_whatsapp : '') +
-      '. Regime: MEI. Garantia padrão dos cursos: 7 dias (alguns cursos podem ter mais). Pagamentos pelo Mercado Pago (Pix e cartão). Cursos: ' + (b.courses || []).slice(0, 15).map(function (c) { return c.title; }).join(', ') + '.';
+      '. Regime: MEI. Garantia padrão: 7 dias (alguns produtos podem ter mais). Pagamento: ' + (b.payment || 'Pix ou cartão.') + ' ' +
+      Object.keys(PROD.PLURAL).map(function (t) { // até 12 de cada tipo, para os jogos não esconderem os cursos
+        var l = (b.courses || []).filter(function (c) { return (PROD.tipo(c.type) || 'curso') === t; });
+        return l.length ? PROD.PLURAL[t].charAt(0).toUpperCase() + PROD.PLURAL[t].slice(1) + ': ' + l.slice(0, 12).map(function (c) { return c.title; }).join(', ') + (l.length > 12 ? ' e mais ' + (l.length - 12) : '') + '.' : '';
+      }).filter(Boolean).join(' ');
   };
   /** Roda um trabalho da fila: o Claude é chamado fora da trava; o documento é gravado dentro dela. */
   TR.processar = function (trava) {
@@ -4212,10 +4375,10 @@ function PrumoLogica(P) {
 
   /* ======================================================= Marketing e Produto */
   var MKT = {};
-  MKT.SISTEMA = 'Você é a equipe de marketing do BRASA, plataforma brasileira de cursos online. Escreve em português do Brasil, com a voz da marca: direta, calorosa, sem exagero e sem emojis. ' +
+  MKT.SISTEMA = 'Você é a equipe de marketing do BRASA, casa brasileira de cursos, jogos, aplicativos e sistemas. Escreve em português do Brasil, com a voz da marca: direta, calorosa, sem exagero e sem emojis. ' + PROD.LINGUA + ' ' +
     'Nunca prometa renda, resultado garantido ou ganho financeiro (regras de anúncios da Meta e do Código de Defesa do Consumidor). Não invente números, depoimentos ou dados: use só o que foi fornecido. ' +
     'Pense em quem ainda não conhece o BRASA: gancho forte na primeira linha, uma ideia por post, chamada para ação clara.';
-  MKT.PRODUTO = 'Você é a equipe de produto do BRASA, plataforma brasileira de cursos online de um MEI. Analisa dados reais (vendas, feedbacks, melhorias pedidas, objeções, lista de espera) e propõe produtos, bônus, ofertas e ajustes nos cursos. ' +
+  MKT.PRODUTO = 'Você é a equipe de produto do BRASA, casa brasileira de cursos, jogos, aplicativos e sistemas de um MEI. Analisa dados reais (vendas, feedbacks, melhorias pedidas, objeções, lista de espera) e propõe produtos, bônus, ofertas e ajustes no que já existe. ' +
     'Seja concreto e priorize pelo impacto e pelo esforço. Português do Brasil, títulos simples e listas com hífen. Não invente dados.';
   MKT.contexto = function () {
     var b = {}; try { b = IA.base(); } catch (e) { b = {}; }
@@ -4223,12 +4386,12 @@ function PrumoLogica(P) {
     var vendas = {};
     P.tabela('Negocios').filter(function (n) { return n.status === 'ganho' && n.fechado_em >= d30; }).forEach(function (n) { var k = n.titulo.split(' - ')[0]; vendas[k] = (vendas[k] || 0) + 1; });
     var espera = {};
-    P.tabela('Historico').filter(function (h) { return h.acao === 'compra' && /Estreia|lista de espera/i.test(h.detalhe) && h.data >= U.somaTempo(P.agora(), -90 * 1440); }).forEach(function (h) { var k = U.str(h.detalhe.split(': ')[1]) || 'curso'; espera[k] = (espera[k] || 0) + 1; });
+    P.tabela('Historico').filter(function (h) { return h.acao === 'compra' && /Estreia|lista de espera/i.test(h.detalhe) && h.data >= U.somaTempo(P.agora(), -90 * 1440); }).forEach(function (h) { var k = U.str(h.detalhe.split(': ')[1]) || 'sem nome'; espera[k] = (espera[k] || 0) + 1; });
     var objecoes = P.tabela('Contatos').filter(function (c) { return c.ia_resumo && c.atualizado_em >= d30; }).slice(-30).map(function (c) { return U.cap(c.ia_resumo, 200); });
     return [TR.empresa(),
-      'Cursos à venda: ' + (cs.filter(function (c) { return /venda/.test(c.status); }).map(function (c) { return c.title + ' (' + brlIA(c.price) + '; ' + U.cap(c.promise || c.short_desc || '', 120) + ')'; }).join('; ') || 'nenhum ainda'),
-      'Cursos em breve: ' + (cs.filter(function (c) { return !/venda/.test(c.status); }).map(function (c) { return c.title; }).slice(0, 40).join(', ') || 'nenhum'),
-      'Vendas nos últimos 30 dias por curso: ' + (JSON.stringify(vendas) === '{}' ? 'nenhuma registrada' : JSON.stringify(vendas)),
+      'Produtos à venda: ' + (cs.filter(function (c) { return /venda/.test(c.status); }).map(function (c) { return c.title + ' (' + (PROD.tipo(c.type) || 'curso') + '; ' + PROD.preco(c) + '; ' + U.cap(c.promise || c.short_desc || '', 120) + ')'; }).join('; ') || 'nenhum ainda'),
+      'Produtos em breve: ' + (cs.filter(function (c) { return !/venda/.test(c.status); }).map(function (c) { return c.title + ' (' + (PROD.tipo(c.type) || 'curso') + ')'; }).slice(0, 40).join(', ') || 'nenhum'),
+      'Vendas nos últimos 30 dias por produto: ' + (JSON.stringify(vendas) === '{}' ? 'nenhuma registrada' : JSON.stringify(vendas)),
       'Pedidos de aviso de estreia (lista de espera, 90 dias): ' + (JSON.stringify(espera) === '{}' ? 'nenhum' : JSON.stringify(espera)),
       'Depoimentos autorizados: ' + (sp.depoimentos.slice(0, 6).map(function (x) { return '"' + U.cap(x.texto, 200) + '" (' + x.nome + ', ' + x.curso + ')'; }).join(' | ') || 'nenhum ainda (não invente)'),
       'NPS: ' + (sp.nps === null ? 'sem notas' : sp.nps) + '. Melhorias mais pedidas: ' + (sp.melhorias.filter(function (m) { return m.status === 'nova' || m.status === 'planejada'; }).slice(0, 8).map(function (m) { return m.titulo + ' (' + m.votos + ')'; }).join('; ') || 'nenhuma'),
@@ -4251,8 +4414,8 @@ function PrumoLogica(P) {
       var qtd = Math.min(14, Math.max(1, U.num(e.qtd) || U.num(cfg().MKT_POSTS_SEMANA) || 5));
       return { titulo: 'Calendário de posts: semana de ' + dd(e.de), dados: function (tx) { return MKT.json(tx); },
         conteudo: function (tx, j) { return j && j.posts ? (j.resumo || '') + '\n\n' + j.posts.map(function (p, i) { return (i + 1) + '. [' + p.tipo + '] ' + (p.titulo || p.arte_titulo || '') + '\n' + U.str(p.legenda) + (p.roteiro ? '\nRoteiro: ' + p.roteiro : ''); }).join('\n\n') : tx; },
-        req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nMonte o calendário do Instagram da semana que começa em ' + e.de + ' com ' + qtd + ' posts' + (e.foco ? '. Foco pedido pelo dono: ' + e.foco : '') + '. Varie: dor do público, bastidor, prova (só depoimentos reais fornecidos), conteúdo útil, oferta de um curso à venda (ou lista de espera de um curso em breve). Ao menos metade deve ser "feed" (foto única, que sai sozinho).\n' +
-          'Responda SÓ com JSON neste formato: {"resumo":"estratégia da semana em 2 frases","posts":[{"dia":0,"hora":"19:00","tipo":"feed|carrossel|reels|stories","curso":"nome ou vazio","titulo":"nome interno curto","arte_titulo":"texto grande da arte, até 8 palavras","arte_texto":"frase de apoio da arte, até 18 palavras","legenda":"legenda completa com chamada para ação","hashtags":"#5 a #8 hashtags","roteiro":"para carrossel: texto de cada slide; para reels e stories: cenas e falas; vazio no feed"}]}. "dia" vai de 0 (primeiro dia) a 6.'),
+        req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nMonte o calendário do Instagram da semana que começa em ' + e.de + ' com ' + qtd + ' posts' + (e.foco ? '. Foco pedido pelo dono: ' + e.foco : '') + '. Varie: dor do público, bastidor, prova (só depoimentos reais fornecidos), conteúdo útil, oferta de um produto à venda (ou lista de espera de um que está em breve). Ao menos metade deve ser "feed" (foto única, que sai sozinho).\n' +
+          'Responda SÓ com JSON neste formato: {"resumo":"estratégia da semana em 2 frases","posts":[{"dia":0,"hora":"19:00","tipo":"feed|carrossel|reels|stories","curso":"nome do produto ou vazio","titulo":"nome interno curto","arte_titulo":"texto grande da arte, até 8 palavras","arte_texto":"frase de apoio da arte, até 18 palavras","legenda":"legenda completa com chamada para ação","hashtags":"#5 a #8 hashtags","roteiro":"para carrossel: texto de cada slide; para reels e stories: cenas e falas; vazio no feed"}]}. "dia" vai de 0 (primeiro dia) a 6.'),
         pos: function (tx, doc, j) {
           if (!j || !Array.isArray(j.posts)) return;
           j.posts.slice(0, 14).forEach(function (p) {
@@ -4263,7 +4426,7 @@ function PrumoLogica(P) {
           });
         } };
     }
-    if (t.tipo === 'marketing.campanha') return { titulo: 'Campanha: ' + U.cap(e.curso || e.objetivo || 'nova', 70), req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nPlaneje uma campanha de anúncios na Meta (Instagram e Facebook)' + (e.curso ? ' para o curso ' + e.curso : '') + '. Objetivo: ' + (e.objetivo || 'vendas') + '. Verba: ' + (e.verba || 'a definir') + '.\nInclua: público e segmentação; 3 ângulos de comunicação; 10 títulos; 5 textos principais (até 125 caracteres no início); ideias de criativo para cada ângulo (o ADM do BRASA já gera 10 anúncios em imagem por curso); estrutura da campanha e divisão da verba; métricas para acompanhar e quando pausar um anúncio; checklist antes de subir.') };
+    if (t.tipo === 'marketing.campanha') return { titulo: 'Campanha: ' + U.cap(e.curso || e.objetivo || 'nova', 70), req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nPlaneje uma campanha de anúncios na Meta (Instagram e Facebook)' + (e.curso ? ' para ' + e.curso + (PROD.doNome(e.curso) ? ' (' + PROD.doNome(e.curso) + ')' : '') : '') + '. Objetivo: ' + (e.objetivo || 'vendas') + '. Verba: ' + (e.verba || 'a definir') + '.\nInclua: público e segmentação; 3 ângulos de comunicação; 10 títulos; 5 textos principais (até 125 caracteres no início); ideias de criativo para cada ângulo (o ADM do BRASA já gera 10 anúncios em imagem por produto); estrutura da campanha e divisão da verba; métricas para acompanhar e quando pausar um anúncio; checklist antes de subir.') };
     if (t.tipo === 'marketing.live') return { titulo: 'Roteiro de live: ' + U.cap(e.tema || 'live', 70), req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nPrepare uma live no Instagram sobre: ' + (e.tema || 'tema livre') + (e.data ? ', no dia ' + e.data : '') + '.\nInclua: título e promessa da live; roteiro minuto a minuto (abertura, blocos, interação, oferta no final); 8 perguntas para puxar o público; 3 posts e 5 stories de divulgação (com textos prontos); o que fazer com a gravação depois (cortes para reels).') };
     if (t.tipo === 'marketing.perfil') return { titulo: 'Perfil do Instagram: sugestões', req: MKT.req(modelo, MKT.SISTEMA, MKT.contexto() + '\n\nSugira melhorias para o perfil do Instagram do BRASA: 3 opções de bio (até 150 caracteres), nome do perfil, link da bio (o que colocar), 5 destaques com capa e conteúdo, e 9 primeiros posts fixos ideais. Lembre que o dono atualiza isso no aplicativo (a API do Instagram não muda perfil).') };
     if (t.tipo === 'social.comentario') {
@@ -4287,7 +4450,7 @@ function PrumoLogica(P) {
           return { acao: 'ignorar' };
         } };
     }
-    if (t.tipo === 'produto.ideias') return { titulo: 'Ideias de produto: ' + dd(P.agora()), req: MKT.req(modelo, MKT.PRODUTO, MKT.contexto() + '\n\nFaça a análise do mês e proponha: 1) o que os dados mostram (3 a 5 pontos); 2) ajustes nos cursos atuais a partir das melhorias e feedbacks; 3) até 5 ideias de novos produtos (curso, workshop, mentoria em grupo, pacote ou assinatura), cada uma com público, promessa, formato, faixa de preço e por que agora; 4) bônus e order bumps que aumentam o valor; 5) as 3 prioridades do mês, com esforço e impacto.') };
+    if (t.tipo === 'produto.ideias') return { titulo: 'Ideias de produto: ' + dd(P.agora()), req: MKT.req(modelo, MKT.PRODUTO, MKT.contexto() + '\n\nFaça a análise do mês e proponha: 1) o que os dados mostram (3 a 5 pontos); 2) ajustes nos produtos atuais a partir das melhorias e feedbacks; 3) até 5 ideias de novos produtos (curso, jogo, aplicativo, sistema, pacote ou assinatura), cada uma com público, promessa, formato, faixa de preço e por que agora; 4) bônus e order bumps que aumentam o valor; 5) as 3 prioridades do mês, com esforço e impacto.') };
     if (t.tipo === 'produto.curso') return { titulo: 'Plano de curso: ' + U.cap(e.tema, 70),
       dados: function (tx) { var j = MKT.json(tx); return j && j.curso ? j.curso : j; },
       conteudo: function (tx, j) {
@@ -4646,7 +4809,7 @@ function PrumoLogica(P) {
       melhorias_plataforma: P.tabela('Melhorias').filter(function (m) { return m.area === 'plataforma' && (m.status === 'nova' || m.status === 'planejada'); }).map(function (m) { return m.titulo + ' (' + m.votos + ' votos)'; })
     };
   };
-  QT.TI = 'Você é a equipe de TI do BRASA (plataforma de cursos em Google Apps Script + Planilhas + GitHub Pages, com o BRASA CRM). Analisa a saúde do sistema e propõe soluções práticas, em português do Brasil, títulos simples e listas com hífen. ' +
+  QT.TI = 'Você é a equipe de TI do BRASA (plataforma de cursos, jogos, aplicativos e sistemas em Google Apps Script + Planilhas, com o site na Cloudflare e o BRASA CRM). Analisa a saúde do sistema e propõe soluções práticas, em português do Brasil, títulos simples e listas com hífen. ' +
     'Separe o que o dono resolve sozinho (configuração, login, chave) do que precisa de mudança no código. Não invente erros que não estão nos dados.';
   QT.QUALIDADE = 'Você é a equipe de Qualidade e Pessoas do BRASA. Audita conversas da equipe IA com clientes e o ritmo da equipe humana, com justiça e foco em melhorar. ' +
     'Critérios de cada conversa (nota de 0 a 10): entendeu o cliente, resolveu ou encaminhou certo, tom humano e cordial, clareza, respeitou as regras (não negou ser IA quando perguntado, não prometeu renda, não pediu dados sensíveis, não inventou informação, só ofereceu desconto dentro do limite) e, quando era venda, conduziu bem. Português do Brasil.';
@@ -5032,8 +5195,8 @@ function PrumoLogica(P) {
     var n = 0, base = null;
     try { base = soCache && !P.cache.get('ia_base_n') ? null : IA.base(); } catch (e) { base = null; }
     ((base && base.courses) || []).forEach(function (c) {
-      CE.salvar({ tipo: c.kind === 'system' || /sistema/i.test(c.category) ? 'sistema' : 'curso', titulo: c.title, fonte: 'brasa', ref: c.slug, link: c.link_page,
-        texto: [c.promise, c.status ? 'Situação: ' + c.status : '', U.num(c.price) ? 'Preço: ' + brlIA(c.price) + (c.installments ? ' ou ' + c.installments : '') : 'Grátis', c.guarantee_days ? 'Garantia de ' + c.guarantee_days + ' dias' : '', c.link_checkout ? 'Comprar: ' + c.link_checkout : '',
+      CE.salvar({ tipo: { jogo: 'jogo', app: 'sistema', sistema: 'sistema', livro: 'livro' }[PROD.tipo(c.type)] || (/sistema/i.test(c.category) ? 'sistema' : 'curso'), titulo: c.title, fonte: 'brasa', ref: c.slug, link: c.link_page,
+        texto: [c.promise, c.status ? 'Situação: ' + c.status : '', 'Preço: ' + PROD.preco(c), c.guarantee_days ? 'Garantia de ' + c.guarantee_days + ' dias' : '', c.link_checkout ? 'Comprar: ' + c.link_checkout : '',
           (c.faq || []).map(function (f) { return 'P: ' + f.q + ' R: ' + f.a; }).join('\n')].filter(Boolean).join('\n'), tags: [c.category, c.level].filter(Boolean).join(', ') }); n++;
     });
     P.tabela('Posts').filter(function (p) { return p.status === 'publicado' || p.status === 'agendado_meta'; }).forEach(function (p) {
@@ -5119,11 +5282,14 @@ function PrumoLogica(P) {
     if (!b && k.BRASA_URL && k.BRASA_CHAVE) { try { b = BR.chamar('bridgeStatus', {}); P.cache.put('brasa_status', JSON.stringify(b), 600); } catch (e) { b = null; } }
     var adm = b && b.admin ? b.admin : '';
     var L = [
-      { id: 'mp', titulo: 'Mercado Pago no BRASA (sem isso ninguém compra)', feito: b ? b.mp && b.mp_public_key : null, prioridade: 1,
+      b && b.pay_provider === 'mercadopago' ?
+      { id: 'mp', titulo: 'Mercado Pago no BRASA (sem isso ninguém compra)', feito: b.mp && b.mp_public_key, prioridade: 1,
         passos: 'No Mercado Pago: Suas integrações > Criar aplicação (pagamentos online, checkout próprio). Em Credenciais de produção, copie a Public Key e o Access Token. Cole os dois no BRASA em Configurações > Pagamentos.',
-        pegar: 'https://www.mercadopago.com.br/developers/panel/app', colar: adm },
+        pegar: 'https://www.mercadopago.com.br/developers/panel/app', colar: adm } :
+      { id: 'mp', titulo: 'InfinitePay no BRASA (sem isso ninguém compra)', feito: b ? !!b.pay_ready : null, prioridade: 1,
+        passos: 'No app ou na Conta Web da InfinitePay: abra Checkout, ligue o checkout integrado e, em Configurações do Checkout, crie uma API Key (ela aparece uma vez só). Cole no BRASA em Configurações > Pagamentos e toque em testar.', colar: adm },
       { id: 'suporte', titulo: 'WhatsApp e e-mail de suporte do BRASA', feito: b ? b.support : null, prioridade: 2,
-        passos: 'No BRASA, em Configurações > Marca e suporte, preencha o WhatsApp e o e-mail que aparecem para os alunos. Ou me diga quais são que eu preencho.', colar: adm },
+        passos: 'No BRASA, em Configurações > Marca e suporte, preencha o WhatsApp e o e-mail que aparecem para os clientes. Ou me diga quais são que eu preencho.', colar: adm },
       { id: 'anthropic', titulo: 'Chave da Anthropic (liga a equipe IA, o caçador e o marketing)', feito: IA.ativa(), prioridade: 3,
         passos: 'Em console.anthropic.com: Settings > API Keys > Create Key. Coloque um limite de gasto em Billing (ex.: US$ 20 por mês). No CRM, em Equipe IA, cole a chave e ligue a equipe. A equipe (Luna, Mel, Tati, Clara, Nina e Iara) já está montada esperando.',
         pegar: 'https://console.anthropic.com/settings/keys', tela: 'vendedoras' },
@@ -5288,7 +5454,7 @@ function PrumoLogica(P) {
     exige(u, 'todos');
     var a = P.tabela('Aprovacoes').filter(function (x) { return x.id === b.id; })[0];
     if (a && a.tipo === 'reembolso' && !pode(u, 'financeiro')) throw new Error('Só quem tem acesso ao financeiro aprova reembolso.');
-    return IA.decidir(b.id, !!b.aprovar, u, U.cap(b.nota, 500));
+    return IA.decidir(b.id, !!b.aprovar, u, U.cap(b.nota, 500), b.devolvido === true);
   };
   R['assistente.perguntar'] = function (u, b) { exige(u, 'relatorios'); if (!U.str(cfg().IA_CHAVE).trim()) throw new Error('Cole a chave da API do Claude em Equipe IA antes.'); return IA.assistente(b.conversa); };
   R['assistente.resumo'] = function (u) { exige(u, 'relatorios'); if (!U.str(cfg().IA_CHAVE).trim()) throw new Error('Cole a chave da API do Claude em Equipe IA antes.'); return IA.resumoDiario(null, true); };
@@ -5719,7 +5885,7 @@ function PrumoLogica(P) {
   /** Monta a base inicial (abas vazias + funil + automações de exemplo). */
   function semear(admin) {
     if (!P.tabela('Funis').length) {
-      P.inserir('Funis', { id: 'FU1', nome: 'Matrícula', ordem: '1' });
+      P.inserir('Funis', { id: 'FU1', nome: 'Vendas', ordem: '1' });
       P.inserirVarios('Etapas', PRUMO_MODELOS_SEGMENTO.brasa.etapas.map(function (e, i) { return { id: 'ET' + (i + 1), funil_id: 'FU1', nome: e[0], cor: e[1], ordem: String(i + 1), tipo: e[2] || 'aberto' }; }));
     }
     if (!P.tabela('Modelos').length) P.inserirVarios('Modelos', PRUMO_MODELOS_INICIAIS.map(function (m, i) { return { id: 'MD' + (i + 1), titulo: m[0], atalho: m[1], texto: m[2], midia_url: '', midia_tipo: '', categoria: m[3] }; }));
@@ -5800,7 +5966,7 @@ function PrumoLogica(P) {
 
 /* ---------------------------------------------------- modelos prontos */
 var PRUMO_MODELOS_SEGMENTO = {
-  brasa: { funil: 'Matrícula', tags: 'Lead quente, Aluno, Afiliado, Lista de espera, Retornar', campos: [{ chave: 'curso', rotulo: 'Curso', tipo: 'texto' }, { chave: 'situacao', rotulo: 'Situação', tipo: 'texto' }], etapas: [['Lead novo', '#E2A72E'], ['Em conversa', '#DCAA68'], ['Condição enviada', '#EC7A42'], ['Pagamento pendente', '#86B7B2'], ['Matriculado', '#9AA84A', 'ganho'], ['Perdido', '#C9592F', 'perdido']] },
+  brasa: { funil: 'Vendas', tags: 'Lead quente, Cliente, Aluno, Afiliado, Lista de espera, Retornar', campos: [{ chave: 'curso', rotulo: 'Produto', tipo: 'texto' }, { chave: 'situacao', rotulo: 'Situação', tipo: 'texto' }], etapas: [['Lead novo', '#E2A72E'], ['Em conversa', '#DCAA68'], ['Condição enviada', '#EC7A42'], ['Pagamento pendente', '#86B7B2'], ['Comprou', '#9AA84A', 'ganho'], ['Perdido', '#C9592F', 'perdido']] },
   geral: { funil: 'Vendas', tags: 'Lead quente, Cliente, Indicação, Retornar', etapas: [['Novo lead', '#3B82F6'], ['Em conversa', '#8B5CF6'], ['Proposta enviada', '#F59E0B'], ['Negociação', '#F97316'], ['Ganho', '#16A34A', 'ganho'], ['Perdido', '#DC2626', 'perdido']] },
   servicos: { funil: 'Orçamentos', tags: 'Orçamento, Urgente, Cliente, Indicação', etapas: [['Pedido de orçamento', '#3B82F6'], ['Visita / diagnóstico', '#8B5CF6'], ['Orçamento enviado', '#F59E0B'], ['Aprovação', '#F97316'], ['Fechado', '#16A34A', 'ganho'], ['Não fechou', '#DC2626', 'perdido']] },
   saude: { funil: 'Agendamentos', tags: 'Primeira consulta, Retorno, Convênio, Particular', etapas: [['Contato inicial', '#3B82F6'], ['Agendado', '#8B5CF6'], ['Confirmado', '#0EA5E9'], ['Compareceu', '#16A34A', 'ganho'], ['Faltou / desistiu', '#DC2626', 'perdido']] },

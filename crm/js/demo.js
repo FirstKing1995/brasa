@@ -6,15 +6,18 @@
    ========================================================================== */
 (function () {
   'use strict';
-  var CHAVE = 'brasa_crm_demo_v2';
+  var CHAVE = 'brasa_crm_demo_v3';
   // ponte com a demo do BRASA (mesmo site): eventos chegam por PONTE_CRM; condições especiais vão por PONTE_OFERTAS
-  var PONTE_CRM = 'brasa_crm_ponte', PONTE_OFERTAS = 'brasa_ponte_ofertas', PONTE_CHAVE = 'demo-ponte-brasa-crm-2026-0000000000000000', BRASA_DB = 'brasa:demo:db:v9';
+  var PONTE_CRM = 'brasa_crm_ponte', PONTE_OFERTAS = 'brasa_ponte_ofertas', PONTE_CHAVE = 'demo-ponte-brasa-crm-2026-0000000000000000', BRASA_DB = 'brasa:demo:db:v11';
+  // a demo do BRASA muda de número quando os dados mudam: usa a mais nova que estiver neste navegador
+  try { BRASA_DB = Object.keys(localStorage).filter(function (k) { return /^brasa:demo:db:v\d+$/.test(k); }).sort(function (a, b) { return Number(b.split(':v')[1]) - Number(a.split(':v')[1]); })[0] || BRASA_DB; } catch (e) { /* sem acesso ao armazenamento */ }
   var CURSOS_RESERVA = [['trafego-sem-romance', 'Tráfego Sem Romance', 597], ['funil-perpetuo', 'Funil Perpétuo', 697], ['apps-sem-mensalidade', 'Apps Sem Mensalidade', 597], ['design-que-vende', 'Design Que Vende', 197], ['respira', 'Respira', 97]];
+  var TIPO = { system: 'sistema', app: 'app', game: 'jogo', book: 'livro' };
   function brasaCursos() {
     var b = null; try { b = JSON.parse(localStorage.getItem(BRASA_DB) || 'null'); } catch (e) {}
     var cs = b && b.Courses ? b.Courses.filter(function (c) { return c.status === 'published' && Number(c.price) > 0; }).sort(function (a, c) { return a.order - c.order; })
-      .map(function (c) { return { slug: c.slug, title: c.title, price: Number(c.price), anchor_price: Number(c.anchor_price) || 0, category: c.category }; }) : [];
-    return cs.length ? cs : CURSOS_RESERVA.map(function (x) { return { slug: x[0], title: x[1], price: x[2], anchor_price: x[2] * 2, category: '' }; });
+      .map(function (c) { return { slug: c.slug, title: c.title, price: Number(c.price), anchor_price: Number(c.anchor_price) || 0, category: c.category, type: TIPO[c.kind] || 'curso' }; }) : [];
+    return cs.length ? cs : CURSOS_RESERVA.map(function (x) { return { slug: x[0], title: x[1], price: x[2], anchor_price: x[2] * 2, category: '', type: 'curso' }; });
   }
   function brasaPonte(body) {
     if (body.key !== PONTE_CHAVE) return { ok: false, error: 'Chave da ponte com o CRM inválida.' };
@@ -24,7 +27,7 @@
       var dpg = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
       return { ok: true, data: { found: true, name: 'Cliente da demonstração', email: body.email || 'aluno@brasa.demo', status: 'ativa', has_password: true, created: '2026-10-01', last_seen: dpg,
         courses: [{ course: cs0.title, slug: cs0.slug, since: dpg, access_until: 'vitalício', status: 'active', progress: '35% (7 de 20 aulas)' }],
-        orders: [{ id: 'oDEMO1', course: cs0.title, amount: cs0.price, status: 'approved', method: 'pix', date: dpg, paid: dpg, in_guarantee: true, days_since_payment: 3, guarantee_days: 7 }] } };
+        orders: [{ id: 'oDEMO1', course: cs0.title, product_type: cs0.type || 'curso', provider: 'InfinitePay', amount: cs0.price, status: 'approved', method: 'pix', date: dpg, paid: dpg, in_guarantee: true, days_since_payment: 3, guarantee_days: 7 }] } };
     }
     if (body.action === 'bridgeResend') return { ok: true, data: { sent: true } };
     if (body.action === 'bridgeCourseDraft') {
@@ -38,16 +41,16 @@
     if (body.action === 'bridgeSearch') return { ok: true, data: { results: [{ course: (brasaCursos()[0] || { title: 'Tráfego Sem Romance' }).title, lesson: 'T1:E3 Público e orçamento', text: 'Comece com um público amplo, orçamento baixo por 3 dias e só então corte o que não converte. O erro mais comum é mexer na campanha antes de ela aprender.', link: new URL('../index.html#/', location.href).href }] } };
     if (body.action === 'bridgeKnowledge') {
       var base = new URL('../', location.href).href;
-      return { ok: true, data: { brand: 'BRASA', tagline: 'Cursos para quem quer viver de verdade', site: base, support_email: 'suporte@brasa.demo',
-        courses: brasaCursos().map(function (c) { return { slug: c.slug, title: c.title, category: c.category, status: 'à venda', price: c.price, anchor_price: c.anchor_price,
-          installments: '12x de ' + (c.price / 12 * 1.12).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), guarantee_days: 7, promise: 'Do zero ao resultado, com aulas curtas e práticas',
-          link_page: base + 'lp.html?c=' + c.slug, link_checkout: base + 'checkout.html?c=' + c.slug, faq: [{ q: 'Tem certificado?', a: 'Sim, ao concluir.' }, { q: 'Por quanto tempo tenho acesso?', a: '12 meses.' }] }; }) } };
+      return { ok: true, data: { brand: 'BRASA', site: base, support_email: 'suporte@brasa.demo', payment: 'Pix ou cartão, na página segura da InfinitePay. O valor de cada parcela aparece lá, antes de pagar.',
+        courses: brasaCursos().map(function (c) { var aulas = c.type === 'curso'; return { type: c.type, slug: c.slug, title: c.title, category: c.category, status: 'à venda', price: c.price, anchor_price: c.anchor_price, price_note: '',
+          installments: 'até 12x no cartão', guarantee_days: 7, promise: aulas ? 'Do zero ao resultado, com aulas curtas e práticas' : c.type === 'jogo' ? 'Abre direto no navegador, no celular ou no computador' : 'Pronto para usar no dia a dia, sem planilha',
+          link_page: base + 'lp.html?c=' + c.slug, link_checkout: base + 'checkout.html?c=' + c.slug, faq: [{ q: 'Tem garantia?', a: 'Sim, de 7 dias.' }, aulas ? { q: 'Tem certificado?', a: 'Sim, ao concluir.' } : { q: 'Preciso instalar?', a: 'Não. Funciona no navegador.' }] }; }) } };
     }
     if (body.action === 'bridgeOffer') {
       var c = brasaCursos().filter(function (x) { return x.slug === body.course; })[0];
-      if (!c) return { ok: false, error: 'Curso não encontrado ou ainda não publicado no BRASA.' };
+      if (!c) return { ok: false, error: 'Produto não encontrado ou ainda não publicado no BRASA.' };
       var price = Math.round(Number(String(body.price).replace(',', '.')) * 100) / 100;
-      if (!(price > 0) || price > c.price) return { ok: false, error: 'O valor precisa ficar entre R$ 1 e o preço normal do curso.' };
+      if (!(price > 0) || price > c.price) return { ok: false, error: 'O valor precisa ficar entre R$ 1 e o preço normal do produto.' };
       var code = ''; for (var i = 0; i < 8; i++) code += 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)];
       var q = []; try { q = JSON.parse(localStorage.getItem(PONTE_OFERTAS) || '[]'); } catch (e) {}
       q.push(Object.assign({}, body, { code: code })); try { localStorage.setItem(PONTE_OFERTAS, JSON.stringify(q)); } catch (e) {}
@@ -83,14 +86,14 @@
       var pm = JSON.stringify(ult.content || '');
       if (/Comentário público/.test(pm)) return tx(/golpe|absurdo|reclama|lixo/i.test(pm) ? '{"acao":"humano","resposta":"","motivo":"reclamação"}' : '{"acao":"responder","resposta":"Obrigada pelo carinho! Se quiser saber mais, te espero no Direct.","motivo":"engajamento"}');
       if (/calendário do Instagram/.test(pm)) {
-        var cn = (pm.match(/Cursos à venda: ([^(;]+?) \(/) || [])[1] || c0.titulo;
+        var cn = (pm.match(/Produtos à venda: ([^(;]+?) \(/) || [])[1] || c0.titulo;
         return tx(JSON.stringify({ resumo: 'Semana para aquecer o público e levar para o ' + cn + '.', posts: [
           { dia: 0, hora: '19:00', tipo: 'feed', curso: cn, titulo: 'Dor do público', arte_titulo: 'Pare de impulsionar no escuro', arte_texto: 'Anúncio bom começa antes do botão azul', legenda: 'Você impulsiona, gasta e nada acontece? O problema quase nunca é o botão. É o que vem antes dele: público, oferta e mensagem.\n\nNo ' + cn + ' a gente arruma isso do zero. Link na bio.', hashtags: '#trafegopago #marketingdigital #empreendedorismo #anuncios #brasa' },
           { dia: 2, hora: '12:30', tipo: 'carrossel', curso: cn, titulo: 'Passo a passo', arte_titulo: '3 erros que queimam sua verba', arte_texto: 'Salve para revisar antes do próximo anúncio', legenda: 'Salve este post e confira antes de subir o próximo anúncio.', hashtags: '#trafegopago #dicas #marketing', roteiro: 'Slide 1: capa\nSlide 2: público pequeno demais\nSlide 3: mexer na campanha todo dia\nSlide 4: oferta confusa\nSlide 5: chamada para o curso' },
           { dia: 4, hora: '18:00', tipo: 'feed', curso: cn, titulo: 'Convite', arte_titulo: 'Seu primeiro anúncio que vende', arte_texto: 'Aulas curtas, do zero ao primeiro resultado', legenda: 'Se você quer parar de depender de impulsionar e montar um anúncio de verdade, o ' + cn + ' é o caminho. Garantia de 7 dias.', hashtags: '#trafegopago #cursoonline #brasa' },
           { dia: 5, hora: '20:00', tipo: 'reels', curso: cn, titulo: 'Bastidor', arte_titulo: 'Bastidor', arte_texto: '', legenda: 'Um pouco de como a gente prepara as aulas.', hashtags: '#bastidores #brasa', roteiro: 'Cena 1: mesa de gravação\nCena 2: tela com o gerenciador\nCena 3: fala final convidando para o curso' }] }));
       }
-      return tx(/live/i.test(pm) ? 'Roteiro de live\n\n0-5 min: abertura e promessa da live\n5-25 min: conteúdo em 3 blocos\n25-35 min: perguntas\n35-40 min: oferta do ' + c0.titulo + '\n\nDivulgação: 3 posts e 5 stories nos dias anteriores.' : /perfil/i.test(pm) ? 'Bio, opção 1: Cursos práticos para quem quer viver de verdade. Comece grátis.\n\nDestaques: Comece aqui, Cursos, Alunos, Bastidores, Dúvidas.' : 'Campanha: ' + c0.titulo + '\n\nPúblico: empreendedores que já impulsionam sem resultado.\nÂngulos: dor, prova e oferta.\n10 títulos e 5 textos prontos.\nVerba: começar com R$ 30 por dia por 7 dias e cortar o que não vende.');
+      return tx(/live/i.test(pm) ? 'Roteiro de live\n\n0-5 min: abertura e promessa da live\n5-25 min: conteúdo em 3 blocos\n25-35 min: perguntas\n35-40 min: oferta do ' + c0.titulo + '\n\nDivulgação: 3 posts e 5 stories nos dias anteriores.' : /perfil/i.test(pm) ? 'Bio, opção 1: Cursos, jogos, aplicativos e sistemas feitos no Brasil. Comece grátis.\n\nDestaques: Comece aqui, Cursos, Jogos, Sistemas, Dúvidas.' : 'Campanha: ' + c0.titulo + '\n\nPúblico: empreendedores que já impulsionam sem resultado.\nÂngulos: dor, prova e oferta.\n10 títulos e 5 textos prontos.\nVerba: começar com R$ 30 por dia por 7 dias e cortar o que não vende.');
     }
     if (/equipe de produto/.test(sys)) {
       if (/plano de um curso/.test(JSON.stringify(ult.content || ''))) return tx(JSON.stringify({ curso: { title: 'Copy para Anúncios', subtitle: 'Textos curtos que fazem clicar e comprar', category: 'Marketing', level: 'Iniciante', price: 297, anchor_price: 597, promise: 'Escreva anúncios que param a rolagem e levam à compra', short_desc: 'Do gancho à chamada para ação, com modelos prontos.', description: '', audience: ['Quem já anuncia e não converte', 'Quem vende pelo Instagram'], pains: ['Anúncio que ninguém clica', 'Texto que não vende'], benefits: ['Modelos de gancho', 'Revisão em 5 passos'], seasons: [{ title: 'Fundamentos', lessons: [{ title: 'O gancho', description: 'Como parar a rolagem' }, { title: 'A promessa', description: 'O que prometer sem exagero' }] }, { title: 'Prática', lessons: [{ title: 'Seu primeiro anúncio', description: 'Passo a passo' }, { title: 'Testes', description: 'Como testar 3 textos' }] }], racional: 'Alunos do Tráfego pedem mais exemplos de texto.' } }));
@@ -227,6 +230,8 @@
       if (/fetchAllGroups/.test(url)) return { code: 200, text: JSON.stringify([{ id: '120363000000001@g.us', subject: 'Comunidade BRASA', size: 187 }, { id: '120363000000002@g.us', subject: 'Alunos Tráfego Sem Romance', size: 214 }]) };
       if (/inviteCode/.test(url)) return { code: 200, text: JSON.stringify({ inviteUrl: 'https://chat.whatsapp.com/DEMO' + Math.random().toString(36).slice(2, 8) }) };
       if (/\/instance\/(create|connect)/.test(url)) return { code: 200, text: JSON.stringify({ instance: { state: 'open' } }) };
+      if (/checkout\.infinitepay\.io\/links/.test(url)) return { code: 200, text: JSON.stringify({ url: 'https://checkout.infinitepay.com.br/brasa-demo/' + Date.now().toString(36) }) };
+      if (/checkout\.infinitepay\.io\/payment_check/.test(url)) return { code: 200, text: '{"success":true,"paid":false}' };
       if (/mercadopago\.com\/checkout\/preferences/.test(url)) return { code: 201, text: JSON.stringify({ init_point: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=DEMO' + Date.now().toString(36) }) };
       if (/mercadopago\.com\/users\/me/.test(url)) return { code: 200, text: '{"nickname":"BRASA"}' };
       if (/\/message\//.test(url)) {
@@ -285,10 +290,10 @@
       NOME: 'BRASA CRM', SLOGAN: 'O comercial do BRASA', COR_PRIMARIA: '#E2A72E', COR_DESTAQUE: '#C9592F', CONFIGURADO: 'SIM', SEGMENTO: 'brasa',
       WA_PROVEDOR: 'evolution', EVOLUTION_URL: 'https://evolution.demo', EVOLUTION_APIKEY: 'demo', EVOLUTION_INSTANCIA: 'demo',
       HORARIO_INICIO: '00:00', HORARIO_FIM: '23:59', DIAS_ENVIO: '0,1,2,3,4,5,6',
-      CAMPOS_PERSONALIZADOS: JSON.stringify([{ chave: 'curso', rotulo: 'Curso', tipo: 'texto' }, { chave: 'situacao', rotulo: 'Situação', tipo: 'texto' }]),
-      TAGS: 'Lead quente, Aluno, Afiliado, Lista de espera, Retornar', ARQUIVO_FEITO: iso(new Date()).slice(0, 7),
-      EMAIL_NOME: 'BRASA', EMAIL_RODAPE: 'BRASA - Cursos para quem quer viver de verdade',
-      MP_TOKEN: 'APP_USR-demonstracao', CHAT_ATIVO: 'SIM', FIN_VERIFICADO: iso(new Date()).slice(0, 10), BRASA_URL: 'demo://brasa', BRASA_CHAVE: PONTE_CHAVE
+      CAMPOS_PERSONALIZADOS: JSON.stringify([{ chave: 'curso', rotulo: 'Produto', tipo: 'texto' }, { chave: 'situacao', rotulo: 'Situação', tipo: 'texto' }]),
+      TAGS: 'Lead quente, Cliente, Aluno, Afiliado, Lista de espera, Retornar', ARQUIVO_FEITO: iso(new Date()).slice(0, 7),
+      EMAIL_NOME: 'BRASA', EMAIL_RODAPE: 'BRASA - cursos, jogos, aplicativos e sistemas',
+      IP_CHAVE: 'inchk_demonstracao', IP_TAG: 'brasa-demo', CHAT_ATIVO: 'SIM', FIN_VERIFICADO: iso(new Date()).slice(0, 10), BRASA_URL: 'demo://brasa', BRASA_CHAVE: PONTE_CHAVE
     });
     L.semear({ nome: 'Dhione Cambraia', email: 'admin@brasa.demo', senha: 'brasa123' });
     var salt = uuid();
@@ -398,7 +403,7 @@
       for (var k = 0; k < n; k++) {
         var v = dia(venc0 + k * 30), paga = k < pagas;
         cobs.push({ id: 'CB' + cid + k, tipo: 'parcela', ref_id: '', contato_id: cid, negocio_id: '', descricao: desc, valor: String(valor), vencimento: v, status: paga ? 'paga' : 'pendente', pago_em: paga ? v + 'T10:30:00' : '', forma: forma,
-          parcela: String(k + 1), parcelas: String(n), link: paga ? '' : 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=DEMO' + cid + k, mp_id: '', origem: 'manual', lembrete_em: '', atraso_avisado: !paga && v < dia(0) ? iso(new Date()) : '', reembolsado_em: '', reembolso_valor: '', criado_em: iso(new Date(agora - 150 * 86400000)), atualizado_em: P.agora() });
+          parcela: String(k + 1), parcelas: String(n), link: paga ? '' : 'https://checkout.infinitepay.com.br/brasa-demo/' + cid + k, mp_id: '', origem: 'manual', lembrete_em: '', atraso_avisado: !paga && v < dia(0) ? iso(new Date()) : '', reembolsado_em: '', reembolso_valor: '', criado_em: iso(new Date(agora - 150 * 86400000)), atualizado_em: P.agora() });
       }
     };
     parc('C100', 'Mentoria de tráfego', 290, 6, -125, 5, 'Pix');
@@ -414,7 +419,7 @@
     P.inserirVarios('Cobrancas', cobs);
     ['C101', 'C102', 'C104', 'C109'].forEach(function (id) { var c = t('Contatos').filter(function (x) { return x.id === id; })[0]; if (c) { c.tags = c.tags ? c.tags + ', Inadimplente' : 'Inadimplente'; c.status = 'cliente'; } });
     ['C100', 'C105', 'C110', 'C111'].forEach(function (id) { var c = t('Contatos').filter(function (x) { return x.id === id; })[0]; if (c) c.status = 'cliente'; });
-    P.inserir('Cobrancas', { id: 'LK1', tipo: 'link', ref_id: '', contato_id: '', negocio_id: '', descricao: 'Revisão de campanha avulsa', valor: '150', vencimento: '', status: 'ativo', pago_em: '', forma: '', parcela: '7', parcelas: '1', link: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=DEMOVALE', mp_id: '', origem: 'link', lembrete_em: '', atraso_avisado: '', reembolsado_em: '', reembolso_valor: '', criado_em: P.agora(), atualizado_em: P.agora() });
+    P.inserir('Cobrancas', { id: 'LK1', tipo: 'link', ref_id: '', contato_id: '', negocio_id: '', descricao: 'Revisão de campanha avulsa', valor: '150', vencimento: '', status: 'ativo', pago_em: '', forma: '', parcela: '7', parcelas: '1', link: 'https://checkout.infinitepay.com.br/brasa-demo/vale', mp_id: '', origem: 'link', lembrete_em: '', atraso_avisado: '', reembolsado_em: '', reembolso_valor: '', criado_em: P.agora(), atualizado_em: P.agora() });
     // conversa que chegou pelo chat do site
     var cs = { id: 'C900', nome: 'Patrícia Visitante', telefone: '5511988776655', email: '', empresa: '', cargo: '', cidade: '', origem: 'Chat do site', tags: '', responsavel_id: '', status: 'lead', campos: '{}', notas: '', optout: 'NAO', bot_pausado_ate: '', canal: 'site', chat_id: 'vdemo-site-1', ultima_msg: 'Tem aula grátis para testar antes?', ultima_msg_em: iso(new Date(agora - 6 * 60000)), ultima_direcao: 'in', nao_lidas: '1', total_msgs: '2', criado_em: iso(new Date(agora - 8 * 60000)), atualizado_em: iso(new Date(agora - 6 * 60000)) };
     t('Contatos').push(limpa(cs));

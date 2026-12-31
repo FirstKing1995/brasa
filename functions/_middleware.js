@@ -75,6 +75,8 @@ async function rotear(ctx) {
     if (path === '/robots.txt') return robots(host, '');
     if (path === '/sitemap.xml') return serve(ctx, '/blog/sitemap-raiz.xml', url);
     if (path === '/') return serve(ctx, '/inicio', url);
+    // a página BRASA Lab é antiga (sistemas de venda única, jogos "em breve"): quem tem o link cai na página da empresa
+    if (path.startsWith('/lab')) return moved('/', 302);
     const pa = PAGE_AREA[path];
     if (pa) return moved(areaUrl(pa, '/' + url.search));
     const b = path.match(/^\/blog\/(jogos|cursos|apps|livros)(\/.*)?$/);

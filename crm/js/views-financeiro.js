@@ -1,6 +1,6 @@
 /* ==========================================================================
    PRUMO CRM — Financeiro: entradas reais, a receber, inadimplência, reembolsos
-   e links de pagamento do Mercado Pago
+   e links de pagamento (InfinitePay ou Mercado Pago)
    ========================================================================== */
 (function () {
   'use strict';
@@ -10,6 +10,10 @@
   var nomeMes = function (m) { return NOME_MES[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4); };
   var mesCurto = function (m) { return NOME_MES[Number(m.slice(5, 7)) - 1].slice(0, 3) + '/' + m.slice(2, 4); };
   var somaMes = function (m, n) { var a = Number(m.slice(0, 4)), x = Number(m.slice(5, 7)) - 1 + n; a += Math.floor(x / 12); x = ((x % 12) + 12) % 12; return a + '-' + ('0' + (x + 1)).slice(-2); };
+  // nome de quem gera os links, com o artigo certo
+  var ehMP = function () { return S.config.pagamento_nome === 'Mercado Pago'; };
+  var quemCobra = function () { return ehMP() ? 'o Mercado Pago' : 'a InfinitePay'; };
+  var deQuemCobra = function () { return ehMP() ? 'do Mercado Pago' : 'da InfinitePay'; };
   var dataBr = function (d) { d = String(d || ''); return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '—'; };
 
   C.views.financeiro = {
@@ -21,13 +25,13 @@
     },
     render: function (el) {
       el.innerHTML = '<div class="barra-ferr"><div class="seg"><button id="f-ant" aria-label="Mês anterior">' + ic('esq') + '</button><button class="on" style="min-width:150px">' + nomeMes(mes) + '</button><button id="f-prox" aria-label="Próximo mês">' + ic('dir') + '</button></div>' +
-        (!S.config.mercadopago && C.pode('integracoes') ? '<a href="#" class="small" id="f-mp" style="margin-left:auto">' + ic('link') + ' Ligar o Mercado Pago para cobrar com link</a>' : '') + '</div>' +
+        (!S.config.pagamento && C.pode('integracoes') ? '<a href="#" class="small" id="f-mp" style="margin-left:auto">' + ic('link') + ' Ligar ' + quemCobra() + ' para cobrar com link</a>' : '') + '</div>' +
         '<div id="f-resumo"><div style="text-align:center;padding:40px"><span class="spin" style="color:var(--pri)"></span></div></div>' +
         '<div class="abas" style="margin-top:18px">' + [['atraso', 'Inadimplentes'], ['vencendo', 'Vencem em 7 dias'], ['pendente', 'A receber'], ['paga', 'Recebidas no mês'], ['reembolsada', 'Reembolsos'], ['links', 'Links de venda']].map(function (a) { return '<button data-fa="' + a[0] + '" class="' + (aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</div>' +
         '<div class="card" id="f-lista"><div style="text-align:center;padding:30px"><span class="spin" style="color:var(--pri)"></span></div></div>';
       C.$('#f-ant').onclick = function () { mes = somaMes(mes, -1); C.render(); };
       C.$('#f-prox').onclick = function () { mes = somaMes(mes, 1); C.render(); };
-      var fm = C.$('#f-mp'); if (fm) fm.onclick = function (e) { e.preventDefault(); C.ir('integracoes'); setTimeout(function () { var b = document.querySelector('[data-in=mercadopago]'); if (b) b.click(); }, 400); };
+      var fm = C.$('#f-mp'); if (fm) fm.onclick = function (e) { e.preventDefault(); C.ir('integracoes'); setTimeout(function () { var b = document.querySelector('[data-in=' + (ehMP() ? 'mercadopago' : 'infinitepay') + ']'); if (b) b.click(); }, 400); };
       C.$$('[data-fa]', el).forEach(function (b) { b.onclick = function () { aba = b.dataset.fa; C.render(); }; });
       C.api('financeiro.resumo', { mes: mes }).then(pintarResumo).catch(function (e) { C.toast(e.message, 'erro'); });
       C.api('cobranca.listar', { filtro: aba, mes: mes }).then(pintarLista).catch(function (e) { C.toast(e.message, 'erro'); });
@@ -61,7 +65,7 @@
     if (aba === 'links') {
       box.innerHTML = l.length ? '<div class="tabela-wrap"><table class="tab"><thead><tr><th>Produto</th><th>Valor</th><th>Vendas</th><th>Link</th><th></th></tr></thead><tbody>' + l.map(function (x) {
         return '<tr style="cursor:default"><td>' + esc(x.descricao) + '</td><td class="num">' + C.brl(x.valor) + '</td><td class="num">' + C.inteiro(x.parcela) + '</td><td>' + (x.link ? C.copiavel(x.link) : '—') + '</td><td>' + (x.status === 'ativo' ? '<button class="btn peq perigo" data-c="cancelar" data-id="' + x.id + '">Desativar</button>' : '<span class="status st-off">Desativado</span>') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' : '<div class="vazio">' + ic('link') + '<h3>Nenhum link de venda</h3><p>Crie um link do Mercado Pago para um produto e divulgue onde quiser. Cada compra vira contato, entrada no financeiro, tag e gatilho de automação.</p></div>';
+      }).join('') + '</tbody></table></div>' : '<div class="vazio">' + ic('link') + '<h3>Nenhum link de venda</h3><p>Crie um link ' + deQuemCobra() + ' para um produto e divulgue onde quiser. ' + (ehMP() ? 'Cada compra vira contato, entrada no financeiro, tag e gatilho de automação.' : 'Cada compra entra sozinha no financeiro. O nome de quem pagou aparece no app da InfinitePay.') + '</p></div>';
     } else {
       box.innerHTML = l.length ? '<div class="tabela-wrap"><table class="tab"><thead><tr><th>Cliente</th><th>Descrição</th><th>Valor</th><th>' + (aba === 'paga' ? 'Pago em' : aba === 'reembolsada' ? 'Reembolso' : 'Vencimento') + '</th><th>Situação</th><th></th></tr></thead><tbody>' + l.map(linha).join('') + '</tbody></table></div>' :
         '<div class="vazio">' + ic('check') + '<h3>' + ({ atraso: 'Ninguém em atraso', vencendo: 'Nada vence nos próximos 7 dias', pendente: 'Nada a receber', paga: 'Nenhum pagamento neste mês', reembolsada: 'Nenhum reembolso' }[aba]) + '</h3></div>';
@@ -80,7 +84,7 @@
     var bt = '';
     if (x.status === 'pendente') {
       bt += '<button class="btn peq verde" data-c="pagar" data-id="' + x.id + '">' + ic('check') + ' Recebi</button>';
-      bt += x.link ? '<button class="btn peq" data-c="copiar" data-id="' + x.id + '" title="Copiar link de pagamento">' + ic('copiar') + '</button>' : (S.config.mercadopago ? '<button class="btn peq" data-c="link" data-id="' + x.id + '" title="Gerar link do Mercado Pago">' + ic('link') + '</button>' : '');
+      bt += x.link ? '<button class="btn peq" data-c="copiar" data-id="' + x.id + '" title="Copiar link de pagamento">' + ic('copiar') + '</button>' : (S.config.pagamento ? '<button class="btn peq" data-c="link" data-id="' + x.id + '" title="Gerar link ' + deQuemCobra() + '">' + ic('link') + '</button>' : '');
       bt += '<button class="btn fantasma ic peq" data-c="mais" data-id="' + x.id + '" aria-label="Mais opções">' + ic('mais') + '</button>';
     } else if (x.status === 'paga' && C.pode('financeiro')) bt = '<button class="btn peq" data-c="reembolsar" data-id="' + x.id + '">' + ic('atualizar') + ' Reembolsar</button>';
     var quando = x.status === 'paga' ? dataBr(String(x.pago_em).slice(0, 10)) : x.status === 'reembolsada' ? C.brl(x.reembolso_valor) + ' em ' + dataBr(String(x.reembolsado_em).slice(0, 10)) : dataBr(x.vencimento);
@@ -108,7 +112,7 @@
       er.querySelector('#rb-ok').onclick = function () { C.comBotao(this, function () { return C.api('cobranca.reembolsar', { id: id, valor: C.num(er.querySelector('#rb-v').value), motivo: er.querySelector('#rb-m').value }).then(function () { er.fechar(); C.toast('Reembolso registrado', 'ok'); depois(); }); }); };
       return;
     }
-    if (a === 'cancelar') return C.confirmar('Desativar este link? Quem tentar pagar por ele não vai conseguir confirmar no sistema.', { perigo: true, botao: 'Desativar' }).then(function (ok) { if (ok) return C.api('cobranca.cancelar', { id: id }).then(depois); }).catch(function (e) { C.toast(e.message, 'erro'); });
+    if (a === 'cancelar') return C.confirmar(ehMP() ? 'Desativar este link? Quem tentar pagar por ele não vai conseguir confirmar no sistema.' : 'Desativar este link? A InfinitePay não apaga um link já criado: tire o endereço dos lugares onde você divulgou. Se alguém ainda pagar por ele, a venda entra no financeiro.', { perigo: true, botao: 'Desativar' }).then(function (ok) { if (ok) return C.api('cobranca.cancelar', { id: id }).then(depois); }).catch(function (e) { C.toast(e.message, 'erro'); });
     if (a === 'mais') {
       var em = C.modal({
         titulo: 'Cobrança', corpo: '<p style="margin-top:0">' + esc(x.contato_nome) + ' · ' + esc(x.descricao) + ' · ' + C.brl(x.valor) + '</p>' +
@@ -124,10 +128,10 @@
   }
 
   function novoLink() {
-    if (!S.config.mercadopago) { C.toast(C.pode('integracoes') ? 'Primeiro ligue o Mercado Pago em Integrações.' : 'O Mercado Pago ainda não foi configurado.', 'erro'); return; }
+    if (!S.config.pagamento) { C.toast(C.pode('integracoes') ? 'Primeiro ligue ' + quemCobra() + ' em Integrações.' : 'O link de pagamento ainda não foi configurado.', 'erro'); return; }
     var el = C.modal({
-      titulo: 'Novo link de venda', corpo: '<p class="small muted" style="margin-top:0">Um link do Mercado Pago para um produto ou serviço. Divulgue no WhatsApp, Instagram ou no site. Cada compra cria o contato (com a tag "Comprou: produto"), registra a entrada no financeiro e dispara o gatilho Evento de venda.</p>' +
-        '<div class="grade2"><div class="campo"><label>Produto ou serviço</label><input class="inp" id="lk-d" placeholder="Ex.: Consultoria de 1 hora"></div><div class="campo"><label>Valor (R$)</label><input class="inp" id="lk-v" inputmode="decimal"></div></div><p class="small muted">O parcelamento no cartão é oferecido pelo próprio Mercado Pago, conforme a sua conta.</p>',
+      titulo: 'Novo link de venda', corpo: '<p class="small muted" style="margin-top:0">Um link ' + deQuemCobra() + ' para um produto ou serviço, que várias pessoas podem usar. Divulgue no WhatsApp, Instagram ou no site. ' + (ehMP() ? 'Cada compra cria o contato (com a tag "Comprou: produto"), registra a entrada no financeiro e dispara o gatilho Evento de venda.' : 'Cada compra registra a entrada no financeiro. A InfinitePay não informa quem pagou: para a venda ficar no contato da pessoa, use Nova cobrança.') + '</p>' +
+        '<div class="grade2"><div class="campo"><label>Produto ou serviço</label><input class="inp" id="lk-d" placeholder="Ex.: Consultoria de 1 hora"></div><div class="campo"><label>Valor (R$)</label><input class="inp" id="lk-v" inputmode="decimal"></div></div><p class="small muted">' + (ehMP() ? 'O parcelamento no cartão é oferecido pelo próprio Mercado Pago, conforme a sua conta.' : 'Pix ou cartão em até 12x. No cartão, a taxa de 1x é sua; de 2x em diante, o acréscimo é de quem compra.') + '</p>',
       pe: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="lk-ok" data-carregando=" Gerando...">' + ic('link') + ' Gerar link</button>'
     });
     el.querySelector('#lk-ok').onclick = function () {
@@ -145,7 +149,7 @@
         '<div class="grade3"><div class="campo"><label>Parcelas</label><input class="inp" type="number" min="1" max="60" id="cb-n" value="1"></div><div class="campo"><label>1º vencimento</label><input class="inp" type="date" id="cb-venc" value="' + hoje + '"></div><div class="campo"><label>Forma</label><input class="inp" id="cb-f" list="cb-fl" value="Pix"><datalist id="cb-fl"><option>Pix</option><option>Cartão</option><option>Boleto</option><option>Dinheiro</option><option>Transferência</option></datalist></div></div>' +
         '<div class="aviso info" id="cb-prev" style="margin:0 0 10px">' + ic('calendario') + '<div></div></div>' +
         '<label class="check"><input type="checkbox" id="cb-pg"> A primeira parcela já foi paga (entrada)</label>' +
-        (S.config.mercadopago ? '<label class="check"><input type="checkbox" id="cb-mp" checked> Gerar link de pagamento do Mercado Pago para cada parcela</label>' : ''),
+        (S.config.pagamento ? '<label class="check"><input type="checkbox" id="cb-mp" checked> Gerar link de pagamento ' + deQuemCobra() + ' para cada parcela</label>' : ''),
       pe: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="cb-ok" data-carregando=" Criando...">Criar cobrança</button>'
     });
     var prev = function () {

@@ -3,15 +3,16 @@
    O MESMO arquivo roda em dois lugares:
      • Google Apps Script (copiado como Logic.gs) — produção
      • navegador, no modo demonstração (demo.js fornece um "env" local)
-   Nada aqui conhece planilha, Mercado Pago ou IA diretamente: tudo passa
-   pelo objeto `env`, que cada ambiente implementa.
+   Nada aqui conhece planilha, InfinitePay, Mercado Pago ou IA diretamente:
+   tudo passa pelo objeto `env`, que cada ambiente implementa.
 
    env = {
      now(), uuid(), sha256(str)->hex, hmac(str,key)->hex, b64enc(str), b64dec(str),
      db: { rows(table), insert(table,row), update(table,id,row), remove(table,id) },
      config()->{k:v}, setConfig({k:v}), secret(name), setSecret(name,value),
      lock(fn), cache: { get(k), put(k,v,sec), del(k) },
-     pay: { pix(o), preference(o), get(id), search(ref), refund(id), ping() },
+     pay: { link(o)->{url}, linkCheck(o)->pagamento|null, linkPing(),                  (InfinitePay)
+            pix(o), preference(o), card(o), get(id), search(ref), refund(id), ping() }, (Mercado Pago)
      mail(to, subject, html), ai(system, user, maxTokens)->text,
      capi(pixelId, token, version, payload), github(path, content, message)->url,
      upload(name, mime, base64)->url, log(level, where, msg, data),
@@ -30,7 +31,7 @@ var BrasaLogic = (function () {
     Lessons: ['id', 'created_at', 'updated_at', 'course_id', 'season_id', 'order', 'title', 'description', 'video_url', 'duration_min', 'thumb', 'materials', 'free_preview', 'xp', 'content'],
     Enrollments: ['id', 'created_at', 'user_id', 'course_id', 'expires_at', 'source', 'order_id', 'status'],
     Progress: ['id', 'created_at', 'updated_at', 'user_id', 'course_id', 'lesson_id', 'status', 'position', 'completed_at', 'note', 'liked'],
-    Orders: ['id', 'created_at', 'updated_at', 'paid_at', 'data_br', 'status', 'course_id', 'course_title', 'user_id', 'name', 'email', 'phone', 'doc', 'price', 'discount', 'coupon', 'amount', 'method', 'installments', 'mp_payment_id', 'mp_preference_id', 'status_detail', 'fee', 'net', 'aff_id', 'aff_code', 'commission', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'src', 'fbp', 'fbc', 'ua', 'recovery_sent', 'capi_sent', 'checked_at', 'bump_type', 'bump_ref', 'bump_title', 'bump_amount', 'bump_delivery', 'parent_order_id', 'offer_id', 'seller_id', 'seller_commission', 'banner_id', 'card_brand', 'support_until', 'sub_id'],
+    Orders: ['id', 'created_at', 'updated_at', 'paid_at', 'data_br', 'status', 'course_id', 'course_title', 'user_id', 'name', 'email', 'phone', 'doc', 'price', 'discount', 'coupon', 'amount', 'method', 'installments', 'mp_payment_id', 'mp_preference_id', 'status_detail', 'fee', 'net', 'aff_id', 'aff_code', 'commission', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'src', 'fbp', 'fbc', 'ua', 'recovery_sent', 'capi_sent', 'checked_at', 'bump_type', 'bump_ref', 'bump_title', 'bump_amount', 'bump_delivery', 'parent_order_id', 'offer_id', 'seller_id', 'seller_commission', 'banner_id', 'card_brand', 'support_until', 'sub_id', 'sub_plan', 'sub_cycle', 'provider', 'pay_url', 'pay_expires', 'pay_notices', 'pay_slug', 'receipt_url'],
     Affiliations: ['id', 'created_at', 'updated_at', 'user_id', 'course_id', 'status', 'commission', 'pixel_id', 'note'],
     Clicks: ['id', 'ts', 'course_id', 'aff_code', 'type', 'sid', 'utm_source', 'utm_campaign', 'ref_url'],
     Commissions: ['id', 'created_at', 'updated_at', 'order_id', 'aff_id', 'course_id', 'amount', 'status', 'release_at', 'paid_at', 'payout_id', 'kind'],
@@ -58,7 +59,7 @@ var BrasaLogic = (function () {
   ['created_at', 'updated_at', 'paid_at', 'order', 'trial_days', 'trial_ends', 'period_end', 'last_paid_at', 'canceled_at', 'price', 'anchor_price', 'max_installments', 'guarantee_days', 'access_days',
     'aff_commission', 'aff_cookie_days', 'lp_updated_at', 'ads_updated_at', 'scarcity_until', 'release_days', 'release_at', 'duration_min', 'xp',
     'expires_at', 'position', 'completed_at', 'discount', 'amount', 'installments', 'fee', 'net', 'commission', 'ts', 'value',
-    'max_uses', 'uses', 'hours', 'streak', 'last_seen', 'reset_exp', 'count', 'checked_at', 'seller_commission', 'seller_max_discount', 'bump_price', 'upsell_price', 'upsell_minutes', 'bump_amount', 'starts_at', 'ends_at', 'priority', 'clicks', 'next_at', 'last_at', 'released_at', 'tries', 'sent_at', 'spend', 'impressions', 'reach', 'link_clicks', 'lp_views', 'checkouts', 'purchases', 'purchase_value', 'bump_support_months', 'support_until', 'used_at'].forEach(function (k) { NUM[k] = 1; });
+    'max_uses', 'uses', 'hours', 'streak', 'last_seen', 'reset_exp', 'count', 'checked_at', 'seller_commission', 'seller_max_discount', 'bump_price', 'upsell_price', 'upsell_minutes', 'bump_amount', 'starts_at', 'ends_at', 'priority', 'clicks', 'next_at', 'last_at', 'released_at', 'tries', 'sent_at', 'spend', 'impressions', 'reach', 'link_clicks', 'lp_views', 'checkouts', 'purchases', 'purchase_value', 'bump_support_months', 'support_until', 'used_at', 'pay_expires'].forEach(function (k) { NUM[k] = 1; });
   NUM.score = 1;
   var BOOL = {};
   ['featured', 'show_title', 'free_preview', 'aff_enabled', 'aff_auto', 'active', 'liked', 'read_admin', 'read_user', 'recovery_sent', 'capi_sent', 'bump_enabled', 'upsell_enabled', 'done', 'founder'].forEach(function (k) { BOOL[k] = 1; });
@@ -88,6 +89,11 @@ var BrasaLogic = (function () {
     email_sender_name: 'BRASA',
     admin_email: '',
     checkout_cpf: 'optional',
+    // quem cobra: infinitepay (link de pagamento; Pix e cartão na página deles) ou mercadopago (Pix e cartão aqui dentro)
+    pay_provider: 'infinitepay',
+    ip_handle: '',
+    ip_card_fee: 4.2,
+    ip_link_hours: 24,
     terms_url: 'https://obrasa.com.br/termos.html',
     privacy_url: 'https://obrasa.com.br/privacidade.html',
     affiliate_program: true,
@@ -103,7 +109,7 @@ var BrasaLogic = (function () {
     email_provider: 'gmail',
     email_from: ''
   };
-  var SECRET_KEYS = ['MP_ACCESS_TOKEN', 'AI_API_KEY', 'GITHUB_TOKEN', 'META_CAPI_TOKEN', 'META_ADS_TOKEN', 'EMAIL_API_KEY', 'CRM_WEBHOOK_URL'];
+  var SECRET_KEYS = ['INFINITEPAY_API_KEY', 'MP_ACCESS_TOKEN', 'AI_API_KEY', 'GITHUB_TOKEN', 'META_CAPI_TOKEN', 'META_ADS_TOKEN', 'EMAIL_API_KEY', 'CRM_WEBHOOK_URL'];
 
   var RANKS = [
     { min: 1, name: 'Iniciado' }, { min: 3, name: 'Andarilho' }, { min: 5, name: 'Guerreiro' },
@@ -111,7 +117,7 @@ var BrasaLogic = (function () {
   ];
   var BADGES = [
     { id: 'primeiro-passo', rune: 'ᚱ', name: 'Primeiro passo', desc: 'Concluiu a primeira aula.' },
-    { id: 'investidor', rune: 'ᚠ', name: 'Investidor', desc: 'Garantiu o primeiro curso.' },
+    { id: 'investidor', rune: 'ᚠ', name: 'Investidor', desc: 'Fez a primeira compra no BRASA.' },
     { id: 'maratona', rune: 'ᚢ', name: 'Maratonista', desc: 'Cinco aulas concluídas no mesmo dia.' },
     { id: 'coruja', rune: 'ᛞ', name: 'Coruja', desc: 'Concluiu uma aula entre meia-noite e 5h.' },
     { id: 'chama', rune: 'ᚲ', name: 'Chama acesa', desc: 'Sete dias seguidos estudando.' },
@@ -119,28 +125,50 @@ var BrasaLogic = (function () {
     { id: 'conquista', rune: 'ᛊ', name: 'Conquistador', desc: 'Concluiu o primeiro curso.' },
     { id: 'veterano', rune: 'ᛏ', name: 'Veterano', desc: 'Cinquenta aulas concluídas.' },
     { id: 'colheita', rune: 'ᛃ', name: 'Colheita', desc: 'Concluiu três cursos.' },
-    { id: 'colecionador', rune: 'ᛟ', name: 'Colecionador', desc: 'Tem três cursos na estante.' }
+    { id: 'colecionador', rune: 'ᛟ', name: 'Colecionador', desc: 'Tem três produtos do BRASA na conta.' }
   ];
   var DAY = 86400000;
   var VISIBLE = { published: 1, coming_soon: 1 };
 
+  /* ---------------- vocabulário por tipo de produto ----------------
+     Curso se assiste, jogo se joga, sistema se usa, livro se lê. Tudo o que o servidor escreve
+     (e-mail, página de vendas, anúncio, aviso de erro, CRM) pega as palavras daqui.
+     core.js tem a mesma tabela para as telas; ferramentas/testar-textos.js confere se são iguais. */
+  var WORDS = {
+    curso: { noun: 'curso', plural: 'cursos', kicker: 'Curso online', kept: 'na sua estante', open: 'Assistir agora', first: 'Criar senha e assistir', page: 'Ver o curso', use: 'assistir', get: 'Quero o curso', free: 'Assistir grátis' },
+    jogo: { noun: 'jogo', plural: 'jogos', kicker: 'Jogo', kept: 'na sua biblioteca', open: 'Jogar agora', first: 'Criar senha e jogar', page: 'Ver o jogo', use: 'jogar', get: 'Quero o jogo', free: 'Jogar grátis' },
+    sistema: { noun: 'sistema', plural: 'sistemas', kicker: 'Sistema online', kept: 'em Meus sistemas', open: 'Abrir o sistema', first: 'Criar senha e abrir', page: 'Ver o sistema', use: 'usar', get: 'Quero o sistema', free: 'Usar grátis' },
+    app: { noun: 'app', plural: 'apps', kicker: 'App', kept: 'em Meus sistemas', open: 'Abrir o app', first: 'Criar senha e abrir', page: 'Ver o app', use: 'usar', get: 'Quero o app', free: 'Usar grátis' },
+    livro: { noun: 'livro', plural: 'livros', kicker: 'Livro digital', kept: 'na sua conta', open: 'Ler agora', first: 'Criar senha e ler', page: 'Ver o livro', use: 'ler', get: 'Quero o livro', free: 'Ler grátis' }
+  };
+  var KIND_WORD = { game: 'jogo', system: 'sistema', app: 'app', book: 'livro' };
+  function wordsOf(c) { return WORDS[KIND_WORD[c && c.kind] || 'curso']; }
+  var LAUNCH_LINE = {
+    curso: 'Os episódios já estão no ar, esperando por você.', jogo: 'O jogo já está na loja, é só entrar e jogar.',
+    sistema: 'Já dá para abrir e usar no seu negócio.', app: 'Já dá para abrir e usar.', livro: 'Já dá para ler.'
+  };
+  // forma de pagamento por extenso; "link" é o pedido que ainda não foi pago pela InfinitePay
+  var METHOD_LABEL = { pix: 'Pix', card: 'cartão', boleto: 'boleto', free: 'acesso grátis', link: 'Pix ou cartão' };
+  // quem cobra e a chave secreta de cada um
+  var PROVIDERS = { infinitepay: { name: 'InfinitePay', secret: 'INFINITEPAY_API_KEY' }, mercadopago: { name: 'Mercado Pago', secret: 'MP_ACCESS_TOKEN' } };
+
   /* ---------------- comercial, mensagens e modelos ---------------- */
-  var SOURCE_LABEL = { abandoned: 'Carrinho abandonado', pix_expired: 'Pix não pago', upsell: 'Próximo curso', inactive: 'Aluno parado', waitlist: 'Lista de espera', manual: 'Cadastro manual' };
+  var SOURCE_LABEL = { abandoned: 'Carrinho abandonado', pix_expired: 'Pix não pago', upsell: 'Concluiu um curso', inactive: 'Aluno parado', waitlist: 'Lista de espera', manual: 'Cadastro manual' };
   var STATUS_LABEL = { 'new': 'Novo', contact: 'Em contato', negotiating: 'Negociando', won: 'Ganho', lost: 'Perdido' };
   var LOST_REASONS = ['Sem dinheiro agora', 'Achou caro', 'Sem tempo agora', 'Comprou em outro lugar', 'Parou de responder', 'Não é o público', 'Outro motivo'];
   var MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var EMAIL_LABELS = {
     welcome: 'Boas-vindas após a compra', access: 'Reenvio de acesso (quem ainda não tem senha)', code: 'Código para criar ou trocar a senha',
-    recovery: 'Recuperação de carrinho', inactive: 'Lembrete para quem parou de assistir', bump_delivery: 'Entrega do produto do order bump',
+    recovery: 'Recuperação de carrinho', inactive: 'Cursos: lembrete para quem parou de assistir', bump_delivery: 'Entrega do produto do order bump',
     aff_sale: 'Afiliado: venda confirmada', aff_approved: 'Afiliado: afiliação aprovada', aff_rejected: 'Afiliado: afiliação recusada',
     payout: 'Comissão paga', support_reply: 'Resposta do suporte',
-    seller_sale: 'Vendedor: venda fechada', offer: 'Condição especial enviada pelo vendedor', launch: 'Estreia de curso (lista de espera)',
+    seller_sale: 'Vendedor: venda fechada', offer: 'Condição especial enviada pelo vendedor', launch: 'Estreia (lista de espera)',
     app_link: 'Sistema: link novo para entrar', sub_courtesy: 'Assinatura: cortesia liberada pelo ADM',
     sub_trial: 'Assinatura: teste grátis começou', sub_trial_end: 'Assinatura: fim do teste grátis', sub_paid: 'Assinatura: pagamento confirmado',
-    sub_due: 'Assinatura: mensalidade vencendo ou vencida', sub_suspended: 'Assinatura: acesso suspenso', sub_canceled: 'Assinatura: cancelada'
+    sub_due: 'Assinatura: renovação vencendo ou vencida', sub_suspended: 'Assinatura: acesso suspenso', sub_canceled: 'Assinatura: cancelada'
   };
   var EMAIL_VARS = {
-    welcome: ['primeiro_nome', 'nome', 'curso', 'itens', 'instrucao_acesso', 'cta_acesso', 'marca'],
+    welcome: ['primeiro_nome', 'nome', 'curso', 'confirmacao', 'onde_fica', 'itens', 'instrucao_acesso', 'cta_acesso', 'marca'],
     access: ['primeiro_nome', 'nome', 'marca'],
     code: ['primeiro_nome', 'codigo', 'codigo_html', 'marca'],
     recovery: ['primeiro_nome', 'nome', 'curso', 'motivo', 'marca'],
@@ -153,14 +181,14 @@ var BrasaLogic = (function () {
     support_reply: ['primeiro_nome', 'mensagem', 'marca'],
     seller_sale: ['primeiro_nome', 'curso', 'valor', 'comissao_frase', 'marca'],
     offer: ['primeiro_nome', 'curso', 'valor', 'valor_oferta', 'validade', 'vendedor', 'marca'],
-    launch: ['primeiro_nome', 'nome', 'curso', 'valor', 'marca'],
+    launch: ['primeiro_nome', 'nome', 'curso', 'valor', 'estreia', 'ver_produto', 'marca'],
     app_link: ['primeiro_nome', 'produto', 'validade_link', 'cta_acesso', 'marca'], sub_courtesy: ['primeiro_nome', 'produto', 'prazo', 'instrucao_acesso', 'cta_acesso', 'marca'],
     sub_trial: ['primeiro_nome', 'produto', 'plano', 'dias', 'data_limite', 'marca'], sub_trial_end: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'],
     sub_paid: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'], sub_due: ['primeiro_nome', 'produto', 'plano', 'valor', 'data_limite', 'marca'],
     sub_suspended: ['primeiro_nome', 'produto', 'plano', 'valor', 'marca'], sub_canceled: ['primeiro_nome', 'produto', 'data_limite', 'marca']
   };
   var AUDIENCE_VARS = {
-    student: ['primeiro_nome', 'nome', 'email', 'link_acesso', 'instrucao_senha', 'cursos', 'curso_atual', 'episodio_atual', 'progresso', 'dias_sem_acessar', 'ultimo_acesso', 'link_app', 'link_afiliacao', 'marca'],
+    student: ['primeiro_nome', 'nome', 'email', 'link_acesso', 'instrucao_senha', 'cursos', 'onde_parou', 'curso_atual', 'episodio_atual', 'progresso', 'dias_sem_acessar', 'ultimo_acesso', 'link_app', 'link_afiliacao', 'marca'],
     affiliate: ['primeiro_nome', 'nome', 'codigo', 'mes', 'vendas_mes', 'valor_vendido_mes', 'comissao_mes', 'comissao_disponivel', 'comissao_a_liberar', 'comissao_paga_total', 'cliques_mes', 'ranking_posicao', 'cursos_afiliados', 'link_principal', 'link_painel', 'chave_pix', 'marca'],
     lead: ['primeiro_nome', 'nome', 'curso', 'valor', 'valor_oferta', 'link_oferta', 'validade', 'link_checkout', 'link_curso', 'curso_concluido', 'episodio_atual', 'dias_sem_acessar', 'link_acesso', 'vendedor', 'origem', 'marca'],
     order: ['primeiro_nome', 'nome', 'curso', 'valor', 'metodo', 'link_recuperacao', 'link_acesso', 'marca']
@@ -168,25 +196,28 @@ var BrasaLogic = (function () {
   var VAR_DOCS = {
     primeiro_nome: 'Primeiro nome', nome: 'Nome completo', email: 'E-mail', telefone: 'WhatsApp', marca: 'Nome da plataforma',
     link_acesso: 'Link de acesso (cria a senha se ainda não tiver)', instrucao_senha: 'Instrução de senha conforme o caso', link_app: 'Link da plataforma',
-    link_afiliacao: 'Link para virar afiliado', cursos: 'Cursos que a pessoa tem', curso_atual: 'Curso que está assistindo',
+    link_afiliacao: 'Link para virar afiliado', cursos: 'Produtos que a pessoa tem', curso_atual: 'Curso que está assistindo',
+    onde_parou: 'Frase com o ponto em que a pessoa parou (ou o que ela tem na conta)',
     episodio_atual: 'Próximo episódio (ex.: T2:E3 · título)', progresso: 'Progresso no curso atual', dias_sem_acessar: 'Dias desde o último acesso',
     ultimo_acesso: 'Data do último acesso', codigo: 'Código de afiliado', mes: 'Mês atual', vendas_mes: 'Vendas no mês',
     valor_vendido_mes: 'Valor vendido no mês', comissao_mes: 'Comissão do mês', comissao_disponivel: 'Comissão disponível para receber',
     comissao_a_liberar: 'Comissão em garantia', comissao_paga_total: 'Total já recebido', cliques_mes: 'Cliques no mês',
-    ranking_posicao: 'Posição no ranking do mês', cursos_afiliados: 'Cursos que divulga', link_principal: 'Link de divulgação principal',
-    link_painel: 'Link do painel do afiliado', chave_pix: 'Chave Pix cadastrada', curso: 'Curso', valor: 'Preço normal ou valor do pedido',
+    ranking_posicao: 'Posição no ranking do mês', cursos_afiliados: 'Produtos que divulga', link_principal: 'Link de divulgação principal',
+    link_painel: 'Link do painel do afiliado', chave_pix: 'Chave Pix cadastrada', curso: 'Nome do produto (curso, jogo, sistema ou livro)', valor: 'Preço normal ou valor do pedido',
     valor_oferta: 'Preço da condição especial', link_oferta: 'Link da condição especial', validade: 'Validade da condição',
     link_checkout: 'Link do checkout', link_curso: 'Link da página de vendas', curso_concluido: 'Último curso concluído',
     vendedor: 'Primeiro nome de quem vende', origem: 'Origem do lead', metodo: 'Forma de pagamento', link_recuperacao: 'Link para concluir o pagamento',
-    itens: 'Itens liberados na compra', instrucao_acesso: 'Instrução de acesso conforme o caso', cta_acesso: 'Texto do botão de acesso',
+    itens: 'Itens liberados na compra', confirmacao: 'Pagamento confirmado, ou "Tudo certo" quando é grátis', onde_fica: 'Onde o produto fica guardado (na sua estante, na sua biblioteca...)',
+    estreia: 'Frase da estreia conforme o tipo do produto', ver_produto: 'Texto do botão (Ver o curso, Ver o jogo...)', instrucao_acesso: 'Instrução de acesso conforme o caso', cta_acesso: 'Texto do botão de acesso',
     codigo_html: 'Código em destaque', plano: 'Plano da assinatura', data_limite: 'Data limite (fim do teste ou do período pago)', prazo: 'Prazo da cortesia', validade_link: 'Por quanto tempo o link vale', dias: 'Dias de teste grátis', motivo: 'Motivo do pagamento não concluído', produto: 'Produto do order bump', comissao: 'Valor da comissão',
     quantidade: 'Quantidade de vendas', mensagem: 'Texto da resposta', comissao_info: 'Frase sobre a comissão do vendedor', comissao_frase: 'Frase com a comissão da venda'
   };
   var SAMPLE_VARS = {
     primeiro_nome: 'Iara', nome: 'Iara Soares', email: 'iara@exemplo.com', curso: 'Tráfego Sem Romance',
     itens: '**Tráfego Sem Romance**\n**Pack de 30 criativos editáveis**', instrucao_acesso: 'No primeiro acesso você cria a sua senha. Leva menos de um minuto.',
-    cta_acesso: 'Criar senha e assistir', codigo: '482913', codigo_html: '<div style="font-size:34px;letter-spacing:10px;color:#e2a72e;font-weight:bold;margin:6px 0">482913</div>',
-    motivo: ' (o código Pix expira por segurança)', dias_sem_acessar: '12', episodio_atual: 'T2:E3 · Estáticos e carrosséis', curso_atual: 'Tráfego Sem Romance',
+    cta_acesso: 'Criar senha e assistir', confirmacao: 'Pagamento confirmado.', onde_fica: 'na sua estante', estreia: 'Os episódios já estão no ar, esperando por você.', ver_produto: 'Ver o curso',
+    onde_parou: 'Você parou em T2:E3 · Estáticos e carrosséis, de Tráfego Sem Romance (58% concluído). Que tal 10 minutos hoje?', codigo: '482913', codigo_html: '<div style="font-size:34px;letter-spacing:10px;color:#e2a72e;font-weight:bold;margin:6px 0">482913</div>',
+    motivo: ' (o link de pagamento vence por segurança)', dias_sem_acessar: '12', episodio_atual: 'T2:E3 · Estáticos e carrosséis', curso_atual: 'Tráfego Sem Romance',
     progresso: '58%', produto: 'Pack de 30 criativos editáveis', comissao: 'R$ 198,80', valor: 'R$ 497,00', quantidade: '3',
     mensagem: 'Pode sim! Os criativos da pasta podem ser usados nos seus Reels.', comissao_info: '\n\nSua comissão é de **10%** sobre cada venda que você fechar.',
     comissao_frase: 'Sua comissão: **R$ 39,70**, liberada depois do período de garantia.', valor_oferta: 'R$ 397,00', validade: '22/10/2026 20:00', vendedor: 'Rafa'
@@ -194,10 +225,10 @@ var BrasaLogic = (function () {
   function E(key, subject, heading, body, cta, order) { return { channel: 'email', audience: 'system', key: key, title: EMAIL_LABELS[key], subject: subject, heading: heading, body: body, cta: cta, order: order }; }
   function W(audience, key, title, body, order) { return { channel: 'wa', audience: audience, key: key, title: title, subject: '', heading: '', body: body, cta: '', order: order }; }
   var DEFAULT_TEMPLATES = [
-    E('welcome', 'Seu acesso a {curso} está liberado', 'Bem-vindo, {primeiro_nome}.', 'Pagamento confirmado. Já está na sua estante:\n\n{itens}\n\n{instrucao_acesso}', '{cta_acesso}', 1),
-    E('access', 'Seu acesso à {marca} está pronto', 'Crie sua senha, {primeiro_nome}.', 'Seu acesso já está liberado. Falta só criar a sua senha. Leva menos de um minuto.', 'Criar senha e entrar', 2),
+    E('welcome', 'Seu acesso a {curso} está liberado', 'Tudo pronto, {primeiro_nome}.', '{confirmacao} Já está {onde_fica}:\n\n{itens}\n\n{instrucao_acesso}', '{cta_acesso}', 1),
+    E('access', 'Seu acesso ao {marca} está pronto', 'Crie sua senha, {primeiro_nome}.', 'Seu acesso já está liberado. Falta só criar a sua senha. Leva menos de um minuto.', 'Criar senha e entrar', 2),
     E('code', 'Seu código de acesso: {codigo}', 'Código de acesso', 'Use este código para criar uma nova senha. Ele vale por 30 minutos.\n\n{codigo_html}\n\nSe não foi você que pediu, ignore este e-mail.', 'Criar a senha nova', 3),
-    E('recovery', 'Sua vaga em {curso} ainda está aqui', '{primeiro_nome}, faltou só o pagamento.', 'Você começou a garantir **{curso}**, mas o pagamento não foi concluído{motivo}.\n\nSe ainda faz sentido para você, é só gerar um novo pagamento. Leva um minuto.', 'Concluir minha inscrição', 4),
+    E('recovery', '{curso} ainda está esperando por você', '{primeiro_nome}, faltou só o pagamento.', 'Você começou a comprar **{curso}**, mas o pagamento não foi concluído{motivo}.\n\nSe ainda faz sentido para você, é só gerar um novo pagamento. Leva um minuto.', 'Concluir a compra', 4),
     E('inactive', '{primeiro_nome}, sua próxima aula está te esperando', 'Bora voltar?', 'Faz {dias_sem_acessar} dias que você não aparece por aqui. Você parou em **{episodio_atual}**, de {curso_atual}.\n\nDez minutos hoje já colocam você de volta no ritmo.', 'Continuar de onde parei', 5),
     E('bump_delivery', 'Seu adicional: {produto}', 'Aqui está: {produto}', 'Obrigado por adicionar **{produto}** à sua compra de {curso}.\n\nO acesso é pelo botão abaixo. Guarde este e-mail.', 'Acessar agora', 6),
     E('aff_sale', 'Venda confirmada: {curso}', 'Você vendeu, {primeiro_nome}.', '**{curso}** acabou de ser comprado pelo seu link.\n\nComissão: **{comissao}**, liberada depois do período de garantia.', 'Ver meu painel', 7),
@@ -212,14 +243,14 @@ var BrasaLogic = (function () {
     E('app_link', 'Seu link para entrar no {produto}', 'Aqui está, {primeiro_nome}.', 'Este é o seu link novo para entrar no **{produto}**. Ele entra uma vez só e vale por {validade_link}.\n\nSe não foi você que pediu, ignore este e-mail. Ninguém entra sem o link.', '{cta_acesso}', 15),
     E('sub_trial_end', 'Seu teste do {produto} termina em {data_limite}', '{primeiro_nome}, o teste está acabando.', 'O teste grátis do **{produto}** vai até {data_limite}. Para continuar sem perder nada, escolha o seu plano.\n\nO plano {plano} sai por **{valor}** e você pode cancelar quando quiser.', 'Escolher o plano', 17),
     E('sub_paid', 'Pagamento confirmado: {produto}', 'Tudo certo, {primeiro_nome}.', 'Recebemos o pagamento do **{produto}** (plano {plano}, {valor}).\n\nSeu acesso está garantido até {data_limite}.', 'Abrir o {produto}', 18),
-    E('sub_due', 'Sua mensalidade do {produto} vence em {data_limite}', '{primeiro_nome}, chegou a mensalidade.', 'A mensalidade do **{produto}** (plano {plano}, {valor}) vence em {data_limite}.\n\nPague pelo Pix em um minuto ou deixe no cartão para não se preocupar mais.', 'Pagar agora', 19),
-    E('sub_suspended', 'Seu acesso ao {produto} está pausado', '{primeiro_nome}, pausamos o seu acesso.', 'Não recebemos a mensalidade do **{produto}**, então o acesso está pausado. Seus dados continuam guardados.\n\nAssim que o pagamento cair, tudo volta como estava.', 'Reativar agora', 20),
+    E('sub_due', 'Sua assinatura do {produto} vence em {data_limite}', '{primeiro_nome}, chegou a hora de renovar.', 'A assinatura do **{produto}** (plano {plano}, {valor}) vence em {data_limite}.\n\nO pagamento é por Pix ou cartão e leva um minuto.', 'Pagar agora', 19),
+    E('sub_suspended', 'Seu acesso ao {produto} está pausado', '{primeiro_nome}, pausamos o seu acesso.', 'Não recebemos o pagamento da assinatura do **{produto}**, então o acesso está pausado. Seus dados continuam guardados.\n\nAssim que o pagamento cair, tudo volta como estava.', 'Reativar agora', 20),
     E('sub_canceled', 'Assinatura cancelada: {produto}', 'Cancelado, {primeiro_nome}.', 'Sua assinatura do **{produto}** foi cancelada. Você ainda usa até {data_limite}.\n\nSeus dados ficam guardados por 90 dias. Se quiser voltar, é só assinar de novo.', 'Ver minha assinatura', 21),
-    E('launch', 'Estreou: {curso}', '{primeiro_nome}, chegou a hora.', 'Você pediu para ser avisado e o dia chegou: **{curso}** acabou de estrear na {marca}.\n\nOs episódios já estão no ar, esperando por você.', 'Ver o curso', 15),
-    W('student', 'wa_access', 'Dados de acesso', 'Oi, {primeiro_nome}! Aqui é da {marca}. Seu acesso está liberado.\n\nEntre por aqui: {link_acesso}\nSeu login é o e-mail {email}. {instrucao_senha}\n\nQualquer dúvida, é só responder esta mensagem.', 1),
-    W('student', 'wa_inactive', 'Faz tempo que não acessa', 'Oi, {primeiro_nome}! Tudo certo? Faz {dias_sem_acessar} dias que você não entra na {marca}.\n\nVocê parou em {episodio_atual}, de {curso_atual} ({progresso} concluído). Que tal 10 minutos hoje?\n\n{link_app}', 2),
-    W('student', 'wa_welcome', 'Boas-vindas', 'Oi, {primeiro_nome}! Seja bem-vindo à {marca}. Seu acesso a {cursos} já está liberado: {link_acesso}\n\nSe travar em qualquer coisa, me chama aqui.', 3),
-    W('student', 'wa_invite_aff', 'Convite para afiliação', 'Oi, {primeiro_nome}! Você já conhece os nossos cursos por dentro. Quer ganhar comissão indicando para os amigos? O cadastro de afiliado leva um minuto: {link_afiliacao}', 4),
+    E('launch', 'Estreou: {curso}', '{primeiro_nome}, chegou a hora.', 'Você pediu para ser avisado e o dia chegou: **{curso}** acabou de estrear no {marca}.\n\n{estreia}', '{ver_produto}', 15),
+    W('student', 'wa_access', 'Dados de acesso', 'Oi, {primeiro_nome}! Aqui é do {marca}. Seu acesso está liberado.\n\nEntre por aqui: {link_acesso}\nSeu login é o e-mail {email}. {instrucao_senha}\n\nQualquer dúvida, é só responder esta mensagem.', 1),
+    W('student', 'wa_inactive', 'Faz tempo que não acessa', 'Oi, {primeiro_nome}! Tudo certo? Faz {dias_sem_acessar} dias que você não entra no {marca}.\n\n{onde_parou}\n\n{link_app}', 2),
+    W('student', 'wa_welcome', 'Boas-vindas', 'Oi, {primeiro_nome}! Que bom ter você no {marca}. Seu acesso a {cursos} já está liberado: {link_acesso}\n\nSe travar em qualquer coisa, me chama aqui.', 3),
+    W('student', 'wa_invite_aff', 'Convite para afiliação', 'Oi, {primeiro_nome}! Você já usa o que a gente faz no {marca}. Quer ganhar comissão indicando para os amigos? O cadastro de afiliado leva um minuto: {link_afiliacao}', 4),
     W('affiliate', 'wa_aff_month', 'Resultado do mês', 'Oi, {primeiro_nome}! Seu resumo de {mes}:\n\nVendas: {vendas_mes}\nValor vendido: {valor_vendido_mes}\nComissão do mês: {comissao_mes}\nDisponível para receber: {comissao_disponivel}\nEm garantia: {comissao_a_liberar}\n\nSeu painel: {link_painel}', 1),
     W('affiliate', 'wa_aff_payout', 'Comissão disponível', 'Oi, {primeiro_nome}! Você tem {comissao_disponivel} liberado para receber. Vou pagar na chave Pix {chave_pix}. Confere se está certa?', 2),
     W('affiliate', 'wa_aff_push', 'Incentivo do ranking', 'Oi, {primeiro_nome}! Você está em {ranking_posicao} no ranking de {mes}, com {vendas_mes} vendas. Bora buscar o topo? Seu link: {link_principal}', 3),
@@ -260,7 +291,7 @@ var BrasaLogic = (function () {
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function slugify(s) {
       return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'curso';
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'produto';
     }
     function rand(n, alphabet) {
       alphabet = alphabet || 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -321,6 +352,17 @@ var BrasaLogic = (function () {
     function areaKey(a) { a = String(a || '').toLowerCase(); return Object.prototype.hasOwnProperty.call(AREAS, a) ? a : ''; }
     function areaOfCourse(c) { var k = c && c.kind; return k === 'game' ? 'jogos' : (k === 'system' || k === 'app') ? 'apps' : k === 'book' ? 'livros' : 'cursos'; }
     function areaBrand(a) { return AREAS[areaKey(a)] || cfg().brand_name; }
+    // a frase da marca (Configurações) é a dos cursos; cada outra área tem a sua, e o Brasa inteiro tem esta
+    var BRAND_ALL = 'Jogos, cursos, livros e sistemas feitos no Brasil';
+    var AREA_TAGLINE = { jogos: 'Jogos para o navegador do computador e do celular', apps: 'Sistemas e apps prontos para o seu negócio', livros: 'Romances com suspense e livros práticos' };
+    function areaTagline(a) { a = areaKey(a); return AREA_TAGLINE[a] || (a ? cfg().brand_tagline : BRAND_ALL); }
+    // livros.html é só vitrine (não tem login): quem precisa criar a senha entra pela casa principal
+    function entryArea(a) { a = areaKey(a) || 'cursos'; return a === 'livros' ? 'cursos' : a; }
+    // endereço do produto na área dele; "owned" leva para a biblioteca de quem já tem
+    function productUrl(c, owned) {
+      var a = areaOfCourse(c), home = areaUrl(a);
+      return a === 'livros' ? home : home + (a === 'cursos' ? '#/curso/' : owned ? '#/biblioteca/' : '#/jogo/') + encodeURIComponent(c.slug);
+    }
     // com domínio próprio cada área vira subdomínio (jogos.dominio); sem ele, a página da área
     function areaUrl(a) {
       a = areaKey(a) || 'cursos';
@@ -328,6 +370,8 @@ var BrasaLogic = (function () {
       if (m && m[1].indexOf('.') > 0 && !/localhost|github\.io|pages\.dev|workers\.dev/.test(m[1])) return 'https://' + a + '.' + m[1] + '/';
       return s + AREA_PAGE[a];
     }
+    // página solta (obrigado.html) no endereço da área: a pessoa volta para onde comprou, com a conta dela já aberta
+    function areaPage(a, file) { return areaUrl(a).replace(/[^\/]*$/, '') + file; }
     function withArea(a, fn) { var old = curArea; curArea = areaKey(a); try { return fn(); } finally { curArea = old; } }
     // anota a área na conta; devolve true quando a pessoa já tinha conta em outra área
     function markArea(u, a) {
@@ -338,7 +382,18 @@ var BrasaLogic = (function () {
       return true;
     }
     function apiUrl() { return cfg().api_url || (env.apiUrl ? env.apiUrl() : ''); }
-    function webhookUrl() { var a = apiUrl(); return a ? a + (a.indexOf('?') > -1 ? '&' : '?') + 'hook=mp' : ''; }
+    function webhookUrl(kind) { var a = apiUrl(); return a ? a + (a.indexOf('?') > -1 ? '&' : '?') + 'hook=' + (kind || 'mp') : ''; }
+
+    /* ---------- quem cobra ---------- */
+    function payProvider() { return cfg().pay_provider === 'mercadopago' ? 'mercadopago' : 'infinitepay'; }
+    function payName(p) { return (PROVIDERS[p || payProvider()] || PROVIDERS.mercadopago).name; }
+    function payReady() { return !!env.secret(PROVIDERS[payProvider()].secret); }
+    /** Máximo de parcelas para mostrar. Na InfinitePay quem define é a página deles: até 12x, com parcela de no mínimo R$ 1,00. */
+    function instMax(c, price) {
+      var n = Number(c && c.max_installments) || cfg().max_installments;
+      if (!(n > 1)) return 1;
+      return payProvider() === 'infinitepay' ? Math.max(1, Math.min(12, Math.floor(Number(price == null ? c && c.price : price) || 0))) : n;
+    }
 
     /* ---------- tabelas ---------- */
     function T(name) {
@@ -448,7 +503,7 @@ var BrasaLogic = (function () {
         banner: c.banner, poster: c.poster, logo: c.logo, show_title: c.show_title, trailer: c.trailer,
         color: c.color === '' ? '' : Number(c.color),
         instructor: { name: c.instructor_name, bio: c.instructor_bio, photo: c.instructor_photo },
-        price: c.price, anchor_price: c.anchor_price, max_installments: c.max_installments || cfg().max_installments,
+        price: c.price, anchor_price: c.anchor_price, max_installments: instMax(c),
         methods: splitList(c.methods || 'pix,card'), checkout_url: c.checkout_url, guarantee_days: c.guarantee_days,
         access_days: c.access_days, featured: c.featured, order: c.order, created_at: c.created_at, updated_at: c.updated_at,
         scarcity_until: c.scarcity_until, support_url: c.support_url,
@@ -646,17 +701,16 @@ var BrasaLogic = (function () {
       return status === 'sent';
     }
     function codeHtml(code) { return '<div style="font-size:34px;letter-spacing:10px;color:#e2a72e;font-weight:bold;margin:6px 0">' + esc(code) + '</div>'; }
-    function cardMode() { var c = cfg(); return c.mp_public_key && c.card_mode !== 'redirect' ? 'transparent' : 'redirect'; }
+    function cardMode() { var c = cfg(); return payProvider() === 'mercadopago' && c.mp_public_key && c.card_mode !== 'redirect' ? 'transparent' : 'redirect'; }
     function adminEmail() {
       var c = cfg(); if (c.admin_email) return c.admin_email;
       var a = T('Users').find(function (u) { return hasRole(u, 'admin'); });
       return a ? a.email : '';
     }
     function sendWelcome(u, course, order) {
-      var first = !u.pass_hash, area = areaOfCourse(course), home = areaUrl(area);
+      var first = !u.pass_hash, area = areaOfCourse(course), w = wordsOf(course), app = area === 'apps';
       if (first && !u.first_token) u = T('Users').update(u.id, { first_token: rand(32) });
-      var game = area === 'jogos', app = area === 'apps';
-      var url = first ? home + '?primeiro=' + u.first_token : home + (game || app ? '#/biblioteca/' : '#/curso/') + course.slug;
+      var url = first ? areaUrl(entryArea(area)) + '?primeiro=' + u.first_token : productUrl(course, true);
       return withArea(area, function () {
       // sistema por assinatura: o botão abre o próprio sistema, já na conta (ou na tela de criar a senha)
       if (app && course.billing === 'subscription' && course.game_url) {
@@ -673,16 +727,99 @@ var BrasaLogic = (function () {
       if (order && order.bump_title) items.push(order.bump_title);
       sendTpl('welcome', u.email, {
         nome: u.name, primeiro_nome: firstName(u.name), email: u.email, curso: course.title,
+        confirmacao: order && order.amount > 0 ? 'Pagamento confirmado.' : 'Tudo certo.', onde_fica: w.kept,
         itens: items.map(function (t) { return '**' + t + '**'; }).join('\n'),
         instrucao_acesso: first ? 'No primeiro acesso você cria a sua senha. Leva menos de um minuto.' : 'Entre com o seu e-mail e a senha de sempre.',
-        cta_acesso: game ? (first ? 'Criar senha e jogar' : 'Jogar agora') : app ? (first ? 'Criar senha e ver o acesso' : 'Ver o acesso') : first ? 'Criar senha e assistir' : 'Assistir agora'
+        // sistema sem endereço próprio: o botão leva à página dele na conta, não ao sistema
+        cta_acesso: app && !course.game_url ? (first ? 'Criar senha e ver o acesso' : 'Ver o acesso') : first ? w.first : w.open
       }, url, u.id);
       });
     }
 
+    /* ---------- o que o cadastro do produto já diz ---------- */
+    /** Descrição separada em texto corrido e lista ("- item"). Títulos soltos ("O que muda:") e o link da demonstração ficam de fora. */
+    function descParts(c) {
+      var out = { text: [], items: [] };
+      lines(c.description).forEach(function (l) {
+        if (/^[-•*]\s+/.test(l)) out.items.push(l.replace(/^[-•*]\s+/, '').replace(/[.;]$/, ''));
+        else if (!/:$/.test(l) && !/^veja a demonstra/i.test(l)) out.text.push(l);
+      });
+      return out;
+    }
+    /** Onde o jogo roda, pelas etiquetas "Para PC" e "Para Android" (as mesmas que a loja lê). */
+    function runsOn(c) {
+      if (c.kind !== 'game') return '';
+      var t = splitList(c.tags).map(slugify), pc = t.indexOf('para-pc') > -1, an = t.indexOf('para-android') > -1;
+      if (!pc && t.indexOf('realidade-aumentada') > -1) return 'Abre no navegador do celular e usa a câmera, sem instalar nada';
+      return pc ? (an ? 'Para baixar no Windows e no Android' : 'Para baixar no computador com Windows') : 'Abre no navegador do computador e do celular, sem instalar nada';
+    }
+    /** Formas de pagamento por extenso. Na InfinitePay o cartão está sempre ligado; o Pix depende do produto. */
+    function payWays(c) {
+      var m = splitList(c.methods || 'pix,card'), n = instMax(c), pix = m.indexOf('pix') > -1, card = m.indexOf('card') > -1 || payProvider() === 'infinitepay';
+      var cc = 'cartão de crédito' + (n > 1 ? ' em até ' + n + 'x' : '');
+      return pix && card ? 'Pix ou ' + cc : pix ? 'Pix' : cc.charAt(0).toUpperCase() + cc.slice(1);
+    }
+
     /* ---------- landing page: modelo e IA ---------- */
+    /** Página de vendas de jogo, sistema, app ou livro. Usa só o que está no cadastro (descrição, benefícios,
+        perguntas): nada de temporada, aula ou certificado, e nenhuma dor ou público inventado. */
+    function lpTemplateStore(c, I) {
+      var w = wordsOf(c), st = statsOf(c, I), d = descParts(c), game = w === WORDS.jogo, book = w === WORDS.livro;
+      var sub = c.billing === 'subscription', free = !(c.price > 0), g = c.guarantee_days || 0, trial = Number(c.trial_days) || 14, runs = runsOn(c);
+      var promise = trim(c.promise) || trim(c.subtitle) || c.title, bon = parseBonuses(c.bonuses), faq = J(c.faq, []), pains = lines(c.pains), O = 'o ' + w.noun;
+      var cta = trim(c.cta_text) || (sub ? 'Começar o teste grátis' : free ? w.free : w.get);
+      var days = c.access_days ? 'Acesso por ' + pl(c.access_days, 'dia', 'dias') : '';
+      var pillars = lines(c.benefits).slice(0, 6).map(function (b) { var p = b.split(/:\s+|\s[—–-]\s/); return p.length > 1 && p[0].length <= 40 ? { title: p[0], text: p.slice(1).join(' ') } : { title: '', text: b }; });
+      var base = [];
+      if (runs) base.push(runs);
+      if (st.lessons) base.push(pl(st.lessons, 'aula curta', 'aulas curtas') + ' de configuração e uso');
+      base.push(sub ? 'Você entra com a sua conta BRASA' : 'Fica guardado ' + w.kept + ', na sua conta BRASA');
+      base.push(sub ? 'Sem fidelidade: você cancela quando quiser' : free ? 'Grátis, sem cartão' : days || 'Pagamento único, sem mensalidade');
+      var q;
+      if (sub) q = [
+        { q: 'Como funciona o teste grátis?', a: 'Você usa ' + O + ' por ' + trial + ' dias, sem cartão. Gostou, escolhe um plano. Não gostou, é só parar de usar.' },
+        { q: 'Preciso instalar alguma coisa?', a: 'Não. Você entra com a sua conta BRASA e usa no navegador do computador ou do celular.' },
+        { q: 'Como eu pago depois do teste?', a: 'Por Pix ou cartão, todo mês ou uma vez por ano. O botão de pagar fica na sua assinatura e também vai por e-mail.' },
+        { q: 'Posso cancelar?', a: 'Quando quiser, direto na sua conta. Não tem fidelidade.' }
+      ];
+      else if (free) q = [
+        game ? { q: 'Preciso pagar alguma coisa?', a: 'Não. O jogo é grátis e não pede cartão.' } : { q: 'Preciso pagar para começar?', a: 'Não. Você entra grátis com a sua conta BRASA, sem cartão.' },
+        game ? { q: 'Onde eu jogo?', a: runs + '.' } : null,
+        game && c.demo_url ? { q: 'Preciso ter conta?', a: 'Não. O jogo abre direto. Com a conta BRASA, que também é grátis, ele fica guardado na sua biblioteca.' } : { q: 'Preciso ter conta?', a: 'Sim, e ela é grátis. A mesma conta vale para tudo no BRASA.' }
+      ];
+      else q = [
+        { q: 'Como recebo o acesso?', a: 'Assim que o pagamento é confirmado, ' + O + ' fica ' + w.kept + ' e você recebe um e-mail com o acesso.' },
+        { q: 'Por quanto tempo é meu?', a: days ? days + ', a partir da compra.' : 'Sem prazo. É um pagamento só, e ' + O + ' fica na sua conta.' },
+        game ? { q: 'Onde eu jogo?', a: runs + '.' } : null,
+        { q: 'Quais as formas de pagamento?', a: payWays(c) + '.' },
+        g ? { q: 'E se eu não gostar?', a: 'Você tem ' + pl(g, 'dia', 'dias') + ' de garantia. Pediu, devolvemos.' } : null
+      ];
+      var text = d.text.slice(0, 4).join('\n\n');
+      return {
+        seo: { title: (c.seo_title || c.title + ' | ' + areaBrand(areaOfCourse(c))).slice(0, 70), description: (c.seo_desc || c.short_desc || promise).slice(0, 160) },
+        hero: {
+          kicker: promise === c.title ? w.kicker : c.title, headline: promise, subheadline: c.short_desc || '', cta: cta,
+          note: sub ? 'Teste grátis por ' + trial + ' dias, sem cartão' : free ? 'Grátis, sem cartão' : (g ? pl(g, 'dia', 'dias') + ' de garantia · ' : '') + (days || 'Pagamento único')
+        },
+        pain: { title: pains.length ? 'Se você chegou até aqui, talvez seja porque…' : '', items: pains },
+        promise: { title: text || pillars.length ? 'Sobre ' + O : '', text: text, pillars: pillars },
+        modules: { title: st.lessons ? 'Aulas de configuração e uso' : '', intro: st.lessons ? pl(st.lessons, 'aula curta', 'aulas curtas') + ' para colocar ' + O + ' no ar e usar no dia a dia.' : '' },
+        audience: { title: 'Para quem é', for: lines(c.audience), not_for: [] },
+        instructor: { title: c.instructor_bio && c.instructor_name ? 'Quem fez: ' + c.instructor_name : '', text: c.instructor_bio || '' },
+        bonuses: { title: bon.length ? 'Bônus inclusos' : '', items: bon },
+        offer: {
+          title: book ? 'O que você leva' : 'O que vem no ' + w.noun, bullets: d.items.slice(0, 8 - base.length).concat(base, bon.map(function (b) { return 'Bônus: ' + b.title; })), cta: cta,
+          urgency: c.scarcity_until && c.scarcity_until > now() ? 'Condição especial válida até ' + fmtDate(c.scarcity_until) + '.' : ''
+        },
+        guarantee: { title: pl(g || 7, 'dia', 'dias') + ' de garantia', text: (game ? 'Jogue à vontade.' : book ? 'Leia no seu ritmo.' : 'Use no seu dia a dia.') + ' Se em até ' + pl(g || 7, 'dia', 'dias') + ' você achar que não é para você, devolvemos 100% do valor, sem perguntas.' },
+        faq: faq.length ? faq : q.filter(Boolean),
+        final_cta: { title: game ? 'Pronto para jogar?' : book ? 'Comece a ler hoje' : 'Comece a usar hoje', text: promise, cta: cta },
+        meta: { source: 'template', generated_at: now() }
+      };
+    }
     function lpTemplate(c, I) {
-      var st = statsOf(c, I), brand = cfg().brand_name;
+      if (KIND_WORD[c.kind]) return lpTemplateStore(c, I);
+      var st = statsOf(c, I), brand = cfg().brand_name, free = !(c.price > 0), has = st.lessons > 0;
       var pains = lines(c.pains), benefits = lines(c.benefits), aud = lines(c.audience), bon = parseBonuses(c.bonuses), faq = J(c.faq, []);
       var promise = trim(c.promise) || trim(c.subtitle) || c.title;
       var hours = Math.max(1, Math.round(st.minutes / 60));
@@ -696,12 +833,12 @@ var BrasaLogic = (function () {
         hero: {
           kicker: c.category || 'Curso online', headline: promise,
           subheadline: c.short_desc || c.subtitle || '',
-          cta: c.cta_text || 'Quero começar agora',
-          note: (c.guarantee_days ? c.guarantee_days + ' dias de garantia · ' : '') + access
+          cta: c.cta_text || (free ? 'Assistir grátis' : 'Quero começar agora'),
+          note: (free ? 'Grátis, sem cartão · ' : c.guarantee_days ? c.guarantee_days + ' dias de garantia · ' : '') + access
         },
         pain: { title: 'Se você chegou até aqui, talvez seja porque…', items: pains.length ? pains : ['Você já consumiu muito conteúdo solto e continua sem um caminho claro.', 'Sabe que precisa agir, mas não sabe por onde começar.', 'Quer resultado prático, sem enrolação e sem teoria vazia.'] },
         promise: { title: 'O que muda depois de ' + c.title, text: lines(c.description).slice(0, 2).join(' ') || promise, pillars: pillars },
-        modules: { title: 'O que você vai assistir', intro: pl(st.seasons, 'temporada', 'temporadas') + ', ' + pl(st.lessons, 'aula', 'aulas') + ' e cerca de ' + hours + 'h de conteúdo direto ao ponto.' },
+        modules: { title: 'O que você vai assistir', intro: !has ? '' : pl(st.seasons, 'temporada', 'temporadas') + ', ' + pl(st.lessons, 'aula', 'aulas') + ' e cerca de ' + hours + 'h de conteúdo direto ao ponto.' },
         audience: {
           title: 'Para quem é',
           for: aud.length ? aud : ['Quem quer aplicar no mesmo dia o que aprendeu.', 'Quem prefere método a motivação.', 'Quem está disposto a fazer a sua parte.'],
@@ -711,19 +848,23 @@ var BrasaLogic = (function () {
         bonuses: { title: bon.length ? 'Bônus inclusos' : '', items: bon },
         offer: {
           title: 'Tudo o que você leva',
-          bullets: [pl(st.lessons, 'aula', 'aulas') + ' em ' + pl(st.seasons, 'temporada', 'temporadas'), access + ', no celular ou no computador', 'Certificado de conclusão', 'Atualizações do curso sem custo extra']
+          bullets: (has ? [pl(st.lessons, 'aula', 'aulas') + ' em ' + pl(st.seasons, 'temporada', 'temporadas')] : []).concat([access + ', no celular ou no computador', 'Certificado de conclusão', 'Atualizações do curso sem custo extra'])
             .concat(bon.map(function (b) { return 'Bônus: ' + b.title; })),
-          cta: c.cta_text || 'Garantir minha vaga',
+          cta: c.cta_text || (free ? 'Assistir grátis' : 'Garantir meu acesso'),
           urgency: c.scarcity_until && c.scarcity_until > now() ? 'Condição especial válida até ' + fmtDate(c.scarcity_until) + '.' : ''
         },
         guarantee: { title: (c.guarantee_days || 7) + ' dias de garantia', text: 'Entre, assista e aplique. Se em até ' + (c.guarantee_days || 7) + ' dias você sentir que não é para você, devolvemos 100% do valor, sem perguntas.' },
-        faq: faq.length ? faq : [
+        faq: faq.length ? faq : free ? [
+          { q: 'Preciso pagar alguma coisa?', a: 'Não. O curso é grátis e não pede cartão.' },
+          { q: 'Como recebo o acesso?', a: 'Você informa o seu e-mail, cria a senha e já pode assistir.' },
+          { q: 'Por quanto tempo posso assistir?', a: access + '. Você assiste no seu ritmo, quantas vezes quiser.' }
+        ] : [
           { q: 'Como recebo o acesso?', a: 'Assim que o pagamento é confirmado, você recebe um e-mail para criar sua senha e já pode assistir.' },
           { q: 'Por quanto tempo posso assistir?', a: access + '. Você assiste no seu ritmo, quantas vezes quiser.' },
-          { q: 'Quais as formas de pagamento?', a: 'Pix com liberação na hora ou cartão de crédito em até ' + (c.max_installments || cfg().max_installments) + 'x.' },
+          { q: 'Quais as formas de pagamento?', a: payWays(c) + '.' },
           { q: 'E se eu não gostar?', a: 'Você tem ' + (c.guarantee_days || 7) + ' dias de garantia. Pediu, devolvemos.' }
         ],
-        final_cta: { title: 'Sua próxima temporada começa agora', text: promise, cta: c.cta_text || 'Quero entrar agora' },
+        final_cta: { title: 'Sua próxima temporada começa agora', text: promise, cta: c.cta_text || (free ? 'Assistir grátis' : 'Quero entrar agora') },
         meta: { source: 'template', generated_at: now() }
       };
     }
@@ -742,26 +883,33 @@ var BrasaLogic = (function () {
       faq: '[{"q":"pergunta real de quem está em dúvida","a":"resposta curta e honesta"}] (5 a 7 itens)',
       final_cta: '{"title":"até 60 caracteres","text":"1 a 2 frases","cta":"até 26 caracteres"}'
     };
-    function aiSystem() {
-      var c = cfg();
-      return 'Você é copywriter sênior de páginas de vendas de cursos online no Brasil. Escreve para a marca "' + c.brand_name + '": voz direta, intensa e humana, com estética sombria e terrosa. ' +
+    var AI_MARKET = { curso: 'cursos online', jogo: 'jogos para navegador, computador e celular', sistema: 'sistemas online para pequenos negócios', app: 'aplicativos', livro: 'livros' };
+    function aiSystem(c) {
+      var k = KIND_WORD[c.kind] || 'curso', curso = k === 'curso';
+      return 'Você é copywriter sênior de páginas de vendas de ' + AI_MARKET[k] + ' no Brasil. Escreve para a marca "' + (curso ? cfg().brand_name : areaBrand(areaOfCourse(c))) + '": voz direta, intensa e humana, com estética sombria e terrosa. ' +
         'Português do Brasil, frases curtas e concretas, falando com uma pessoa (você). ' +
         'Proibido: clichês como "revolucionário", "transforme sua vida", "incrível", "jornada transformadora", "desbloqueie seu potencial", "nível", "segredo"; emojis; promessas de renda. ' +
-        'Nunca invente números, depoimentos, prêmios, alunos ou resultados que não estejam nos dados. ' +
-        'Estrutura de persuasão: dor real, promessa específica, mecanismo (o conteúdo), oferta, garantia, objeções e chamada final. ' +
+        'Nunca invente números, depoimentos, prêmios, clientes ou resultados que não estejam nos dados. ' +
+        (curso ? 'Estrutura de persuasão: dor real, promessa específica, mecanismo (o conteúdo), oferta, garantia, objeções e chamada final. '
+          : 'O produto é um ' + WORDS[k].noun + ', não um curso: não fale em aula, episódio, temporada, aluno, instrutor, matrícula, vaga ou certificado. ' +
+            'Estrutura: o que é, por que vale a pena, o que vem junto, oferta, garantia (só quando houver preço), dúvidas reais e chamada final. ') +
         'Responda SOMENTE com um objeto JSON válido, sem markdown e sem texto fora do JSON.';
     }
     function aiPayload(c, I) {
-      var st = statsOf(c, I);
-      return {
-        curso: c.title, subtitulo: c.subtitle, categoria: c.category, nivel: c.level, resumo: c.short_desc, descricao: c.description,
+      var st = statsOf(c, I), k = KIND_WORD[c.kind] || 'curso', sub = c.billing === 'subscription';
+      var o = {
+        tipo: k, nome: c.title, subtitulo: c.subtitle, categoria: c.category, resumo: c.short_desc, descricao: c.description,
         promessa: c.promise, publico: lines(c.audience), dores: lines(c.pains), beneficios: lines(c.benefits), bonus: parseBonuses(c.bonuses),
-        faq_existente: J(c.faq, []), depoimentos: J(c.testimonials, []), instrutor: { nome: c.instructor_name, bio: c.instructor_bio },
-        preco: c.price, preco_ancora: c.anchor_price, parcelas: c.max_installments || cfg().max_installments, garantia_dias: c.guarantee_days,
-        acesso: c.access_days ? pl(c.access_days, 'dia', 'dias') : 'vitalício', certificado: true, prazo_oferta: c.scarcity_until ? fmtDate(c.scarcity_until) : '',
-        conteudo: (I.seasonsOf[c.id] || []).map(function (s) { return { temporada: s.title, aulas: (I.lessonsOf[s.id] || []).map(function (l) { return l.title; }) }; }),
-        totais: { temporadas: st.seasons, aulas: st.lessons, horas: Math.max(1, Math.round(st.minutes / 60)) }
+        faq_existente: J(c.faq, []), depoimentos: J(c.testimonials, []),
+        preco: c.price, preco_ancora: c.anchor_price, parcelas: instMax(c), garantia_dias: c.guarantee_days,
+        acesso: c.access_days ? pl(c.access_days, 'dia', 'dias') : 'vitalício', prazo_oferta: c.scarcity_until ? fmtDate(c.scarcity_until) : ''
       };
+      if (sub) { o.assinatura = { teste_gratis_dias: Number(c.trial_days) || 14, planos: plansOf(c).map(function (p) { return { nome: p.name, por_mes: p.monthly, por_ano: p.yearly }; }) }; delete o.preco; delete o.preco_ancora; delete o.parcelas; delete o.garantia_dias; delete o.acesso; }
+      if (k !== 'curso') { o.onde_roda = runsOn(c); o.demonstracao = !!c.demo_url; if (!st.lessons) return o; }
+      else { o.nivel = c.level; o.certificado = true; o.instrutor = { nome: c.instructor_name, bio: c.instructor_bio }; }
+      o.conteudo = (I.seasonsOf[c.id] || []).map(function (s) { return { temporada: s.title, aulas: (I.lessonsOf[s.id] || []).map(function (l) { return l.title; }) }; });
+      o.totais = { temporadas: st.seasons, aulas: st.lessons, horas: Math.max(1, Math.round(st.minutes / 60)) };
+      return o;
     }
     function extractJSON(txt) {
       txt = String(txt || '').replace(/^```(?:json)?/i, '').replace(/```\s*$/, '');
@@ -770,11 +918,14 @@ var BrasaLogic = (function () {
       return JSON.parse(txt.slice(a, b + 1));
     }
     function aiCall(c, I, keys, instructions) {
+      // produto sem aulas não tem seção de conteúdo nem de instrutor para escrever
+      if (KIND_WORD[c.kind]) keys = keys.filter(function (k) { return k === 'modules' ? statsOf(c, I).lessons > 0 : k === 'instructor' ? !!c.instructor_bio : true; });
+      if (!keys.length) return {};
       var shape = '{' + keys.map(function (k) { return '"' + k + '":' + LP_SHAPE[k]; }).join(',') + '}';
-      var user = 'Dados do curso (JSON):\n' + JSON.stringify(aiPayload(c, I)) +
+      var user = 'Dados do produto (JSON):\n' + JSON.stringify(aiPayload(c, I)) +
         '\n\nEscreva as seções abaixo da página de vendas. Formato exato da resposta:\n' + shape +
         (instructions ? '\n\nInstruções extras do produtor: ' + String(instructions).slice(0, 800) : '');
-      return extractJSON(env.ai(aiSystem(), user, 2600));
+      return extractJSON(env.ai(aiSystem(c), user, 2600));
     }
     function mergeLP(base, gen) {
       var out = Object.assign({}, base);
@@ -787,20 +938,60 @@ var BrasaLogic = (function () {
       return out;
     }
 
-    /* ---------- anúncios: 10 criativos por curso (modelo e IA) ----------
+    /* ---------- anúncios: 10 criativos por produto (modelo e IA) ----------
        Cada anúncio é texto puro. A arte 1080x1920 é desenhada no navegador
-       (assets/js/ads.js) e preço, parcelas, garantia e números do curso
+       (assets/js/ads.js) e preço, parcelas, garantia e números do produto
        entram na hora do desenho, para nunca ficarem desatualizados. */
     var AD_MAX = { kicker: 28, hook: 96, sub: 150, cta: 22, primary: 700, headline: 40, description: 30, author: 40 };
     var AD_LAYOUTS = { statement: 1, pain: 1, list: 1, offer: 1, stats: 1, guarantee: 1, versus: 1, quote: 1 };
     function cutTxt(s, n) { s = trim(s).replace(/\s+/g, ' '); return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…'; }
+    /** Anúncios de jogo, sistema, app ou livro: 10 ângulos montados com frases do próprio cadastro. */
+    function adsTemplateStore(c) {
+      var w = wordsOf(c), d = descParts(c), game = w === WORDS.jogo, sub = c.billing === 'subscription', free = !sub && !(Number(c.price) > 0), g = c.guarantee_days || 0;
+      var trial = Number(c.trial_days) || 14, runs = runsOn(c), n = instMax(c), O = 'o ' + w.noun, promise = trim(c.promise) || trim(c.subtitle) || c.title, seen = {};
+      function fresh(t) { var k = trim(t).toLowerCase().replace(/[.!]+$/, ''); if (!k || seen[k]) return false; seen[k] = 1; return true; }
+      fresh(promise); fresh(c.short_desc);
+      var bens = lines(c.benefits).map(function (b) { var p = b.split(/:\s+|\s[—–-]\s/); return p.length > 1 ? p[0] : b; }).concat(d.items).filter(function (t) { return t.length <= 72; });
+      // frases do texto que servem de chamada; preço e pagamento ficam para o anúncio de oferta
+      var says = d.text.join(' ').replace(/([.!?])\s+/g, '$1\n').split('\n').map(trim).filter(function (t) { return t.length > 20 && t.length <= 96 && !/pagamento|assinatura|r\$|pix|cart[ãa]o de cr|em breve/i.test(t) && fresh(t); });
+      var tst = J(c.testimonials, []).filter(function (t) { return t && trim(t.text); }), pains = lines(c.pains), aud = lines(c.audience), bon = parseBonuses(c.bonuses), plan = sub ? plansOf(c)[0] : null;
+      var cta = sub ? 'Testar grátis' : free ? w.free : w.get;
+      var price = sub ? 'Teste grátis por ' + trial + ' dias, sem cartão.' + (plan ? ' Depois, a partir de ' + money(plan.monthly) + ' por mês.' : '') : free ? 'Grátis, sem cartão.' : (c.anchor_price > c.price ? 'De ' + money(c.anchor_price) + ' por ' : 'Por ') + money(c.price) + (n > 1 ? ' ou em até ' + n + 'x' : '') + '. Pagamento único.';
+      var close = sub ? 'Teste grátis por ' + trial + ' dias, sem cartão.' : free ? 'Grátis, sem cartão.' : 'Pagamento único, no Pix ou no cartão.' + (g ? ' Garantia de ' + pl(g, 'dia', 'dias') + '.' : '');
+      var short = trim(c.short_desc) || promise, ads = [];
+      function ad(o) { ads.push(Object.assign({ kicker: c.title, hook: '', sub: '', bullets: [], before: [], cta: cta, author: '', primary: '', headline: cutTxt(c.title, AD_MAX.headline), description: sub ? 'Teste grátis' : free ? 'Grátis' : g ? g + ' dias de garantia' : money(c.price) }, o)); }
+      function say(label, angle, back) { var t = says.shift(); ad({ angle: angle, label: label, layout: 'statement', hook: (t || back).replace(/\.$/, ''), sub: t ? cutTxt(promise, 140) : cutTxt(short, 140), primary: (t || back).replace(/\.$/, '') + '.\n\n' + c.title + ': ' + short.replace(/\.$/, '') + '.\n\n' + close }); }
+      ad({ angle: 'promessa', label: 'Promessa', layout: 'statement', hook: promise.replace(/\.$/, ''), sub: cutTxt(short, 140), primary: promise.replace(/\.$/, '') + '.\n\n' + short + '\n\n' + close });
+      if (pains.length) ad({ angle: 'dor', label: 'Dor', layout: 'pain', kicker: 'Isso é com você?', hook: pains[0], sub: cutTxt(c.title + ' resolve isso.', 140), primary: pains[0] + '\n\n' + short + '\n\n' + close });
+      else say('Destaque', 'destaque', game ? 'Conheça o ' + c.title : c.title + ' no seu dia a dia');
+      if (bens.length > 1) ad({ angle: 'beneficios', label: 'O que tem', layout: 'list', kicker: c.title, hook: 'O que vem no ' + w.noun, bullets: bens.slice(0, 4), primary: 'O que vem no ' + c.title + ':\n\n' + bens.slice(0, 4).map(function (b) { return '• ' + b; }).join('\n') + '\n\n' + close });
+      else say('Detalhe', 'detalhe', short);
+      ad({ angle: 'oferta', label: 'Oferta', layout: 'offer', kicker: sub ? 'Teste grátis' : free ? 'Grátis' : 'Oferta', hook: c.title, sub: price, primary: c.title + ': ' + short.replace(/\.$/, '') + '.\n\n' + price, description: sub ? 'Teste grátis' : free ? 'Grátis' : money(c.price) });
+      say('Por dentro', 'conteudo', short);
+      if (sub) ad({ angle: 'teste', label: 'Teste grátis', layout: 'statement', kicker: 'Sem cartão', hook: 'Use ' + trial + ' dias grátis', sub: 'Sem cartão e sem fidelidade. Gostou, escolhe um plano.', primary: 'Teste ' + O + ' por ' + trial + ' dias, sem cartão.\n\n' + short + '\n\nGostou, escolhe um plano. Não gostou, é só parar de usar.' });
+      else if (free) ad({ angle: 'gratis', label: 'Sem custo', layout: 'statement', kicker: 'Sem custo', hook: game ? 'Jogue hoje sem pagar nada' : 'Comece hoje sem pagar nada', sub: runs || 'Você entra com a sua conta BRASA.', primary: c.title + ' é grátis.\n\n' + short + (runs ? '\n\n' + runs + '.' : '') });
+      else ad({ angle: 'garantia', label: 'Garantia', layout: g ? 'guarantee' : 'statement', kicker: 'Sem risco', hook: g ? pl(g, 'dia', 'dias') + ' para testar' : 'Um pagamento só, sem mensalidade', sub: g ? (game ? 'Jogue e decida.' : 'Use e decida.') + ' Se não for para você, devolvemos 100% do valor.' : 'Fica guardado ' + w.kept + '.',
+        primary: g ? 'Você tem ' + pl(g, 'dia', 'dias') + ' para testar ' + c.title + '. Se não for para você, devolvemos 100% do valor.\n\n' + price : price });
+      if (aud.length > 1) ad({ angle: 'publico', label: 'Para quem é', layout: 'list', kicker: 'Para quem é', hook: 'Feito para quem', bullets: aud.slice(0, 4), primary: c.title + ' é para:\n\n' + aud.slice(0, 4).map(function (b) { return '• ' + b; }).join('\n') + '\n\n' + close });
+      else if (runs) ad({ angle: 'onde', label: 'Onde roda', layout: 'statement', hook: runs, sub: cutTxt(promise, 140), primary: runs + '.\n\n' + c.title + ': ' + short.replace(/\.$/, '') + '.\n\n' + close });
+      else ad({ angle: 'onde', label: 'Onde usar', layout: 'statement', hook: 'No navegador do computador e do celular', sub: 'Você entra com a sua conta BRASA.', primary: c.title + ' funciona no navegador do computador e do celular.\n\n' + short + '\n\n' + close });
+      if (pains.length && bens.length) ad({ angle: 'antes-depois', label: 'Antes e depois', layout: 'versus', kicker: 'Antes e depois', hook: c.title, before: pains.slice(0, 2).map(function (p) { return cutTxt(p, 70); }), bullets: bens.slice(0, 2), primary: 'Antes: ' + pains[0] + '\n\nCom ' + c.title + ': ' + bens[0] + '.\n\n' + close });
+      else say('Mais um motivo', 'motivo', short);
+      if (tst.length) ad({ angle: 'prova', label: 'Prova', layout: 'quote', kicker: 'Quem já usa', hook: cutTxt(tst[0].text, 190), author: cutTxt(tst[0].name || '', AD_MAX.author), primary: '“' + trim(tst[0].text) + '”' + (tst[0].name ? '\n' + trim(tst[0].name) : '') + '\n\n' + close });
+      else if (bon.length) ad({ angle: 'bonus', label: 'Bônus', layout: 'list', kicker: 'Bônus', hook: 'Entra junto no seu acesso', bullets: bon.slice(0, 4).map(function (b) { return b.title; }), primary: 'Quem leva ' + c.title + ' recebe também:\n\n' + bon.slice(0, 4).map(function (b) { return '• ' + b.title; }).join('\n') + '\n\n' + close });
+      else say('Curiosidade', 'curiosidade', promise);
+      ad({ angle: 'chamada', label: 'Chamada final', layout: 'statement', kicker: c.scarcity_until > now() ? 'Até ' + fmtDate(c.scarcity_until) : c.title, hook: game ? 'Pronto para jogar?' : w === WORDS.livro ? 'Comece a ler hoje' : 'Comece a usar hoje', sub: cutTxt(promise, 140),
+        primary: (c.scarcity_until > now() ? 'A condição especial de ' + c.title + ' vale até ' + fmtDate(c.scarcity_until) + '.\n\n' : '') + short + '\n\n' + price });
+      return ads.map(cleanAd);
+    }
     function adsTemplate(c, I) {
+      if (KIND_WORD[c.kind]) return adsTemplateStore(c);
       var st = statsOf(c, I);
       var pains = lines(c.pains), aud = lines(c.audience), bon = parseBonuses(c.bonuses);
       var bens = lines(c.benefits).map(function (b) { var p = b.split(/:\s+|\s[—–-]\s/); return p.length > 1 ? p[0] : b; });
       var tst = J(c.testimonials, []).filter(function (t) { return t && trim(t.text); });
       var promise = trim(c.promise) || trim(c.subtitle) || c.title;
-      var free = !(Number(c.price) > 0), g = c.guarantee_days || 7, parc = c.max_installments || cfg().max_installments;
+      var free = !(Number(c.price) > 0), g = c.guarantee_days || 7, parc = instMax(c);
       var cta = free ? 'Assistir de graça' : 'Quero entrar';
       // curso ainda sem aulas cadastradas: nada de "0 aulas" no anúncio
       var has = st.lessons > 0, aulas = has ? pl(st.lessons, 'aula', 'aulas') : 'aulas curtas', temps = has ? pl(st.seasons, 'temporada', 'temporadas') : 'temporadas';
@@ -817,7 +1008,7 @@ var BrasaLogic = (function () {
         primary: pain1 + '\n\n' + c.title + ' foi feito para esse momento: ' + promise.charAt(0).toLowerCase() + promise.slice(1) + '.\n\n' + close });
       ad({ angle: 'beneficios', label: 'Benefícios', layout: 'list', kicker: 'O que você leva', hook: 'Ao terminar, você vai ter', bullets: (bens.length ? bens : [promise]).slice(0, 4),
         primary: 'O que muda quando você termina ' + c.title + ':\n\n' + (bens.length ? bens : [promise]).slice(0, 4).map(function (b) { return '• ' + b; }).join('\n') + '\n\n' + close });
-      ad({ angle: 'oferta', label: 'Oferta', layout: 'offer', kicker: free ? 'Aula aberta' : 'Oferta', hook: c.title, sub: free ? 'Acesso liberado agora, sem cartão.' : 'Pix libera na hora. Cartão em até ' + parc + 'x.', cta: free ? 'Assistir de graça' : 'Garantir acesso',
+      ad({ angle: 'oferta', label: 'Oferta', layout: 'offer', kicker: free ? 'Aula aberta' : 'Oferta', hook: c.title, sub: free ? 'Acesso liberado agora, sem cartão.' : 'Pix libera na hora.' + (parc > 1 ? ' Cartão em até ' + parc + 'x.' : ''), cta: free ? 'Assistir de graça' : 'Garantir acesso',
         primary: c.title + ': ' + promise.charAt(0).toLowerCase() + promise.slice(1) + '.\n\n' + price + '\n' + cap(aulas) + ', certificado e ' + (c.access_days ? 'acesso por ' + pl(c.access_days, 'dia', 'dias') : 'acesso vitalício') + '.\n\n' + close,
         description: free ? 'Grátis' : money(c.price) });
       ad({ angle: 'conteudo', label: 'Conteúdo', layout: has ? 'stats' : 'statement', kicker: 'Por dentro', hook: cap(aulas) + ' para assistir no seu ritmo', sub: (I.seasonsOf[c.id] || []).slice(0, 3).map(function (s) { return s.title; }).join(' · '),
@@ -848,12 +1039,12 @@ var BrasaLogic = (function () {
     }
     function aiAds(c, I, base, instructions) {
       var brief = base.map(function (a) { return { angle: a.angle, layout: a.layout, rascunho_hook: a.hook }; });
-      var user = 'Dados do curso (JSON):\n' + JSON.stringify(aiPayload(c, I)) +
-        '\n\nEscreva 10 anúncios estáticos para Instagram e Facebook (Meta Ads), um por ângulo, nesta ordem: ' + JSON.stringify(brief) +
+      var user = 'Dados do produto (JSON):\n' + JSON.stringify(aiPayload(c, I)) +
+        '\n\nEscreva ' + base.length + ' anúncios estáticos para Instagram e Facebook (Meta Ads), um por ângulo, nesta ordem: ' + JSON.stringify(brief) +
         '\nRegras: hook é o texto grande da arte (até 70 caracteres, específico, sem ponto final; no layout quote use o depoimento real fornecido, sem inventar); kicker até 24 caracteres; sub até 120; bullets até 4 itens de até 60 caracteres (só nos layouts list e versus; no versus, before são as dores e bullets o depois); cta até 20 caracteres; primary é a legenda: 2 a 4 parágrafos curtos, a primeira frase prende em até 125 caracteres; headline até 40; description até 30. Sem travessão. Preço, parcelas e garantia só se estiverem nos dados.' +
         '\n\nFormato exato da resposta:\n{"ads":[{"angle":"","kicker":"","hook":"","sub":"","bullets":[],"before":[],"cta":"","primary":"","headline":"","description":""}]}' +
         (instructions ? '\n\nInstruções extras do produtor: ' + String(instructions).slice(0, 800) : '');
-      var got = extractJSON(env.ai(aiSystem(), user, 5000));
+      var got = extractJSON(env.ai(aiSystem(c), user, 5000));
       return Array.isArray(got.ads) ? got.ads : [];
     }
 
@@ -871,7 +1062,7 @@ var BrasaLogic = (function () {
       code = trim(code).toUpperCase(); if (!code) return null;
       var q = T('Coupons').find(function (r) { return r.code.toUpperCase() === code; });
       need(q && q.active, 'Cupom inválido.');
-      need(!q.course_id || q.course_id === course.id, 'Este cupom não vale para este curso.');
+      need(!q.course_id || q.course_id === course.id, 'Este cupom não vale para este ' + wordsOf(course).noun + '.');
       need(!q.expires_at || q.expires_at > now(), 'Este cupom expirou.');
       need(!q.max_uses || q.uses < q.max_uses, 'Este cupom esgotou.');
       var disc = q.type === 'fixed' ? q.value : course.price * q.value / 100;
@@ -982,7 +1173,7 @@ var BrasaLogic = (function () {
           }, 'mail-seller');
           if (c.notify_sales) safe(function () {
             var sname = upd.seller_id ? ((T('Users').get(upd.seller_id) || {}).name || '') : '';
-            var lines = '<p><strong style="color:#f0e6d2">' + esc(course.title) + '</strong> · ' + money(upd.amount) + ' via ' + esc(upd.method) + '</p>' +
+            var lines = '<p><strong style="color:#f0e6d2">' + esc(course.title) + '</strong> · ' + money(upd.amount) + ' · ' + esc(METHOD_LABEL[upd.method] || upd.method) + (upd.installments > 1 ? ' em ' + upd.installments + 'x' : '') + '</p>' +
               (upd.bump_title ? '<p>Order bump: ' + esc(upd.bump_title) + ' (' + money(upd.bump_amount) + ')</p>' : '') +
               (upd.parent_order_id ? '<p>Oferta pós-compra aceita.</p>' : '') +
               '<p>Comprador: ' + esc(upd.name) + ' · ' + esc(upd.email) + (upd.phone ? ' · ' + esc(upd.phone) : '') + '</p>' +
@@ -1024,11 +1215,78 @@ var BrasaLogic = (function () {
       if (o.status !== st || o.status_detail !== (p.status_detail || '')) {
         var was = o.status;
         o = T('Orders').update(o.id, { status: st, status_detail: p.status_detail || '', mp_payment_id: String(p.id || o.mp_payment_id), method: methodOf(p, o.method) });
-        // recusa que chega pelo aviso do Mercado Pago (página deles ou 3DS): o CRM também fica sabendo
+        // recusa que chega pelo aviso de quem cobra (página deles ou 3DS): o CRM também fica sabendo
         if (st === 'rejected' && was !== 'rejected') crmSend('recusado', Object.assign(crmOrder(o, idx().byId[o.course_id]), { motivo: cardMessage(p.status_detail) }));
       }
       return o;
     }
+
+    /* ---------- InfinitePay (link de pagamento) ----------
+       O checkout é uma página deles, com Pix e cartão. Não existe busca pelo número do pedido: a
+       InfinitePay avisa a transação e a fatura (pelo aviso ao servidor e na volta do comprador), e a
+       consulta (linkCheck) só responde com os dois. Por isso o par fica guardado no pedido antes de
+       conferir, e nada é liberado sem a consulta confirmar. Qualquer pessoa pode criar um link barato
+       no nome da nossa conta com o número de um pedido nosso, então o valor original tem de bater.
+       O número do pedido leva "brasa-" porque a mesma conta recebe da Brasa Store, da Sibila e do CRM. */
+    var IP_NSU = 'brasa-', IP_TX = /^[\w-]{4,80}$/, IP_SLUG = /^[\w.-]{2,80}$/, IP_MIN = 1, IP_LATE = 2 * 3600e3;
+    function nsuOf(o) { return IP_NSU + String(o.id).replace(/^o_/, ''); }
+    function orderByNsu(nsu) { var m = /^brasa-([a-z0-9]{6,40})$/.exec(trim(nsu)); return m ? T('Orders').get('o_' + m[1]) : null; }
+    function ipNotices(o) { return J(o.pay_notices, []) || []; }
+    /** Cria o link de um pedido e guarda o endereço. Lança erro se a InfinitePay recusar. */
+    function payLink(o, desc, pix) {
+      var exp = now() + clamp(Number(cfg().ip_link_hours) || 24, 1, 720) * 3600e3;
+      var r = env.pay.link({ nsu: nsuOf(o), amount: o.amount, description: String(desc).slice(0, 120), name: o.name, email: o.email, phone: o.phone,
+        redirect_url: areaPage(entryArea(areaOfCourse(idx().byId[o.course_id] || {})), 'obrigado.html'), notification_url: webhookUrl('ip'), expires_at: exp, pix: pix !== false });
+      T('Orders').update(o.id, { provider: 'infinitepay', method: 'link', pay_url: r.url, pay_expires: exp, status_detail: 'link_criado' });
+      return r.url;
+    }
+    /** Guarda o aviso (transação e fatura) e confere na hora. Aviso repetido não gasta outra consulta. */
+    function ipNotice(o, tx, slug) {
+      tx = trim(tx); slug = trim(slug);
+      if (o.provider !== 'infinitepay' || !IP_TX.test(tx) || !IP_SLUG.test(slug)) return o;
+      var list = ipNotices(o);
+      if (list.some(function (n) { return n.t === tx && n.s === slug; })) return o.status === 'expired' ? ipConfirm(o) : refreshOrder(o);
+      list.push({ t: tx, s: slug });
+      return ipConfirm(T('Orders').update(o.id, { pay_notices: JSON.stringify(list.slice(-8)) }));
+    }
+    function ipConfirm(o) {
+      if (o.status === 'approved' || o.status === 'refunded' || o.status === 'chargeback') return o;
+      var list = ipNotices(o); if (!list.length) return o;
+      if (env.cache) { var k = 'ip:' + o.id, n = Number(env.cache.get(k)) || 0; if (n >= 40) return o; env.cache.put(k, String(n + 1), 3600); }
+      for (var i = list.length - 1; i >= 0; i--) {
+        var tx = list[i].t, p = null;
+        try { p = env.pay.linkCheck({ nsu: nsuOf(o), transaction_nsu: tx, slug: list[i].s }); }
+        catch (e) { env.log('warn', 'pagamento', 'Falha ao consultar a InfinitePay: ' + (e && e.message || e), { order: o.id }); }
+        if (!p) continue;
+        // o comprador pode pagar mais que o pedido (juros das parcelas), nunca menos
+        if (Math.abs(p.amount - o.amount) > 0.009 || p.paid_amount < o.amount - 0.011) { ipMismatch(o, tx, p); continue; }
+        if (T('Orders').find(function (x) { return x.id !== o.id && x.provider === 'infinitepay' && x.mp_payment_id === tx; })) { env.log('warn', 'pagamento', 'Transação já usada em outro pedido', { order: o.id, transacao: tx }); continue; }
+        T('Orders').update(o.id, { pay_slug: list[i].s });
+        var pix = p.method === 'pix';
+        return approveOrder(o, { id: tx, status_detail: 'accredited', payment_method_id: pix ? 'pix' : 'card', payment_type_id: pix ? 'bank_transfer' : 'credit_card', installments: p.installments || 1,
+          fee_details: [{ amount: pix ? 0 : round2(o.amount * (Number(cfg().ip_card_fee) || 0) / 100) }] });
+      }
+      return T('Orders').get(o.id);
+    }
+    function ipMismatch(o, tx, p) {
+      if (T('Orders').get(o.id).status_detail === 'valor_divergente') return;
+      T('Orders').update(o.id, { status_detail: 'valor_divergente' });
+      env.log('warn', 'pagamento', 'Valor pago diferente do pedido', { order: o.id, transacao: tx, link: p.amount, pago: p.paid_amount, pedido: o.amount });
+      safe(function () {
+        send(adminEmail(), 'Pagamento com valor diferente · ' + o.course_title, mailLayout('Confira este pagamento', '<p>Chegou um pagamento de ' + money(p.paid_amount) + ' para um pedido de ' + money(o.amount) + ' (' + esc(o.course_title) + ', ' + esc(o.name) + ', ' + esc(o.email) + ').</p><p>O acesso não foi liberado. Confira a transação ' + esc(tx) + ' na InfinitePay e, se estiver tudo certo, confirme o pagamento no painel.</p>', { url: siteUrl() + 'admin.html#/vendas', label: 'Abrir vendas' }), { key: 'admin_sale' });
+      }, 'mail-admin');
+    }
+    /** Aviso da InfinitePay ao servidor (Code.gs, ?hook=ip). O corpo nunca vale como prova. */
+    function payNotice(j) {
+      j = j || {};
+      var o = orderByNsu(j.order_nsu);
+      if (!o) return { ok: false, ignored: true };
+      if (/^https:\/\//.test(trim(j.receipt_url)) && !o.receipt_url) T('Orders').update(o.id, { receipt_url: trim(j.receipt_url).slice(0, 300) });
+      o = ipNotice(T('Orders').get(o.id), j.transaction_nsu, j.invoice_slug || j.slug);
+      crmFlushQueued();
+      return { ok: true, status: o.status };
+    }
+
     function refreshOrder(o, paymentId) {
       if (o.status !== 'pending' && !paymentId) return o;
       if (env.cache && !paymentId) {
@@ -1036,6 +1294,7 @@ var BrasaLogic = (function () {
         if (env.cache.get(k)) return o;
         env.cache.put(k, '1', 4);
       }
+      if (o.provider === 'infinitepay') return ipConfirm(o);
       var p = null;
       try {
         if (paymentId) p = env.pay.get(paymentId);
@@ -1066,6 +1325,12 @@ var BrasaLogic = (function () {
         '<script src="' + assets + 'js/config.js"></script>\n<script src="' + assets + 'js/core.js"></script>\n<script src="' + assets + 'js/checkout.js"></script>\n<script src="' + assets + 'js/lp.js"></script>\n</body>\n</html>\n';
     }
 
+    /** Quem cobra, para as telas. A Public Key só vai quando o cartão é digitado aqui dentro (Mercado Pago). */
+    function payPub() {
+      var p = payProvider();
+      return { pay_provider: p, pay_name: payName(p), pay_ready: payReady(), mp_public_key: p === 'mercadopago' ? cfg().mp_public_key : '', card_mode: cardMode() };
+    }
+
     /* ---------- montagem da resposta da LP ---------- */
     function landingFor(c, ref) {
       var I = idx(), conf = cfg();
@@ -1073,8 +1338,9 @@ var BrasaLogic = (function () {
       var out = {
         course: coursePub(c, I, { marketing: true }), lp: lp,
         pixel_ids: [c.pixel_id || conf.pixel_id].filter(Boolean), aff: null,
-        checkout: { methods: splitList(c.methods || 'pix,card'), max_installments: c.max_installments || conf.max_installments, installment_rate: conf.installment_rate, checkout_cpf: conf.checkout_cpf, cookie_days: c.aff_cookie_days || conf.aff_default_cookie_days, mp_public_key: conf.mp_public_key, card_mode: cardMode() },
-        brand: { name: conf.brand_name, tagline: conf.brand_tagline, support_whatsapp: conf.support_whatsapp, support_email: conf.support_email, terms_url: conf.terms_url, privacy_url: conf.privacy_url }
+        checkout: Object.assign(payPub(), { methods: splitList(c.methods || 'pix,card'), max_installments: instMax(c), installment_rate: conf.installment_rate, checkout_cpf: conf.checkout_cpf, cookie_days: c.aff_cookie_days || conf.aff_default_cookie_days }),
+        area: areaOfCourse(c), home_url: areaUrl(areaOfCourse(c)), product_url: productUrl(c),
+        brand: { name: conf.brand_name, tagline: areaTagline(areaOfCourse(c)), support_whatsapp: conf.support_whatsapp, support_email: conf.support_email, terms_url: conf.terms_url, privacy_url: conf.privacy_url }
       };
       if (ref) {
         var a = resolveAffiliate(ref, c.id, '');
@@ -1091,11 +1357,11 @@ var BrasaLogic = (function () {
     /* ----- públicas ----- */
     A.bootstrap = function (req) {
       var c = cfg();
-      var out = {
-        brand: { name: c.brand_name, tagline: c.brand_tagline, logo: c.brand_logo, support_whatsapp: c.support_whatsapp, support_email: c.support_email, terms_url: c.terms_url, privacy_url: c.privacy_url },
-        pixel_id: c.pixel_id, installment_rate: c.installment_rate, max_installments: c.max_installments, checkout_cpf: c.checkout_cpf, mp_public_key: c.mp_public_key, card_mode: cardMode(),
+      var out = Object.assign(payPub(), {
+        brand: { name: c.brand_name, tagline: areaTagline(curArea), logo: c.brand_logo, support_whatsapp: c.support_whatsapp, support_email: c.support_email, terms_url: c.terms_url, privacy_url: c.privacy_url },
+        pixel_id: c.pixel_id, installment_rate: c.installment_rate, max_installments: c.max_installments, checkout_cpf: c.checkout_cpf,
         affiliate_program: c.affiliate_program, aff_default_commission: c.aff_default_commission, demo: !!env.isDemo, site_url: siteUrl()
-      };
+      });
       var u = userFromToken(req.token);
       if (u) out.user = publicUser(u);
       return out;
@@ -1114,7 +1380,7 @@ var BrasaLogic = (function () {
       var I = idx(), c = I.bySlug[trim(req.slug)] || I.byId[trim(req.course_id)];
       var preview = false;
       if (c && !VISIBLE[c.status] && req.preview) { var u = userFromToken(req.token); preview = !!(u && hasRole(u, 'admin')); }
-      need(c && (VISIBLE[c.status] || preview), 'Esta página não existe ou o curso não está à venda.', 'NOT_FOUND');
+      need(c && (VISIBLE[c.status] || preview), 'Esta página não existe ou o produto não está à venda.', 'NOT_FOUND');
       var ref = trim(req.ref).toUpperCase();
       if (!ref && !req.offer && env.cache && !preview) {
         var key = 'land:' + c.slug + ':' + (env.cache.get('catver') || '0');
@@ -1169,7 +1435,7 @@ var BrasaLogic = (function () {
 
     A.coupon = function (req) {
       var c = idx().byId[trim(req.course_id)];
-      need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      need(c, 'Produto não encontrado.', 'NOT_FOUND');
       var r = findCoupon(c, req.code);
       need(r, 'Informe o cupom.');
       return { code: r.coupon.code, type: r.coupon.type, value: r.coupon.value, discount: r.discount, final: r.final };
@@ -1177,8 +1443,10 @@ var BrasaLogic = (function () {
 
     A.checkout = function (req) {
       var conf = cfg(), I = idx(), c = I.byId[trim(req.course_id)] || I.bySlug[trim(req.slug)];
-      need(c && c.status === 'published', 'Este curso não está à venda no momento.', 'NOT_FOUND');
-      var me = userFromToken(req.token);
+      need(c && c.status === 'published', 'Este ' + (c ? wordsOf(c).noun : 'produto') + ' não está à venda no momento.', 'NOT_FOUND');
+      // sistema por assinatura não passa por aqui: começa no teste grátis e paga pela página da assinatura
+      need(c.billing !== 'subscription', 'O ' + c.title + ' é por assinatura: comece o teste grátis na página dele.', 'SUBSCRIPTION');
+      var ip = payProvider() === 'infinitepay', me = userFromToken(req.token);
       var cd = req.card && typeof req.card === 'object' ? req.card : null;
       var name = trim(req.name) || (me ? me.name : ''), email = me ? me.email : normEmail(req.email);
       var phone = digits(req.phone) || (me ? me.phone : '');
@@ -1189,10 +1457,10 @@ var BrasaLogic = (function () {
       if (doc && doc.length !== 11 && doc.length !== 14) doc = '';
       var method = req.method === 'card' ? 'card' : 'pix';
       var existing = me || findUserByEmail(email);
-      if (existing && owns(existing.id, c.id)) throw err('Este e-mail já tem acesso a este curso. Entre na plataforma para assistir.', 'OWNED');
+      if (existing && owns(existing.id, c.id)) throw err('Este e-mail já tem este ' + wordsOf(c).noun + '. Entre na sua conta para ' + wordsOf(c).use + '.', 'OWNED');
       // preço: oferta pós-compra > condição do vendedor > cupom > preço normal
       var price = round2(c.price), cp = null, offer = null, parent = null, sellerId = '', affCode = '', aff = null;
-      var src = req.src === 'app' ? 'app' : req.src === 'page' ? 'page' : 'lp';
+      var src = { app: 1, page: 1, jogos: 1, apps: 1 }[req.src] ? req.src : 'lp';
       if (req.upsell_from) {
         parent = T('Orders').get(trim(req.upsell_from));
         need(parent && parent.status === 'approved' && parent.email === email, 'Esta oferta não está disponível para este e-mail.', 'NOT_FOUND');
@@ -1218,12 +1486,24 @@ var BrasaLogic = (function () {
         if (bump && bump.type === 'course' && existing && owns(existing.id, bump.course_id)) { bump = null; bumpDropped = true; }
       }
       var amount = round2(price + (bump ? bump.price : 0));
-      if (amount > 0) need(splitList(c.methods || 'pix,card').indexOf(method) > -1, 'Esta forma de pagamento não está disponível para este curso.');
-      var utm = req.utm || {};
+      if (amount > 0) {
+        if (!payReady()) { env.log('error', 'checkout', 'Venda parada: falta a chave da ' + payName() + ' em Configurações.', { product: c.slug }); throw err('As vendas estão em pausa por alguns instantes. Tente de novo mais tarde ou fale com o suporte.', 'PAYMENT'); }
+        if (ip) need(amount >= IP_MIN, 'O menor valor que dá para pagar é ' + money(IP_MIN) + '. Tire o cupom ou fale com o suporte.', 'PAYMENT');
+        else need(splitList(c.methods || 'pix,card').indexOf(method) > -1, 'Esta forma de pagamento não está disponível para este ' + wordsOf(c).noun + '.');
+      }
+      var utm = req.utm || {}, desc = c.title + (bump ? ' + ' + bump.title : '');
+      // voltou e tocou em comprar de novo: mesmo pedido, mesmo link. Quem pede é o navegador que criou o pedido (req.retry):
+      // procurar pelos dados entregaria o pedido de uma pessoa a quem soubesse o nome, o e-mail e o telefone dela
+      if (ip && amount > 0 && req.retry) {
+        var open = T('Orders').get(trim(req.retry));
+        if (open && open.status === 'pending' && open.provider === 'infinitepay' && open.course_id === c.id && open.email === email && open.name === name.slice(0, 120) && open.phone === phone && open.amount === amount && open.pay_url &&
+            open.pay_expires > now() + 30 * 60000 && !open.sub_id && (open.bump_title || '') === (bump ? bump.title : '') && (open.coupon || '') === (cp ? cp.coupon.code : '') && (open.aff_code || '') === (aff ? aff.user.aff_code : '') &&
+            (open.seller_id || '') === (sellerId || '') && (open.offer_id || '') === (offer ? offer.id : '') && (open.parent_order_id || '') === (parent ? parent.id : '')) return { order_id: open.id, amount: amount, bump_dropped: bumpDropped, status: 'pending', method: 'link', pay_url: open.pay_url, card: { url: open.pay_url } };
+      }
       var order = T('Orders').insert({
         status: 'pending', data_br: fmtDateTime(now()), course_id: c.id, course_title: c.title, user_id: existing ? existing.id : '',
         name: name.slice(0, 120), email: email, phone: phone, doc: doc, price: c.price, discount: round2(Math.max(0, c.price - price)), coupon: cp ? cp.coupon.code : '',
-        amount: amount, method: amount > 0 ? method : 'free', installments: 1, aff_id: aff ? aff.user.id : '', aff_code: aff ? aff.user.aff_code : '',
+        amount: amount, method: amount > 0 ? (ip ? 'link' : method) : 'free', provider: amount > 0 ? payProvider() : '', installments: 1, aff_id: aff ? aff.user.id : '', aff_code: aff ? aff.user.aff_code : '',
         utm_source: trim(utm.source).slice(0, 120), utm_medium: trim(utm.medium).slice(0, 120), utm_campaign: trim(utm.campaign).slice(0, 120),
         utm_content: trim(utm.content).slice(0, 120), utm_term: trim(utm.term).slice(0, 120), src: src,
         fbp: trim(req.fbp).slice(0, 120), fbc: trim(req.fbc).slice(0, 200), ua: trim(req.ua).slice(0, 250),
@@ -1236,8 +1516,13 @@ var BrasaLogic = (function () {
         approveOrder(order, { id: '', status: 'approved', status_detail: 'free', transaction_amount: 0, external_reference: order.id });
         return Object.assign(out, { status: 'approved', method: 'free', free: true });
       }
-      var desc = c.title + (bump ? ' + ' + bump.title : ''), p = null;
+      var p = null;
       try {
+        // InfinitePay: a pessoa escolhe Pix ou cartão na página deles ("card.url" atende também às páginas antigas em cache)
+        if (ip) {
+          var link = payLink(order, desc, splitList(c.methods || 'pix,card').indexOf('pix') > -1);
+          return Object.assign(out, { status: 'pending', method: 'link', pay_url: link, card: { url: link } });
+        }
         if (method === 'pix') {
           var expAt = now() + Math.max(30, conf.pix_expiration_min) * 60000;
           var px = env.pay.pix({ amount: amount, description: desc, email: email, name: name, doc: doc, order_id: order.id, notification_url: webhookUrl(), expires_at: expAt });
@@ -1263,7 +1548,7 @@ var BrasaLogic = (function () {
       } catch (e) {
         env.log('error', 'checkout', String(e.message || e), { order: order.id });
         T('Orders').update(order.id, { status: 'failed', status_detail: String(e.message || e).slice(0, 180) });
-        throw err(cd && cd.token ? 'Não deu para processar o cartão. Confira os dados ou pague com Pix.' : 'Não conseguimos gerar o pagamento agora. Tente de novo em instantes ou fale com o suporte.', 'PAYMENT');
+        throw err(!ip && cd && cd.token ? 'Não deu para processar o cartão. Confira os dados ou pague com Pix.' : 'Não conseguimos gerar o pagamento agora. Tente de novo em instantes ou fale com o suporte.', 'PAYMENT');
       }
       // cartão dentro da página: a cobrança já existe, então o resultado é tratado fora do try
       T('Orders').update(order.id, { mp_payment_id: String(p.id || ''), card_brand: trim(cd.payment_method_id).slice(0, 20), installments: Number(p.installments) || Number(cd.installments) || 1, status_detail: p.status_detail || '' });
@@ -1283,9 +1568,12 @@ var BrasaLogic = (function () {
     };
 
     A.order = function (req) {
-      var o = T('Orders').get(trim(req.order_id));
+      var o = orderByNsu(req.order_id) || T('Orders').get(trim(req.order_id));
       need(o, 'Pedido não encontrado.', 'NOT_FOUND');
-      // consulta o Mercado Pago no máximo a cada 15 s por pedido (o webhook já aprova na hora)
+      // volta da InfinitePay: a página traz a transação e a fatura no endereço
+      var tx = trim(req.transaction_nsu);
+      if (tx && o.status !== 'approved' && !ipNotices(o).some(function (n) { return n.t === tx; })) o = ipNotice(o, tx, req.slug);
+      // consulta quem cobra no máximo a cada 15 s por pedido (o aviso já aprova na hora)
       var fresh = true;
       if (!req.payment_id && env.cache) { var rk = 'rf:' + o.id; if (env.cache.get(rk)) fresh = false; else env.cache.put(rk, '1', 15); }
       if ((o.status === 'pending' && fresh) || req.payment_id) o = refreshOrder(o, trim(req.payment_id)) || o;
@@ -1296,7 +1584,8 @@ var BrasaLogic = (function () {
           email_masked: maskEmail(o.email), created_at: o.created_at, paid_at: o.paid_at, aff_code: o.aff_code, status_detail: o.status_detail,
           message: o.method === 'card' && (o.status === 'rejected' || o.status === 'pending') && o.status_detail ? cardMessage(o.status_detail) : '',
           bump: o.bump_type ? { type: o.bump_type, title: o.bump_title, amount: o.bump_amount, delivery: o.status === 'approved' && o.bump_type === 'product' ? o.bump_delivery : '' } : null,
-          parent_order_id: o.parent_order_id
+          parent_order_id: o.parent_order_id, pay_url: o.status === 'pending' && o.pay_url && o.pay_expires > now() ? o.pay_url : '', provider: o.provider || (o.amount > 0 ? 'mercadopago' : ''),
+          subscription: !!o.sub_id, product_url: c ? (o.sub_id ? subPayLink(c) : productUrl(c, o.status === 'approved')) : ''
         },
         pixel_ids: c ? [c.pixel_id || cfg().pixel_id].filter(Boolean) : []
       };
@@ -1490,7 +1779,7 @@ var BrasaLogic = (function () {
       need(c && VISIBLE[c.status], 'Curso indisponível.', 'NOT_FOUND');
       var en = owns(u.id, c.id);
       if (!l.free_preview) {
-        need(en, 'Desbloqueie o curso para assistir esta aula.', 'LOCKED');
+        need(en, 'Desbloqueie o curso para assistir a esta aula.', 'LOCKED');
         var opens = seasonOpensAt(s, en);
         need(opens <= now(), 'Esta temporada libera em ' + fmtDate(opens) + '.', 'LOCKED');
       }
@@ -1541,10 +1830,11 @@ var BrasaLogic = (function () {
           up.streak = st; up.streak_day = today; gain += Math.min(10 * st, 100);
         }
         T('Progress').update(p.id, patch);
-        var rows = progressRows(u.id), prog = courseProgress(c, I, rows);
+        var rows = progressRows(u.id), prog = courseProgress(c, I, rows), curso = areaOfCourse(c) === 'cursos';
         // chegou na metade do curso: o Sucesso do Cliente do CRM pergunta como está indo
-        if (prog.total >= 4 && prog.done * 2 >= prog.total && (prog.done - 1) * 2 < prog.total) crmSend('progresso_metade', Object.assign(crmCourse(c), { nome: u.name, email: u.email, telefone: u.phone, detalhe: prog.done + ' de ' + prog.total + ' aulas' }));
-        if (prog.total && prog.done === prog.total) {
+        if (curso && prog.total >= 4 && prog.done * 2 >= prog.total && (prog.done - 1) * 2 < prog.total) crmSend('progresso_metade', Object.assign(crmCourse(c), { nome: u.name, email: u.email, telefone: u.phone, detalhe: prog.done + ' de ' + prog.total + ' aulas' }));
+        // certificado é de curso: terminar as aulas de um sistema não gera certificado
+        if (curso && prog.total && prog.done === prog.total) {
           var cert = T('Certificates').find(function (x) { return x.user_id === u.id && x.course_id === c.id; });
           if (!cert) { gain += 500; cert = certificateFor(u, c, I); res.course_done = true; }
           res.certificate_code = cert.code;
@@ -1586,7 +1876,7 @@ var BrasaLogic = (function () {
 
     A.mylist = function (req) {
       var u = auth(req), id = trim(req.course_id), l = list(u);
-      need(idx().byId[id], 'Curso não encontrado.', 'NOT_FOUND');
+      need(idx().byId[id], 'Produto não encontrado.', 'NOT_FOUND');
       var i = l.indexOf(id);
       if (i > -1) l.splice(i, 1); else l.unshift(id);
       T('Users').update(u.id, { my_list: l.join(',') });
@@ -1713,10 +2003,10 @@ var BrasaLogic = (function () {
 
     A.affRequest = function (req) {
       var u = auth(req, 'affiliate'), c = idx().byId[trim(req.course_id)];
-      need(c && c.status === 'published' && c.aff_enabled, 'Este curso não aceita afiliados no momento.');
+      need(c && c.status === 'published' && c.aff_enabled, 'Este ' + (c ? wordsOf(c).noun : 'produto') + ' não aceita afiliados no momento.');
       var a = T('Affiliations').find(function (x) { return x.user_id === u.id && x.course_id === c.id; });
       if (a) {
-        need(a.status !== 'blocked', 'Sua afiliação a este curso foi bloqueada. Fale com o suporte.');
+        need(a.status !== 'blocked', 'Sua afiliação a este ' + wordsOf(c).noun + ' foi bloqueada. Fale com o suporte.');
         if (a.status === 'rejected') a = T('Affiliations').update(a.id, { status: c.aff_auto ? 'approved' : 'pending' });
       } else {
         a = T('Affiliations').insert({ user_id: u.id, course_id: c.id, status: c.aff_auto ? 'approved' : 'pending', commission: 0 });
@@ -1772,7 +2062,7 @@ var BrasaLogic = (function () {
         return Object.assign({ n: si + 1 }, s, { lessons: (I.lessonsOf[s.id] || []).map(function (l) { return Object.assign({}, l, { materials: J(l.materials, []) }); }) });
       });
       var site = siteUrl();
-      o.links = { lp: site + 'lp.html?c=' + encodeURIComponent(c.slug), checkout: site + 'checkout.html?c=' + encodeURIComponent(c.slug), app: areaUrl(areaOfCourse(c)) + (areaOfCourse(c) === 'cursos' ? '#/curso/' : '#/jogo/') + encodeURIComponent(c.slug), static: c.lp_static_url };
+      o.links = { lp: site + 'lp.html?c=' + encodeURIComponent(c.slug), checkout: site + 'checkout.html?c=' + encodeURIComponent(c.slug), app: productUrl(c), static: c.lp_static_url };
       return o;
     }
 
@@ -1966,14 +2256,16 @@ var BrasaLogic = (function () {
           courses_without_lp: I.courses.filter(function (c) { return VISIBLE[c.status] && !c.lp; }).length,
           drafts: I.courses.filter(function (c) { return c.status === 'draft'; }).length,
           crm_failing: safe(function () { return T('CrmOutbox').where(function (r) { return !r.sent_at && r.last_error; }).length; }, 'dash') || 0,
-          setup: { mp: !!env.secret('MP_ACCESS_TOKEN'), ai: !!env.secret('AI_API_KEY'), site_url: !!cfg().site_url, api_url: !!apiUrl() }
+          setup: { pay: payReady(), pay_name: payName(), ai: !!env.secret('AI_API_KEY'), site_url: !!cfg().site_url, api_url: !!apiUrl() }
         }
       };
     };
 
     A.adminCourses = function (req) {
       auth(req, 'admin');
-      var I = idx(), orders = T('Orders').where(function (o) { return o.status === 'approved'; }), ens = T('Enrollments').where(activeEnrollment), views = T('Clicks').where(function (k) { return k.type === 'view'; });
+      // cliente = quem tem o produto na conta ou uma assinatura valendo
+      var ens = T('Enrollments').where(activeEnrollment).concat(T('Subscriptions').where(function (s) { return subState(s).access; }));
+      var I = idx(), orders = T('Orders').where(function (o) { return o.status === 'approved'; }), views = T('Clicks').where(function (k) { return k.type === 'view'; });
       var wait = {}; T('Users').all().forEach(function (u) { list(u).forEach(function (id) { wait[id] = (wait[id] || 0) + 1; }); });
       return {
         courses: I.courses.slice().sort(function (a, b) { return (a.status === 'archived') - (b.status === 'archived') || byOrder(a, b); }).map(function (c) {
@@ -1993,7 +2285,7 @@ var BrasaLogic = (function () {
     A.adminCourse = function (req) {
       auth(req, 'admin');
       var I = idx(), c = I.byId[trim(req.id)] || I.bySlug[trim(req.slug)];
-      need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      need(c, 'Produto não encontrado.', 'NOT_FOUND');
       return { course: adminCourseView(c, I) };
     };
 
@@ -2001,11 +2293,11 @@ var BrasaLogic = (function () {
     A.adminCourseSave = function (req) {
       auth(req, 'admin');
       var d = req.course || {}, conf = cfg(), cur = d.id ? T('Courses').get(d.id) : null;
-      need(!d.id || cur, 'Curso não encontrado.', 'NOT_FOUND');
+      need(!d.id || cur, 'Produto não encontrado.', 'NOT_FOUND');
       var patch = {};
       COURSE_EDITABLE.forEach(function (k) { if (d[k] !== undefined) patch[k] = d[k]; });
-      if (patch.title !== undefined) need(trim(patch.title).length >= 2, 'Dê um título ao curso.');
-      if (!cur) need(trim(d.title).length >= 2, 'Dê um título ao curso.');
+      if (patch.title !== undefined) need(trim(patch.title).length >= 2, 'Dê um título ao produto.');
+      if (!cur) need(trim(d.title).length >= 2, 'Dê um título ao produto.');
       if (Array.isArray(patch.methods)) patch.methods = patch.methods.join(',');
       if (Array.isArray(patch.tags)) patch.tags = patch.tags.join(',');
       ['audience', 'pains', 'benefits'].forEach(function (k) { if (Array.isArray(patch[k])) patch[k] = patch[k].join('\n'); });
@@ -2044,9 +2336,9 @@ var BrasaLogic = (function () {
       var merged = Object.assign({}, cur || {}, patch);
       if (merged.bump_enabled === true || merged.bump_enabled === 'true') {
         if (merged.bump_type === 'product') { need(trim(merged.bump_title), 'Dê um nome ao produto do order bump.'); need(Number(merged.bump_price) > 0, 'Informe o preço do order bump.'); }
-        else need(merged.bump_course_id && (!cur || merged.bump_course_id !== cur.id) && T('Courses').get(merged.bump_course_id), 'Escolha o curso oferecido no order bump (diferente deste).');
+        else need(merged.bump_course_id && (!cur || merged.bump_course_id !== cur.id) && T('Courses').get(merged.bump_course_id), 'Escolha o produto oferecido no order bump (diferente deste).');
       }
-      if (merged.upsell_enabled === true || merged.upsell_enabled === 'true') need(merged.upsell_course_id && (!cur || merged.upsell_course_id !== cur.id) && T('Courses').get(merged.upsell_course_id), 'Escolha o curso da oferta pós-compra (diferente deste).');
+      if (merged.upsell_enabled === true || merged.upsell_enabled === 'true') need(merged.upsell_course_id && (!cur || merged.upsell_course_id !== cur.id) && T('Courses').get(merged.upsell_course_id), 'Escolha o produto da oferta pós-compra (diferente deste).');
       // primeira vez publicado: marca a estreia (avisa quem pediu "Avise-me")
       if (patch.status === 'published' && (!cur || cur.status !== 'published') && !(cur && cur.released_at)) patch.released_at = now();
       var saved;
@@ -2064,7 +2356,7 @@ var BrasaLogic = (function () {
 
     A.adminCourseDelete = function (req) {
       auth(req, 'admin');
-      var c = T('Courses').get(trim(req.id)); need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      var c = T('Courses').get(trim(req.id)); need(c, 'Produto não encontrado.', 'NOT_FOUND');
       T('Courses').update(c.id, { status: 'archived', featured: false });
       return { archived: true };
     };
@@ -2072,7 +2364,7 @@ var BrasaLogic = (function () {
     A.adminSeasonSave = function (req) {
       auth(req, 'admin');
       var s = req.season || {}, c = T('Courses').get(trim(s.course_id));
-      need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      need(c, 'Produto não encontrado.', 'NOT_FOUND');
       need(trim(s.title), 'Dê um nome à temporada.');
       var patch = { course_id: c.id, title: trim(s.title).slice(0, 120), description: String(s.description || '').slice(0, 2000), release_mode: { now: 1, days: 1, date: 1 }[s.release_mode] ? s.release_mode : 'now', release_days: clamp(s.release_days || 0, 0, 3650), release_at: Number(s.release_at) || 0 };
       var saved;
@@ -2129,7 +2421,7 @@ var BrasaLogic = (function () {
     A.adminLPGenerate = function (req) {
       auth(req, 'admin');
       var I = idx(), c = I.byId[trim(req.course_id)];
-      need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      need(c, 'Produto não encontrado.', 'NOT_FOUND');
       var tpl = lpTemplate(c, I), cur = J(c.lp, null), section = trim(req.section), lp, source = 'ai', warning = '';
       need(!section || LP_SECTIONS.indexOf(section) > -1, 'Seção desconhecida.');
       try {
@@ -2155,7 +2447,7 @@ var BrasaLogic = (function () {
 
     A.adminLPSave = function (req) {
       auth(req, 'admin');
-      var c = T('Courses').get(trim(req.course_id)); need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      var c = T('Courses').get(trim(req.course_id)); need(c, 'Produto não encontrado.', 'NOT_FOUND');
       var lp = J(req.lp, null);
       need(lp && typeof lp === 'object' && lp.hero, 'Conteúdo da página inválido.');
       lp.meta = Object.assign({}, lp.meta || {}, { edited_at: now() });
@@ -2165,15 +2457,15 @@ var BrasaLogic = (function () {
 
     A.adminLPReset = function (req) {
       auth(req, 'admin');
-      var c = T('Courses').get(trim(req.course_id)); need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      var c = T('Courses').get(trim(req.course_id)); need(c, 'Produto não encontrado.', 'NOT_FOUND');
       T('Courses').update(c.id, { lp: '', lp_status: '', lp_updated_at: now() });
       return { lp: lpTemplate(T('Courses').get(c.id), idx()) };
     };
 
     A.adminLPPublish = function (req) {
       auth(req, 'admin');
-      var I = idx(), c = I.byId[trim(req.course_id)]; need(c, 'Curso não encontrado.', 'NOT_FOUND');
-      need(c.status === 'published' || c.status === 'coming_soon', 'Publique o curso antes de gerar a página estática.');
+      var I = idx(), c = I.byId[trim(req.course_id)]; need(c, 'Produto não encontrado.', 'NOT_FOUND');
+      need(c.status === 'published' || c.status === 'coming_soon', 'Publique o produto antes de gerar a página estática.');
       need(cfg().github_repo && env.secret('GITHUB_TOKEN'), 'Configure o repositório e o token do GitHub em Configurações.');
       var html = staticLP(landingFor(c, ''));
       var url;
@@ -2187,7 +2479,7 @@ var BrasaLogic = (function () {
     A.adminAdsGenerate = function (req) {
       auth(req, 'admin');
       var I = idx(), c = I.byId[trim(req.course_id)];
-      need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      need(c, 'Produto não encontrado.', 'NOT_FOUND');
       var base = adsTemplate(c, I), ads = base, source = 'template', warning = '';
       try {
         var got = aiAds(c, I, base, req.instructions), used = 0;
@@ -2215,7 +2507,7 @@ var BrasaLogic = (function () {
 
     A.adminAdsSave = function (req) {
       auth(req, 'admin');
-      var c = T('Courses').get(trim(req.course_id)); need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      var c = T('Courses').get(trim(req.course_id)); need(c, 'Produto não encontrado.', 'NOT_FOUND');
       var items = J(req.items, null);
       need(Array.isArray(items) && items.length && items.length <= 12, 'Lista de anúncios inválida.');
       var cur = J(c.ads, {}) || {};
@@ -2226,7 +2518,7 @@ var BrasaLogic = (function () {
 
     A.adminAdsReset = function (req) {
       auth(req, 'admin');
-      var I = idx(), c = I.byId[trim(req.course_id)]; need(c, 'Curso não encontrado.', 'NOT_FOUND');
+      var I = idx(), c = I.byId[trim(req.course_id)]; need(c, 'Produto não encontrado.', 'NOT_FOUND');
       var pack = { items: adsTemplate(c, I), meta: { source: 'template', generated_at: now() } };
       T('Courses').update(c.id, { ads: JSON.stringify(pack), ads_updated_at: now() });
       return { ads: pack };
@@ -2280,21 +2572,40 @@ var BrasaLogic = (function () {
             utm_content: o.utm_content, src: o.src, mp_payment_id: o.mp_payment_id, recovery_sent: o.recovery_sent,
             bump_type: o.bump_type, bump_title: o.bump_title, bump_amount: o.bump_amount, parent_order_id: o.parent_order_id, offer_id: o.offer_id,
             seller_id: o.seller_id, seller_name: pm[o.seller_id] ? pm[o.seller_id].name : '', seller_commission: o.seller_commission, banner_id: o.banner_id, card_brand: o.card_brand,
+            provider: o.amount > 0 ? o.provider || 'mercadopago' : '', pay_url: o.status === 'pending' && o.pay_expires > now() ? o.pay_url : '', receipt_url: o.receipt_url || '', sub_id: o.sub_id || '',
             status_message: o.method === 'card' && o.status === 'rejected' ? cardMessage(o.status_detail) : ''
           };
         })
       };
     };
 
+    /** Devolve o dinheiro. A InfinitePay não tem estorno por aqui: a pessoa devolve no app ou na Conta Web e marca (manual). */
+    function refundMoney(o, manual) {
+      if (!(o.amount > 0)) return;
+      if (o.provider === 'infinitepay') {
+        need(manual === true, 'A InfinitePay não deixa devolver o dinheiro por aqui. Faça o estorno no app ou na Conta Web da InfinitePay' + (o.mp_payment_id ? ' (transação ' + o.mp_payment_id + ')' : '') + ' e depois marque o pedido como reembolsado.', 'REFUND_MANUAL');
+        return;
+      }
+      if (!o.mp_payment_id) return;
+      try { env.pay.refund(o.mp_payment_id); }
+      catch (e) { throw err('O Mercado Pago recusou o reembolso: ' + String(e.message).slice(0, 160), 'PAYMENT'); }
+    }
     A.adminRefund = function (req) {
       auth(req, 'admin');
       var o = T('Orders').get(trim(req.order_id)); need(o, 'Pedido não encontrado.', 'NOT_FOUND');
       need(o.status === 'approved', 'Só é possível reembolsar pedidos aprovados.');
-      if (o.amount > 0 && o.mp_payment_id) {
-        try { env.pay.refund(o.mp_payment_id); }
-        catch (e) { throw err('O Mercado Pago recusou o reembolso: ' + String(e.message).slice(0, 160), 'PAYMENT'); }
-      }
+      refundMoney(o, req.manual === true);
       return { order: reverseOrder(o, 'refunded', { status_detail: 'reembolso pelo painel' }) };
+    };
+    /** "Achei esse pagamento na InfinitePay": o ADM viu o dinheiro na conta, mas o aviso não chegou. */
+    A.adminConfirmPayment = function (req) {
+      var me = auth(req, 'admin'), o = T('Orders').get(trim(req.order_id));
+      need(o, 'Pedido não encontrado.', 'NOT_FOUND');
+      need(o.provider === 'infinitepay' && (o.status === 'pending' || o.status === 'expired'), 'Só dá para confirmar pedidos da InfinitePay que ainda não foram pagos.');
+      var pix = req.method !== 'card';
+      env.log('info', 'pagamento', 'Pagamento confirmado pelo painel', { order: o.id, por: me.email, valor: o.amount });
+      return { order: approveOrder(o, { id: '', status_detail: 'confirmado no painel', payment_method_id: pix ? 'pix' : 'card', payment_type_id: pix ? 'bank_transfer' : 'credit_card', installments: 1,
+        fee_details: [{ amount: pix ? 0 : round2(o.amount * (Number(cfg().ip_card_fee) || 0) / 100) }] }) };
     };
 
     A.adminStudents = function (req) {
@@ -2317,8 +2628,8 @@ var BrasaLogic = (function () {
           var mine = ens.filter(function (e) { return e.user_id === u.id; }), rows = progAll.filter(function (p) { return p.user_id === u.id; }), cur = null;
           var courses = mine.map(function (e) {
             var c = I.byId[e.course_id], pr = c ? courseProgress(c, I, rows) : { pct: 0, last_at: 0, next_label: '', next_title: '' };
-            if (c && activeEnrollment(e) && pr.pct < 100 && (!cur || pr.last_at > cur.last_at)) cur = { course_title: c.title, label: pr.next_label, lesson_title: pr.next_title, pct: pr.pct, last_at: pr.last_at };
-            return { enrollment_id: e.id, course_id: e.course_id, title: c ? c.title : '(curso removido)', status: activeEnrollment(e) ? 'active' : (e.status === 'active' ? 'expired' : e.status), source: e.source, created_at: e.created_at, expires_at: e.expires_at, pct: pr.pct };
+            if (c && !KIND_WORD[c.kind] && activeEnrollment(e) && pr.pct < 100 && (!cur || pr.last_at > cur.last_at)) cur = { course_title: c.title, label: pr.next_label, lesson_title: pr.next_title, pct: pr.pct, last_at: pr.last_at };
+            return { enrollment_id: e.id, course_id: e.course_id, kind: c ? c.kind || '' : '', title: c ? c.title : '(produto removido)', status: activeEnrollment(e) ? 'active' : (e.status === 'active' ? 'expired' : e.status), source: e.source, created_at: e.created_at, expires_at: e.expires_at, pct: pr.pct };
           });
           var lc = lastContact[u.id], lcd = lc ? (J(lc.data, {}) || {}) : null;
           return {
@@ -2337,7 +2648,7 @@ var BrasaLogic = (function () {
       auth(req, 'admin');
       var email = normEmail(req.email), c = T('Courses').get(trim(req.course_id));
       need(validEmail(email), 'Informe um e-mail válido.');
-      need(c, 'Escolha o curso.', 'NOT_FOUND');
+      need(c, 'Escolha o produto.', 'NOT_FOUND');
       var r = ensureUser({ email: email, name: trim(req.name) || email.split('@')[0], phone: digits(req.phone) });
       var en = grant(r.user, c, 'manual', '', Number(req.days) || 0);
       if (req.notify !== false) sendWelcome(T('Users').get(r.user.id), c, null);
@@ -2429,7 +2740,7 @@ var BrasaLogic = (function () {
     A.adminCoupons = function (req) {
       auth(req, 'admin');
       var I = idx();
-      return { coupons: T('Coupons').all().sort(function (a, b) { return b.created_at - a.created_at; }).map(function (q) { var c = I.byId[q.course_id]; return Object.assign({ course_title: c ? c.title : 'Todos os cursos' }, q); }) };
+      return { coupons: T('Coupons').all().sort(function (a, b) { return b.created_at - a.created_at; }).map(function (q) { var c = I.byId[q.course_id]; return Object.assign({ course_title: c ? c.title : 'Todos os produtos' }, q); }) };
     };
     A.adminCouponSave = function (req) {
       auth(req, 'admin');
@@ -2485,7 +2796,7 @@ var BrasaLogic = (function () {
     A.adminSettings = function (req) {
       auth(req, 'admin');
       var sec = {}; SECRET_KEYS.forEach(function (k) { sec[k] = !!env.secret(k); });
-      return { config: cfg(), secrets: sec, urls: { api: apiUrl(), webhook: webhookUrl(), site: siteUrl() }, demo: !!env.isDemo, defaults: DEFAULT_CONFIG };
+      return { config: cfg(), secrets: sec, urls: { api: apiUrl(), webhook: webhookUrl(), webhook_ip: webhookUrl('ip'), site: siteUrl() }, pay: { provider: payProvider(), name: payName(), ready: payReady() }, demo: !!env.isDemo, defaults: DEFAULT_CONFIG };
     };
     A.adminSettingsSave = function (req) {
       auth(req, 'admin');
@@ -2494,8 +2805,13 @@ var BrasaLogic = (function () {
       if (patch.site_url) patch.site_url = String(patch.site_url).trim().replace(/\/?$/, '/');
       if (patch.pixel_id !== undefined) patch.pixel_id = digits(patch.pixel_id);
       if (patch.meta_ad_account !== undefined) patch.meta_ad_account = digits(patch.meta_ad_account);
+      if (patch.pay_provider !== undefined) patch.pay_provider = patch.pay_provider === 'mercadopago' ? 'mercadopago' : 'infinitepay';
+      if (patch.ip_handle !== undefined) patch.ip_handle = String(patch.ip_handle).trim().replace(/^[$@]+/, '').slice(0, 60);
+      if (patch.ip_card_fee !== undefined) patch.ip_card_fee = clamp(Number(patch.ip_card_fee) || 0, 0, 30);
+      if (patch.ip_link_hours !== undefined) patch.ip_link_hours = clamp(Number(patch.ip_link_hours) || 24, 1, 720);
+      var s = req.secrets || {}, ipKey = trim(s.INFINITEPAY_API_KEY);
+      need(!ipKey || ipKey === '__clear__' || /^inchk_[\w-]{8,}$/.test(ipKey), 'A chave da InfinitePay começa com inchk_. Copie de novo nas Configurações do Checkout, na InfinitePay.');
       if (Object.keys(patch).length) env.setConfig(patch);
-      var s = req.secrets || {};
       SECRET_KEYS.forEach(function (k) { if (s[k] !== undefined && s[k] !== null && String(s[k]).trim() !== '') env.setSecret(k, String(s[k]).trim()); if (s[k] === '__clear__') env.setSecret(k, ''); });
       cfgCache = null;
       if (env.cache) safe(function () { env.cache.put('catver', String(now()), 21600); });
@@ -2505,6 +2821,7 @@ var BrasaLogic = (function () {
       var me = auth(req, 'admin'), what = trim(req.what);
       try {
         if (what === 'mp') return { ok: true, info: env.pay.ping() };
+        if (what === 'ip') return { ok: true, info: env.pay.linkPing() };
         if (what === 'ai') { var t = env.ai('Responda apenas com a palavra OK.', 'Teste de conexão.', 20); return { ok: /ok/i.test(t), info: 'Modelo ' + cfg().ai_model + ' respondeu: ' + String(t).slice(0, 40) }; }
         if (what === 'email') { env.mail(me.email, 'Teste de e-mail · ' + cfg().brand_name, mailLayout('Funcionou.', '<p>Os e-mails da plataforma estão saindo normalmente.</p>')); return { ok: true, info: 'Enviado para ' + me.email }; }
         if (what === 'github') { var url = env.github('c/.teste.txt', 'ok ' + new Date(now()).toISOString(), 'Teste de conexão'); return { ok: true, info: url || 'Repositório acessível.' }; }
@@ -2574,7 +2891,7 @@ var BrasaLogic = (function () {
       if (!code) return { error: 'Condição especial não encontrada.' };
       var of = T('Offers').find(function (x) { return x.code === code; });
       if (!of) return { error: 'Condição especial não encontrada. Confira o link.' };
-      if (course && of.course_id !== course.id) return { error: 'Esta condição especial é de outro curso.' };
+      if (course && of.course_id !== course.id) return { error: 'Esta condição especial é de outro produto.' };
       if (of.order_id && of.max_uses && of.uses >= of.max_uses) return { error: 'Esta condição especial já foi usada.' };
       if (of.expires_at && of.expires_at <= now()) return { error: 'Esta condição especial expirou. Fale com quem te enviou o link.' };
       return { offer: of };
@@ -2640,7 +2957,7 @@ var BrasaLogic = (function () {
     }
     function linkAccess(u) {
       var site = siteUrl();
-      var home = areaUrl(homeArea(u));
+      var home = areaUrl(entryArea(homeArea(u)));
       if (!u.pass_hash) {
         if (!u.first_token) u = T('Users').update(u.id, { first_token: rand(32) });
         return home + '?primeiro=' + u.first_token;
@@ -2679,15 +2996,22 @@ var BrasaLogic = (function () {
       v.link_acesso = linkAccess(u);
       v.instrucao_senha = u.pass_hash ? 'Se esqueceu a senha, toque em "Esqueci minha senha" na tela de entrada.' : 'No primeiro acesso você cria a sua senha.';
       var owned = Object.keys(ens).map(function (id) { return I.byId[id]; }).filter(Boolean);
-      v.cursos = owned.map(function (c) { return c.title; }).join(', ') || 'os cursos';
-      var best = null;
-      owned.forEach(function (c) { var p = courseProgress(c, I, rows); if (p.pct < 100 && (!best || p.last_at > best.p.last_at)) best = { c: c, p: p }; });
-      if (!best && owned.length) best = { c: owned[0], p: courseProgress(owned[0], I, rows) };
+      v.cursos = owned.map(function (c) { return c.title; }).join(', ') || 'sua conta BRASA';
+      // progresso só existe em curso; quem só tem jogo ou sistema recebe a frase do produto dele
+      var best = null, courses = owned.filter(function (c) { return areaOfCourse(c) === 'cursos'; });
+      courses.forEach(function (c) { var p = courseProgress(c, I, rows); if (p.pct < 100 && (!best || p.last_at > best.p.last_at)) best = { c: c, p: p }; });
+      if (!best && courses.length) best = { c: courses[0], p: courseProgress(courses[0], I, rows) };
       if (best) {
         var nl = I.lessonById[best.p.next_lesson_id];
         v.curso_atual = best.c.title; v.episodio_atual = nl ? nl.label + ' · ' + nl.title : 'o primeiro episódio';
-        v.progresso = best.p.pct + '%'; v.link_curso_atual = areaUrl('cursos') + '#/curso/' + best.c.slug;
-      } else { v.curso_atual = ''; v.episodio_atual = ''; v.progresso = '0%'; v.link_curso_atual = v.link_app; }
+        v.progresso = best.p.pct + '%'; v.link_curso_atual = productUrl(best.c, true);
+        v.onde_parou = best.p.pct >= 100 ? 'Você já concluiu ' + best.c.title + ', e ele continua na sua estante para rever quando quiser.'
+          : 'Você parou em ' + v.episodio_atual + ', de ' + best.c.title + ' (' + v.progresso + ' concluído). Que tal 10 minutos hoje?';
+      } else {
+        var one = owned[0];
+        v.curso_atual = ''; v.episodio_atual = ''; v.progresso = '0%'; v.link_curso_atual = one ? productUrl(one, true) : v.link_app;
+        v.onde_parou = one ? one.title + ' continua ' + wordsOf(one).kept + ', pronto para você ' + wordsOf(one).use + '.' : 'Sua conta continua aqui, do jeito que você deixou.';
+      }
       var away = u.last_seen ? Math.max(0, Math.floor((now() - u.last_seen) / DAY)) : 0;
       v.dias_sem_acessar = String(away); v.ultimo_acesso = u.last_seen ? fmtDate(u.last_seen) : 'ainda não acessou';
       return v;
@@ -2713,7 +3037,7 @@ var BrasaLogic = (function () {
       var rk = affRanking(mk), pos = 0; rk.forEach(function (r, i) { if (r.id === u.id) pos = i + 1; });
       v.ranking_posicao = pos ? pos + 'º lugar' : 'fora do ranking';
       var affs = T('Affiliations').where(function (a) { return a.user_id === u.id && a.status === 'approved'; }).map(function (a) { return I.byId[a.course_id]; }).filter(Boolean);
-      v.cursos_afiliados = affs.map(function (c) { return c.title; }).join(', ') || 'nenhum curso ainda';
+      v.cursos_afiliados = affs.map(function (c) { return c.title; }).join(', ') || 'nenhum produto ainda';
       v.link_principal = affs[0] ? siteUrl() + 'lp.html?c=' + encodeURIComponent(affs[0].slug) + '&ref=' + encodeURIComponent(u.aff_code) : v.link_painel;
       return v;
     }
@@ -2721,9 +3045,9 @@ var BrasaLogic = (function () {
       var v = baseVars(), u = findUserByEmail(o.email);
       v.nome = o.name; v.primeiro_nome = firstName(o.name); v.email = o.email; v.telefone = o.phone;
       v.curso = o.course_title; v.valor = money(o.amount);
-      v.metodo = o.method === 'pix' ? 'Pix' : o.method === 'card' ? 'cartão' : o.method === 'free' ? 'acesso grátis' : o.method;
+      v.metodo = METHOD_LABEL[o.method] || o.method;
       v.link_recuperacao = recoveryLink(o);
-      v.link_acesso = u ? linkAccess(u) : areaUrl('cursos');
+      v.link_acesso = u ? linkAccess(u) : areaUrl(entryArea(areaOfCourse(idx().byId[o.course_id] || {})));
       return v;
     }
     function ctxLead(l, seller) {
@@ -2739,7 +3063,7 @@ var BrasaLogic = (function () {
       v.valor_oferta = of ? money(of.price) : v.valor;
       v.link_oferta = of && oc ? offerLink(of, oc) : v.link_checkout;
       v.validade = of ? fmtDateTime(of.expires_at) : '';
-      v.curso_concluido = ''; v.episodio_atual = ''; v.curso_atual = ''; v.dias_sem_acessar = ''; v.link_acesso = areaUrl('cursos');
+      v.curso_concluido = ''; v.episodio_atual = ''; v.curso_atual = ''; v.dias_sem_acessar = ''; v.link_acesso = areaUrl(entryArea(areaOfCourse(c || {})));
       var u = l.user_id ? T('Users').get(l.user_id) : (l.email ? findUserByEmail(l.email) : null);
       if (u) {
         var sv = ctxStudent(u);
@@ -2815,7 +3139,7 @@ var BrasaLogic = (function () {
         var u1 = I.byId[c.upsell_course_id];
         if (u1 && u1.status === 'published' && !ens[u1.id]) return u1;
       }
-      var list = I.courses.filter(function (x) { return x.status === 'published' && x.price > 0 && !ens[x.id] && x.id !== c.id; }).sort(byOrder);
+      var list = I.courses.filter(function (x) { return x.status === 'published' && x.price > 0 && !ens[x.id] && x.id !== c.id && areaOfCourse(x) === areaOfCourse(c); }).sort(byOrder);
       return list.filter(function (x) { return x.category && x.category === c.category; })[0] || list[0] || null;
     }
     function leadPub(l, I, pm) {
@@ -2837,15 +3161,19 @@ var BrasaLogic = (function () {
        usando a chave CRM_BRIDGE_KEY. */
     var CRM_EVENT = { abandoned: 'carrinho_abandonado', pix_expired: 'pix_expirado', upsell: 'curso_concluido', inactive: 'aluno_parado', waitlist: 'lista_espera' };
     function crmOn() { return !!(env.crm && env.secret('CRM_WEBHOOK_URL')); }
-    function crmCourse(c) { return c ? { produto: c.title, curso_slug: c.slug, curso_preco: c.price, link_curso: siteUrl() + 'lp.html?c=' + encodeURIComponent(c.slug), link_checkout: siteUrl() + 'checkout.html?c=' + encodeURIComponent(c.slug) } : {}; }
+    function crmCourse(c) {
+      if (!c) return {};
+      var sub = c.billing === 'subscription', q = encodeURIComponent(c.slug);
+      return { produto: c.title, curso_slug: c.slug, curso_preco: c.price, tipo_produto: KIND_WORD[c.kind] || 'curso', link_curso: sub ? productUrl(c) : siteUrl() + 'lp.html?c=' + q, link_checkout: sub ? productUrl(c) : siteUrl() + 'checkout.html?c=' + q };
+    }
     function crmOrder(o, c) {
       var s = o.seller_id ? T('Users').get(o.seller_id) : null, of = o.offer_id ? T('Offers').get(o.offer_id) : null;
       return Object.assign(crmCourse(c), {
-        nome: o.name, email: o.email, telefone: o.phone, documento: digits(o.doc), valor: o.amount, pedido_id: o.id, metodo: o.method, parcelas: o.installments || 1,
+        nome: o.name, email: o.email, telefone: o.phone, documento: digits(o.doc), valor: o.amount, pedido_id: o.id, metodo: o.method === 'link' ? '' : o.method, parcelas: o.installments || 1,
         vendedor_email: s ? s.email : '', oferta: of ? of.code : '', afiliado: o.aff_code || '', cupom: o.coupon || '',
         utm_source: o.utm_source || '', utm_campaign: o.utm_campaign || '', utm_content: o.utm_content || '',
         bump: o.bump_title || '', pos_compra: !!o.parent_order_id,
-        tipo_produto: c && c.kind === 'system' ? 'sistema' : 'curso', suporte_ate: o.support_until ? new Date(o.support_until).toISOString().slice(0, 10) : ''
+        suporte_ate: o.support_until ? new Date(o.support_until).toISOString().slice(0, 10) : ''
       });
     }
     var crmQueued = false;
@@ -2901,26 +3229,28 @@ var BrasaLogic = (function () {
     // conhecimento para as vendedoras IA do CRM: tudo o que dá para falar de cada curso, sem inventar
     A.bridgeKnowledge = function (req) {
       bridgeAuth(req);
-      var I = idx(), conf = cfg(), rate = Number(conf.installment_rate) || 0;
+      var I = idx(), conf = cfg(), rate = Number(conf.installment_rate) || 0, ip = payProvider() === 'infinitepay';
       function parcela(price, n) { if (!(price > 0) || n < 2) return 0; return round2(rate ? price * rate / (1 - Math.pow(1 + rate, -n)) : price / n); }
       return {
-        brand: conf.brand_name, tagline: conf.brand_tagline, site: siteUrl(),
+        payment: ip ? 'Pix ou cartão, na página segura da InfinitePay. O valor de cada parcela aparece lá, antes de pagar.' : 'Pix ou cartão, pelo Mercado Pago.',
+        brand: conf.brand_name, tagline: BRAND_ALL, site: siteUrl(),
         support_whatsapp: conf.support_whatsapp || '', support_email: conf.support_email || '',
         courses: I.courses.filter(function (c) { return c.status === 'published' || c.status === 'coming_soon'; }).sort(byOrder).map(function (c) {
-          var st = statsOf(c, I), n = c.max_installments || conf.max_installments, lp = J(c.lp, null) || {};
+          var st = statsOf(c, I), n = instMax(c), lp = J(c.lp, null) || {}, w = wordsOf(c), sub = c.billing === 'subscription', free = !sub && !(c.price > 0), tpl = lpTemplate(c, I);
           return {
-            slug: c.slug, title: c.title, subtitle: c.subtitle, category: c.category, level: c.level,
+            type: w.noun, slug: c.slug, title: c.title, subtitle: c.subtitle, category: c.category, level: c.level,
             status: c.status === 'published' ? 'à venda' : 'em breve (lista de espera)',
-            price: c.price, anchor_price: c.anchor_price, installments: c.price > 0 && n > 1 ? n + 'x de ' + money(parcela(c.price, n)) : '',
-            guarantee_days: c.price > 0 ? (c.guarantee_days || 7) : 0, access: c.access_days ? c.access_days + ' dias' : 'vitalício',
+            price: c.price, anchor_price: c.anchor_price, installments: c.price > 0 && n > 1 ? (ip ? 'até ' + n + 'x no cartão' : n + 'x de ' + money(parcela(c.price, n))) : '',
+            price_note: sub ? 'por assinatura, com ' + (Number(c.trial_days) || 14) + ' dias de teste grátis sem cartão: ' + plansOf(c).map(function (p) { return p.name + ' ' + money(p.monthly) + ' por mês ou ' + money(p.yearly) + ' por ano'; }).join('; ') : free ? 'grátis' : '',
+            guarantee_days: c.price > 0 ? (c.guarantee_days || 7) : 0, access: sub ? 'enquanto a assinatura estiver em dia' : c.access_days ? c.access_days + ' dias' : 'vitalício',
             short_desc: c.short_desc, promise: c.promise, audience: lines(c.audience), pains: lines(c.pains), benefits: lines(c.benefits),
             bonuses: parseBonuses(c.bonuses).map(function (b) { return b.title + (b.value ? ' (vale ' + money(b.value) + ')' : ''); }),
             seasons: (I.seasonsOf[c.id] || []).map(function (s) { return s.title + ': ' + pl((I.lessonsOf[s.id] || []).length, 'aula', 'aulas'); }),
-            totals: pl(st.seasons, 'temporada', 'temporadas') + ', ' + pl(st.lessons, 'aula', 'aulas') + ', cerca de ' + Math.max(1, Math.round(st.minutes / 60)) + 'h',
-            faq: (lp.faq && lp.faq.length ? lp.faq : J(c.faq, [])).slice(0, 8),
+            totals: !st.lessons ? '' : (KIND_WORD[c.kind] ? '' : pl(st.seasons, 'temporada', 'temporadas') + ', ') + pl(st.lessons, 'aula', 'aulas') + (KIND_WORD[c.kind] ? ' de configuração e uso' : ', cerca de ' + Math.max(1, Math.round(st.minutes / 60)) + 'h'),
+            faq: (lp.faq && lp.faq.length ? lp.faq : J(c.faq, []).length ? J(c.faq, []) : tpl.faq).slice(0, 8),
             testimonials: J(c.testimonials, []).filter(function (t) { return t && t.text; }).slice(0, 3).map(function (t) { return (t.name ? t.name + ': ' : '') + t.text; }),
-            link_page: siteUrl() + 'lp.html?c=' + encodeURIComponent(c.slug), link_checkout: c.status === 'published' && c.price > 0 ? siteUrl() + 'checkout.html?c=' + encodeURIComponent(c.slug) : '',
-            link_app: areaUrl('cursos') + '#/curso/' + encodeURIComponent(c.slug)
+            link_page: sub ? productUrl(c) : siteUrl() + 'lp.html?c=' + encodeURIComponent(c.slug), link_checkout: c.status === 'published' && c.price > 0 ? siteUrl() + 'checkout.html?c=' + encodeURIComponent(c.slug) : '',
+            link_app: productUrl(c)
           };
         })
       };
@@ -2953,7 +3283,7 @@ var BrasaLogic = (function () {
           var c = I.byId[o.course_id], gd = c ? (c.guarantee_days || 7) : 7, dias = o.paid_at ? Math.floor((now() - o.paid_at) / DAY) : null;
           return { id: o.id, course: o.course_title || (c && c.title) || '', amount: o.amount, status: o.status, method: o.method, date: dt(o.created_at), paid: dt(o.paid_at),
             in_guarantee: o.status === 'approved' && dias !== null && dias <= gd, days_since_payment: dias, guarantee_days: gd,
-            product_type: c && c.kind === 'system' ? 'sistema' : 'curso', support_until: o.support_until ? dt(o.support_until) : '', support_active: !!(o.status === 'approved' && o.support_until && o.support_until > now()) };
+            product_type: c && KIND_WORD[c.kind] || 'curso', provider: o.amount > 0 ? payName(o.provider || 'mercadopago') : '', support_until: o.support_until ? dt(o.support_until) : '', support_active: !!(o.status === 'approved' && o.support_until && o.support_until > now()) };
         })
       };
     };
@@ -2980,17 +3310,14 @@ var BrasaLogic = (function () {
       var o = T('Orders').get(trim(req.order_id)); need(o, 'Pedido não encontrado.', 'NOT_FOUND');
       need(normEmail(req.email) && o.email === normEmail(req.email), 'O pedido não é deste cliente.', 'FORBIDDEN');
       need(o.status === 'approved', 'Só é possível reembolsar pedidos aprovados (este está: ' + o.status + ').');
-      if (o.amount > 0 && o.mp_payment_id) {
-        try { env.pay.refund(o.mp_payment_id); }
-        catch (e) { throw err('O Mercado Pago recusou o reembolso: ' + String(e.message).slice(0, 160), 'PAYMENT'); }
-      }
+      refundMoney(o, req.manual === true);
       reverseOrder(o, 'refunded', { status_detail: 'reembolso aprovado no CRM' });
       return { ok: true, order_id: o.id, amount: o.amount, course: o.course_title };
     };
     // a equipe IA responde no chat da área do aluno
     A.bridgeChatReply = function (req) {
       bridgeAuth(req);
-      var u = findUserByEmail(req.email); need(u, 'Aluno não encontrado.', 'NOT_FOUND');
+      var u = findUserByEmail(req.email); need(u, 'Conta não encontrada.', 'NOT_FOUND');
       var text = trim(req.text).slice(0, 4000); need(text, 'Mensagem vazia.');
       var m = T('Messages').insert({ thread: u.id, from: 'admin', text: text, read_admin: true, read_user: false });
       var avisar = env.cache && !env.cache.get('br-cr:' + u.id);
@@ -3085,9 +3412,9 @@ var BrasaLogic = (function () {
     /* ---------- assinaturas (sistemas por mensalidade) ----------
        O produto (kind system, billing subscription) guarda os planos em "plans" (JSON):
        [{ id, name, desc, monthly, yearly }]. Cada cliente tem uma linha em Subscriptions.
-       Teste grátis sem cartão -> pagamento por Pix (pedido avulso a cada período) ou cartão
-       recorrente (assinatura do Mercado Pago). Atraso: SUB_GRACE dias de tolerância e depois
-       o acesso fica suspenso; nada é apagado. */
+       Teste grátis sem cartão -> pagamento de um período por vez. Na InfinitePay, um link com Pix e
+       cartão (eles não têm cobrança recorrente); no Mercado Pago, Pix avulso ou cartão recorrente.
+       Atraso: SUB_GRACE dias de tolerância e depois o acesso fica suspenso; nada é apagado. */
     var SUB_GRACE = 5, SUB_FOUNDERS = 50;
     function subProduct(I, slug, id) {
       var c = I.bySlug[trim(slug)] || I.byId[trim(id)];
@@ -3176,21 +3503,33 @@ var BrasaLogic = (function () {
       safe(function () { withArea('apps', function () { sendTpl('sub_trial', u.email, Object.assign(subMailVars(s, c, u), { dias: String(days), validade_link: linkLife(u) }), appLink(u, c), u.id); }); }, 'mail-sub');
       return { sub: subOut(s, c), existed: false };
     }
-    // escolhe plano e ciclo e gera o pagamento: Pix (um período) ou cartão recorrente
+    // escolhe plano e ciclo e gera o pagamento: link da InfinitePay, Pix (um período) ou cartão recorrente
     A.subPay = function (req) {
       var u = auth(req), I = idx(), c = subProduct(I, req.slug, req.id);
       need(c && c.status === 'published', 'Este sistema ainda não está disponível.', 'NOT_FOUND');
       var p = planOf(c, trim(req.plan));
       need(p, 'Escolha um plano.');
-      var cycle = req.cycle === 'yearly' ? 'yearly' : 'monthly', method = req.method === 'card' ? 'card' : 'pix';
+      var cycle = req.cycle === 'yearly' ? 'yearly' : 'monthly', method = req.method === 'card' ? 'card' : 'pix', ip = payProvider() === 'infinitepay';
+      if (!payReady()) { env.log('error', 'assinatura', 'Pagamento parado: falta a chave da ' + payName() + ' em Configurações.', { product: c.slug }); throw err('Os pagamentos estão em pausa por alguns instantes. Tente de novo mais tarde ou fale com o suporte.', 'PAYMENT'); }
       var s = subOf(u.id, c.id);
       var keep = s && s.founder && s.plan === p.id && s.cycle === cycle && s.price > 0;
       var price = keep ? s.price : (cycle === 'yearly' ? p.yearly : p.monthly);
       var patch = { plan: p.id, cycle: cycle, price: price };
       if (!s) s = T('Subscriptions').insert(Object.assign({ user_id: u.id, email: u.email, name: u.name, course_id: c.id, status: 'trial', trial_ends: now(), period_end: 0, founder: foundersLeft(c) > 0, notified: '' }, patch));
-      else s = T('Subscriptions').update(s.id, patch);
+      else if (!ip) s = T('Subscriptions').update(s.id, patch); // no link, o plano só muda quando o pagamento cai
       var desc = c.title + ' · plano ' + p.name + (cycle === 'yearly' ? ' (anual)' : ' (mensal)');
       try {
+        if (ip) {
+          // link aberto do mesmo plano serve de novo, em vez de criar outro pedido
+          var lo = T('Orders').find(function (x) { return x.sub_id === s.id && x.status === 'pending' && x.provider === 'infinitepay' && x.sub_plan === p.id && x.sub_cycle === cycle && x.amount === price && x.pay_url && x.pay_expires > now() + 30 * 60000; });
+          var url = lo ? lo.pay_url : '';
+          if (!lo) {
+            lo = T('Orders').insert({ status: 'pending', data_br: fmtDateTime(now()), course_id: c.id, course_title: c.title, user_id: u.id, name: u.name, email: u.email, phone: u.phone,
+              price: price, discount: 0, amount: price, method: 'link', provider: 'infinitepay', installments: 1, src: 'sub', sub_id: s.id, sub_plan: p.id, sub_cycle: cycle });
+            try { url = payLink(lo, desc); } catch (e2) { T('Orders').update(lo.id, { status: 'failed', status_detail: String(e2.message || e2).slice(0, 180) }); throw e2; }
+          }
+          return { method: 'link', order_id: lo.id, amount: price, url: url, sub: subOut(s, c) };
+        }
         if (method === 'card') {
           if (s.mp_preapproval_id) safe(function () { env.pay.preapprovalCancel(s.mp_preapproval_id); }, 'sub-card');
           var pa = env.pay.preapproval({ sub_id: s.id, reason: desc, amount: price, months: cycle === 'yearly' ? 12 : 1, email: u.email,
@@ -3200,7 +3539,7 @@ var BrasaLogic = (function () {
         }
         var conf = cfg(), expAt = now() + Math.max(30, conf.pix_expiration_min) * 60000;
         var o = T('Orders').insert({ status: 'pending', data_br: fmtDateTime(now()), course_id: c.id, course_title: c.title, user_id: u.id, name: u.name, email: u.email, phone: u.phone,
-          price: price, discount: 0, amount: price, method: 'pix', installments: 1, src: 'sub', sub_id: s.id });
+          price: price, discount: 0, amount: price, method: 'pix', provider: 'mercadopago', installments: 1, src: 'sub', sub_id: s.id, sub_plan: p.id, sub_cycle: cycle });
         var px = env.pay.pix({ amount: price, description: desc, email: u.email, name: u.name, doc: '', order_id: o.id, notification_url: webhookUrl(), expires_at: expAt });
         T('Orders').update(o.id, { mp_payment_id: String(px.id), status_detail: px.status_detail || 'pending_waiting_transfer' });
         return { method: 'pix', order_id: o.id, amount: price, pix: { qr_code: px.qr_code, qr_base64: px.qr_base64, ticket_url: px.ticket_url, expires_at: expAt }, sub: subOut(s, c) };
@@ -3227,9 +3566,12 @@ var BrasaLogic = (function () {
     function approveSubOrder(cur, p) {
       var fee = 0; (p.fee_details || []).forEach(function (f) { fee += Number(f.amount) || 0; });
       var upd = T('Orders').update(cur.id, { status: 'approved', paid_at: now(), mp_payment_id: p.id ? String(p.id) : cur.mp_payment_id, status_detail: p.status_detail || 'accredited',
-        method: methodOf(p, cur.method), fee: round2(fee), net: round2(cur.amount - fee) });
+        method: methodOf(p, cur.method), installments: p.installments || 1, fee: round2(fee), net: round2(cur.amount - fee) });
       var s = T('Subscriptions').get(cur.sub_id), c = idx().byId[cur.course_id];
       if (!s || !c) return upd;
+      // vale o plano e o período que foram pagos, não o último que a pessoa clicou
+      if (cur.sub_cycle) s = T('Subscriptions').update(s.id, { plan: cur.sub_plan || s.plan, cycle: cur.sub_cycle, price: cur.amount });
+      if (cur.provider === 'infinitepay' && s.mp_preapproval_id) { safe(function () { env.pay.preapprovalCancel(s.mp_preapproval_id); }, 'sub-card'); s = T('Subscriptions').update(s.id, { mp_preapproval_id: '' }); }
       s = subPaid(s, cur.amount);
       if (s.method !== methodOf(p, cur.method) && !s.mp_preapproval_id) s = T('Subscriptions').update(s.id, { method: methodOf(p, cur.method) });
       subNotify(s, 'sub_paid', 'paid:' + s.period_end, c, appLink);
@@ -3246,7 +3588,7 @@ var BrasaLogic = (function () {
       if (o && o.status === 'approved') return { ok: true, status: 'approved' };
       var c = idx().byId[s.course_id];
       if (!o) o = T('Orders').insert({ status: 'pending', data_br: fmtDateTime(now()), course_id: s.course_id, course_title: c ? c.title : '', user_id: s.user_id, name: s.name, email: s.email,
-        price: round2(p.transaction_amount), discount: 0, amount: round2(p.transaction_amount), method: 'card', installments: 1, src: 'sub', sub_id: s.id, mp_payment_id: String(p.id) });
+        price: round2(p.transaction_amount), discount: 0, amount: round2(p.transaction_amount), method: 'card', provider: 'mercadopago', installments: 1, src: 'sub', sub_id: s.id, mp_payment_id: String(p.id) });
       var st = mapStatus(p.status);
       if (st === 'approved') return { ok: true, status: (env.lock(function () { memo = {}; return approveSubOrder(T('Orders').get(o.id), p); }) || {}).status };
       T('Orders').update(o.id, { status: st, status_detail: p.status_detail || st });
@@ -3543,7 +3885,8 @@ var BrasaLogic = (function () {
     A.bridgeStatus = function (req) {
       bridgeAuth(req);
       var c = cfg();
-      return { mp: !!env.secret('MP_ACCESS_TOKEN'), mp_public_key: !!trim(c.mp_public_key), ai: !!env.secret('AI_API_KEY'), capi: !!env.secret('META_CAPI_TOKEN'), ads: !!env.secret('META_ADS_TOKEN'),
+      // "mp" e "mp_public_key" ficaram com o nome antigo: dizem se dá para receber, com quem estiver ligado
+      return { pay_provider: payProvider(), pay_name: payName(), pay_ready: payReady(), mp: payReady(), mp_public_key: payProvider() === 'mercadopago' ? !!trim(c.mp_public_key) : payReady(), ai: !!env.secret('AI_API_KEY'), capi: !!env.secret('META_CAPI_TOKEN'), ads: !!env.secret('META_ADS_TOKEN'),
         ads_account: !!digits(c.meta_ad_account), pixel: !!c.pixel_id, support: !!(trim(c.support_whatsapp) || trim(c.support_email)), email_from: !!trim(c.email_from), admin: siteUrl() + 'admin.html#/config',
         published: T('Courses').where(function (x) { return x.status === 'published'; }).length };
     };
@@ -3582,7 +3925,7 @@ var BrasaLogic = (function () {
     A.bridgeOffer = function (req) {
       bridgeAuth(req);
       var I = idx(), conf = cfg(), c = I.bySlug[trim(req.course)] || I.byId[trim(req.course)];
-      need(c && c.status === 'published' && c.price > 0, 'Curso não encontrado ou ainda não publicado no BRASA.');
+      need(c && c.status === 'published' && c.price > 0, 'Produto não encontrado ou ainda não publicado no BRASA.');
       var em = normEmail(req.seller_email);
       need(validEmail(em), 'O e-mail do vendedor no CRM é inválido.');
       var s = findUserByEmail(em);
@@ -3664,7 +4007,7 @@ var BrasaLogic = (function () {
       }
       // 1. carrinhos abandonados e Pix não pagos
       orders.forEach(function (o) {
-        if (!(o.amount > 0) || o.parent_order_id || t - o.created_at > 15 * DAY) return;
+        if (!(o.amount > 0) || o.parent_order_id || o.sub_id || t - o.created_at > 15 * DAY) return;
         var stale = (o.status === 'pending' && t - o.created_at > conf.recovery_delay_min * 60000) || o.status === 'expired' || o.status === 'failed' || o.status === 'rejected';
         if (!stale || paid[o.email + '|' + o.course_id]) return;
         var u = findUserByEmail(o.email);
@@ -3690,19 +4033,19 @@ var BrasaLogic = (function () {
       T('Certificates').all().forEach(function (x) {
         if (t - x.created_at > 60 * DAY) return;
         var u = T('Users').get(x.user_id), c = I.byId[x.course_id];
-        if (!u || !c || u.status === 'blocked') return;
+        if (!u || !c || areaOfCourse(c) !== 'cursos' || u.status === 'blocked') return;
         var target = nextCourseFor(c, I, enrollMap(u.id));
         if (!target) return;
         upsert('upsell:' + u.id + ':' + target.id, { user_id: u.id, name: u.name, email: u.email, phone: u.phone, source: 'upsell', course_id: target.id, value: target.price, note: 'Concluiu ' + c.title });
       });
-      // 3. alunos pagantes que pararam no meio
+      // 3. alunos pagantes que pararam no meio (só cursos: jogo e sistema não têm aula para parar)
       if (conf.crm_inactive_days > 0) {
         var limit = t - conf.crm_inactive_days * DAY;
         T('Users').where(function (u) { return u.status !== 'blocked' && hasRole(u, 'student') && u.last_seen && u.last_seen < limit && t - u.last_seen < 120 * DAY; }).forEach(function (u) {
           var ens = enrollMap(u.id), paidIds = Object.keys(ens).filter(function (id) { return ens[id].source === 'purchase'; });
           if (!paidIds.length) return;
           var rows = progressRows(u.id), cur = null;
-          paidIds.forEach(function (id) { var c = I.byId[id]; if (!c) return; var p = courseProgress(c, I, rows); if (p.pct < 100 && (!cur || p.last_at > cur.p.last_at)) cur = { c: c, p: p }; });
+          paidIds.forEach(function (id) { var c = I.byId[id]; if (!c || areaOfCourse(c) !== 'cursos') return; var p = courseProgress(c, I, rows); if (p.pct < 100 && (!cur || p.last_at > cur.p.last_at)) cur = { c: c, p: p }; });
           if (!cur) return;
           upsert('inactive:' + u.id + ':' + dayKey(u.last_seen), { user_id: u.id, name: u.name, email: u.email, phone: u.phone, source: 'inactive', course_id: cur.c.id, value: 0, note: 'Parou em ' + cur.p.pct + '% de ' + cur.c.title });
         });
@@ -3714,7 +4057,7 @@ var BrasaLogic = (function () {
           if (sentLaunch >= 40 || byRef['wait:' + u.id + ':' + c.id] || owns(u.id, c.id)) return;
           upsert('wait:' + u.id + ':' + c.id, { user_id: u.id, name: u.name, email: u.email, phone: u.phone, source: 'waitlist', course_id: c.id, value: c.price, note: 'Pediu para ser avisado da estreia' });
           sentLaunch++;
-          safe(function () { sendTpl('launch', u.email, { primeiro_nome: firstName(u.name), nome: u.name, curso: c.title, valor: money(c.price) }, areaUrl(areaOfCourse(c)) + (areaOfCourse(c) === 'cursos' ? '#/curso/' : '#/jogo/') + c.slug, u.id); }, 'launch mail');
+          safe(function () { withArea(areaOfCourse(c), function () { sendTpl('launch', u.email, { primeiro_nome: firstName(u.name), nome: u.name, curso: c.title, valor: money(c.price), estreia: LAUNCH_LINE[KIND_WORD[c.kind] || 'curso'], ver_produto: wordsOf(c).page }, productUrl(c), u.id); }); }, 'launch mail');
         });
       });
       // 4. fecha o que já se resolveu sozinho
@@ -3849,9 +4192,9 @@ var BrasaLogic = (function () {
       need(trim(b.title), 'Dê um título ao banner.');
       var action = { link: 1, affiliate: 1, course: 1, checkout: 1 }[b.action] ? b.action : 'link';
       if (action === 'link') need(/^https?:\/\//.test(trim(b.url)), 'Informe o link do botão, começando com https://.');
-      if (action === 'course' || action === 'checkout') need(I.byId[trim(b.course_id)], 'Escolha o curso do banner.');
+      if (action === 'course' || action === 'checkout') need(I.byId[trim(b.course_id)], 'Escolha o produto do banner.');
       var aud = { all: 1, not_affiliate: 1, affiliate: 1, owns: 1, not_owns: 1, completed: 1 }[b.audience] ? b.audience : 'all';
-      if (aud === 'owns' || aud === 'not_owns') need(I.byId[trim(b.audience_course_id)], 'Escolha o curso que define o público.');
+      if (aud === 'owns' || aud === 'not_owns') need(I.byId[trim(b.audience_course_id)], 'Escolha o produto que define o público.');
       if (b.coupon) need(T('Coupons').find(function (q) { return q.code.toUpperCase() === trim(b.coupon).toUpperCase(); }), 'Cupom não encontrado. Crie o cupom antes em Cupons.');
       var patch = {
         active: b.active !== false, title: trim(b.title).slice(0, 120), text: String(b.text || '').slice(0, 400), cta_label: trim(b.cta_label).slice(0, 40) || 'Saiba mais',
@@ -3967,14 +4310,17 @@ var BrasaLogic = (function () {
       var conf = cfg(), t = now(), res = { checked: 0, approved: 0, recovery: 0 };
       T('Orders').where(function (o) { return (o.status === 'pending' || o.status === 'expired') && t - o.created_at < 3 * DAY; }).forEach(function (o) {
         try {
-          var o2 = o.status === 'pending' ? refreshOrder(o) : o;
+          // InfinitePay: confere de novo os avisos guardados e vence o link sozinho (não há busca pelo número do pedido)
+          var ip = o.provider === 'infinitepay', o2 = ip ? ipConfirm(o) : o.status === 'pending' ? refreshOrder(o) : o;
           res.checked++;
           if (o2.status === 'approved') { res.approved++; return; }
+          if (ip && o2.status === 'pending' && o2.pay_expires && o2.pay_expires + IP_LATE < t) o2 = T('Orders').update(o2.id, { status: 'expired', status_detail: o2.status_detail === 'valor_divergente' ? 'valor_divergente' : 'link_vencido' });
+          if (o2.sub_id) return; // assinatura tem os próprios avisos (subUpkeep)
           if (conf.recovery_emails && !o2.recovery_sent && t - o2.created_at > conf.recovery_delay_min * 60000 && (o2.status === 'pending' || o2.status === 'expired')) {
             var bought = T('Orders').find(function (x) { return x.email === o2.email && x.course_id === o2.course_id && x.status === 'approved'; });
             var c = idx().byId[o2.course_id];
             if (!bought && c && c.status === 'published' && !o2.parent_order_id) {
-              sendTpl('recovery', o2.email, { nome: o2.name, primeiro_nome: firstName(o2.name), curso: c.title, motivo: o2.method === 'pix' ? ' (o código Pix expira por segurança)' : '' }, recoveryLink(o2), o2.user_id);
+              withArea(areaOfCourse(c), function () { sendTpl('recovery', o2.email, { nome: o2.name, primeiro_nome: firstName(o2.name), curso: c.title, motivo: ip ? ' (o link de pagamento vence por segurança)' : o2.method === 'pix' ? ' (o código Pix expira por segurança)' : '' }, recoveryLink(o2), o2.user_id); });
               T('Orders').update(o2.id, { recovery_sent: true });
               res.recovery++;
             }
@@ -4059,7 +4405,7 @@ var BrasaLogic = (function () {
       return c;
     }
 
-    return { handle: handle, webhook: webhook, preapprovalHook: preapprovalHook, hourly: hourly, bootstrapAdmin: bootstrapAdmin, seedExample: seedExample, seedCatalog: seedCatalog, syncLeads: syncLeads, seedBanners: seedBanners, lpTemplate: function (c) { return lpTemplate(c, idx()); }, actions: A };
+    return { handle: handle, webhook: webhook, payNotice: payNotice, preapprovalHook: preapprovalHook, hourly: hourly, bootstrapAdmin: bootstrapAdmin, seedExample: seedExample, seedCatalog: seedCatalog, syncLeads: syncLeads, seedBanners: seedBanners, lpTemplate: function (c) { return lpTemplate(c, idx()); }, actions: A };
   }
 
   factory.SCHEMA = SCHEMA;
