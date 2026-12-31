@@ -1,0 +1,50 @@
+/* BRASA Jogos · blog na identidade dos jogos (carrega depois do blog.css) */
+.bl--jogos {
+  --ink: #17110d; --soot: #fff3dc; --umber: #f2dfb8; --umber-2: #e5cf9f; --mustard: #ffc60a; --mustard-hi: #17110d; --mustard-ink: #17110d;
+  --bone: #17110d; --dust: #3b2e25; --ash: #5c4b3c; --accent: #b32b06; --line: transparent; --line-2: transparent; --radius: 0;
+  --f-head: 'Londrina Solid', 'Arial Narrow', Impact, sans-serif; --f-body: 'Rubik', 'Segoe UI', system-ui, sans-serif;
+  --corte: polygon(14px 0, calc(100% - 9px) 3px, 100% 16px, calc(100% - 3px) calc(100% - 13px), calc(100% - 17px) 100%, 9px calc(100% - 3px), 0 calc(100% - 17px), 3px 11px);
+  --corte-p: polygon(8px 0, calc(100% - 5px) 2px, 100% 10px, calc(100% - 2px) calc(100% - 8px), calc(100% - 10px) 100%, 6px calc(100% - 2px), 0 calc(100% - 10px), 2px 7px);
+  --f-prose: var(--f-body); background: #fff3dc; color: #17110d; font-family: var(--f-body);
+}
+.bl--jogos .bl-wrap { width: min(100% - 2 * clamp(16px, 3.4vw, 48px), 1360px); }
+.bl--jogos .bl-top { background: #ffc60a; border: 0; }
+.bl--jogos .bl-top__in { min-height: 84px; }
+.bl--jogos .bl-logo img { width: 118px; height: auto; }
+.bl--jogos .bl-nav { margin-left: 0; gap: 4px; }
+.bl--jogos .bl-nav a { display: inline-flex; align-items: center; min-height: 46px; padding: 0 16px; border: 0; color: #17110d; font: 900 1.5rem/1 var(--f-head); letter-spacing: 0; text-transform: none; clip-path: var(--corte-p); }
+.bl--jogos .bl-nav a:hover { background: rgba(23, 17, 13, .12); }
+.bl--jogos .bl-nav a[aria-current] { background: #17110d; color: #ffc60a; }
+.bl--jogos .bl-kicker { font: 600 1rem/1.2 var(--f-body); letter-spacing: 0; text-transform: none; }
+.bl--jogos .bl-head > .bl-kicker { display: none; }
+.bl--jogos .bl-head { width: 100%; max-width: none; padding: clamp(32px, 5vw, 64px) max(clamp(16px, 3.4vw, 48px), (100% - 1360px) / 2); margin-bottom: 48px; background: #ffc60a; }
+.bl--jogos .bl-head h1 { font: 900 clamp(3.2rem, 8vw, 7.2rem)/.9 var(--f-head); }
+.bl--jogos .bl-post__title { font: 900 clamp(2.7rem, 6vw, 4.8rem)/.94 var(--f-head); }
+.bl--jogos .bl-card { background: none; border: 0; overflow: visible; }
+.bl--jogos .bl-card:hover { transform: none; }
+.bl--jogos .bl-grid { gap: 44px 28px; }
+.bl--jogos .bl-card__img { background: #17110d; clip-path: var(--corte); transition: transform .3s cubic-bezier(.34, 1.5, .64, 1); }
+.bl--jogos .bl-card:hover .bl-card__img { transform: rotate(-1.2deg) scale(1.02); }
+.bl--jogos .bl-card__body { padding: 16px 0 0; }
+.bl--jogos .bl-card__title { font: 900 1.8rem/1.02 var(--f-head); }
+.bl--jogos .bl-card__desc { font-size: 1rem; }
+.bl--jogos .bl-post__cover { border: 0; clip-path: var(--corte); }
+.bl--jogos .bl-prose h2 { font: 900 2.3rem/1 var(--f-head); }
+.bl--jogos .bl-prose h3 { font: 900 1.7rem/1.05 var(--f-head); }
+.bl--jogos .bl-prose blockquote { border: 0; padding: 20px 24px; background: #f2dfb8; font-style: normal; }
+.bl--jogos .bl-cta { padding: 0; background: none; border: 0; }
+.bl--jogos .bl-btn { padding: 18px 30px; background: #ff4a17; color: #17110d; border-radius: 0; clip-path: var(--corte-p); font: 900 1.8rem/1 var(--f-head); letter-spacing: 0; text-transform: none; }
+.bl--jogos .bl-btn:hover { background: #17110d; color: #fff3dc; }
+.bl--jogos .bl-tags span { border: 0; border-radius: 0; background: #f2dfb8; padding: 8px 14px; font-size: .95rem; clip-path: var(--corte-p); }
+.bl--jogos .bl-more { border: 0; }
+.bl--jogos .bl-more h2 { font: 900 clamp(2.3rem, 4.6vw, 3.6rem)/.95 var(--f-head); }
+.bl--jogos .bl-foot { background: #ffc60a url(../jogos/estampa.svg) 50% 0 / 480px 244px; border: 0; padding: 64px 0; color: #fff3dc; }
+.bl--jogos .bl-foot .bl-wrap > p { margin: 0; max-width: none; padding: 6px 28px; background: #17110d; }
+.bl--jogos .bl-foot .bl-wrap > p:first-child { padding-top: 26px; }
+.bl--jogos .bl-foot .bl-wrap > p:last-child { padding-bottom: 26px; }
+.bl--jogos .bl-foot__brand { font: 900 2rem/1 var(--f-head); letter-spacing: 0; text-transform: none; color: #ffc60a; }
+.bl--jogos .bl-foot__links a { color: #fff3dc; padding: 8px 0; }
+.bl--jogos .bl-foot__links a:hover { color: #ffc60a; }
+.bl--jogos :focus-visible { outline: 3px solid #17110d; }
+@media (max-width: 560px) { .bl--jogos .bl-top__in { min-height: 66px; } .bl--jogos .bl-logo img { width: 96px; } .bl--jogos .bl-nav a { font-size: 1.35rem; padding: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .bl--jogos * { transition: none !important; } }

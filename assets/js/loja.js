@@ -32,6 +32,9 @@
   if (AREA === 'apps') GAMEPAD = B.icon('grid');
   var MONITOR = '<svg class="i" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
 
+  // o BRASA Jogos tem visual próprio (jogos-pele.js); conta, compra e rotas continuam aqui
+  var PELE = AREA === 'jogos' && w.BRASA_PELE ? w.BRASA_PELE({ S: S, BLOG: BLOG, GAMEPAD: GAMEPAD, main: function () { return main; }, bySlug: bySlug, live: live, owned: owned, hasTag: hasTag, paraPC: paraPC, paraAndroid: paraAndroid, dateLabel: dateLabel, wishLabel: wishLabel, media: media, stage: stage }) : null;
+
   /* ---------------- dados ---------------- */
   function load(force) {
     if (S.games && !S.previa && !force) return Promise.resolve(S.games);
@@ -97,6 +100,7 @@
 
   /* ---------------- estrutura ---------------- */
   function footer() {
+    if (PELE) return PELE.footer();
     return '<footer class="sx-foot"><div class="sx-wrap sx-foot__in">' +
       '<a class="brand" href="#/">' + B.brandMark() + '</a>' +
       '<p>' + X.foot + '</p>' +
@@ -107,7 +111,7 @@
       '</div><p class="sx-foot__copy">© ' + new Date().getFullYear() + ' ' + X.name + '</p></div></footer>';
   }
   function mountShell() {
-    root.innerHTML =
+    root.innerHTML = PELE ? PELE.shell() :
       '<header class="sx-top"><div class="sx-wrap sx-top__in">' +
       '<a class="sx-logo brand" href="#/" aria-label="' + X.name + '">' + B.brandMark() + '<span class="sx-logo__tag">' + X.tag + '</span></a>' +
       '<nav class="sx-top__nav" aria-label="Principal">' +
@@ -139,7 +143,7 @@
     closeMenus();
     if (!open) return;
     var tags = allTags();
-    m.innerHTML = tags.length ? tags.map(function (t) { return '<a href="#/genero/' + encodeURIComponent(B.slug(t)) + '">' + B.esc(t) + '</a>'; }).join('') : '<span class="sx-drop__empty">Os gêneros aparecem quando houver jogos.</span>';
+    m.innerHTML = PELE ? PELE.genMenu() : tags.length ? tags.map(function (t) { return '<a href="#/genero/' + encodeURIComponent(B.slug(t)) + '">' + B.esc(t) + '</a>'; }).join('') : '<span class="sx-drop__empty">Os gêneros aparecem quando houver jogos.</span>';
     m.hidden = false; b.setAttribute('aria-expanded', 'true');
   }
   function closeMenus() {
@@ -161,21 +165,27 @@
     closeMenus();
     if (slideTimer) { clearInterval(slideTimer); slideTimer = null; }
   }
-  function loading() { main.innerHTML = '<div class="sx-loading"><div class="spinner" role="status" aria-label="Carregando"></div></div>'; }
+  function loading() { if (PELE) return PELE.loading(); main.innerHTML = '<div class="sx-loading"><div class="spinner" role="status" aria-label="Carregando"></div></div>'; }
   function fail(e) {
+    if (PELE) return PELE.fail(e);
     main.innerHTML = '<div class="sx-wrap sx-empty"><h2>Não deu para carregar a loja</h2><p>' + B.esc((e && e.message) || 'Tente de novo em instantes.') + '</p><button type="button" class="sx-btn sx-btn--blue" data-retry>' + B.icon('refresh') + 'Tentar de novo</button></div>';
   }
   function page(key, fn) {
     return function (params, q) {
       setNav(key);
       main.onclick = null;
-      function mostra() { d.title = X.title + ' · ' + X.name; fn(params, q); }
+      function mostra(refaz) {
+        var y = w.scrollY;
+        d.title = X.title + ' · ' + X.name; fn(params, q, refaz);
+        if (refaz) w.scrollTo(0, y); // o catálogo novo chegou: atualiza sem tirar a pessoa do lugar
+      }
       // catálogo gravado na página: a loja abre preenchida e só redesenha se o servidor trouxer algo diferente
       var pode = key !== 'library' && !B.demo && !/^#\/comecar/.test(location.hash);
       if (pode && !S.games && Array.isArray(w.BRASA_VITRINE)) { S.games = w.BRASA_VITRINE; S.previa = true; }
       var antes = pode && S.previa ? JSON.stringify(S.games) : '', onde = location.hash;
+      if (PELE && key === 'library' && !B.demo && !B.session.token()) { mostra(); return; } // sem login não há o que buscar
       if (antes) mostra(); else if (!S.games || S.previa) loading();
-      load().then(function () { if (location.hash === onde && (!antes || S.user || JSON.stringify(S.games) !== antes)) mostra(); }, function (e) { if (!antes) fail(e); });
+      load().then(function () { if (location.hash === onde && (!antes || S.user || JSON.stringify(S.games) !== antes)) mostra(!!antes); }, function (e) { if (!antes) fail(e); });
     };
   }
 
@@ -337,7 +347,8 @@
   /* =================================================================
      LOJA (início)
      ================================================================= */
-  function pageHome() {
+  function pageHome(params, q, refaz) {
+    if (PELE) return PELE.home(refaz);
     var games = S.games || [];
     if (!games.length) {
       main.innerHTML = '<div class="sx-wrap sx-empty"><h2>A loja abre em breve</h2><p>' + X.soonTxt + '</p></div>';
@@ -461,6 +472,7 @@
     return img(it.url, 'Imagem de ' + g.title);
   }
   function pageGame(params) {
+    if (PELE) return PELE.game(params);
     var g = bySlug(params.slug);
     if (!g) {
       main.innerHTML = '<div class="sx-wrap sx-empty"><h2>' + (AREA === 'apps' ? 'Sistema' : 'Jogo') + ' não encontrado</h2><p>Ele pode ter saído da loja ou o endereço está errado.</p><a class="sx-btn sx-btn--blue" href="#/">Voltar para a loja</a></div>';
@@ -660,7 +672,8 @@
   /* =================================================================
      GÊNERO, BUSCA E EM BREVE
      ================================================================= */
-  function pageList(title, list, sub) {
+  function pageList(title, list, sub, cara) {
+    if (PELE) return PELE.lista(title, list, sub, cara);
     main.innerHTML = '<div class="sx-hero-bg" aria-hidden="true"></div><div class="sx-wrap sx-results">' +
       '<nav class="sx-crumbs"><a href="#/">' + X.all + '</a> &gt; <span>' + B.esc(title) + '</span></nav>' +
       '<h1 class="sx-results__title">' + B.esc(title) + '</h1>' + (sub ? '<p class="sx-results__sub">' + sub + '</p>' : '') +
@@ -674,6 +687,7 @@
   }
   function pageSearch(params, q) {
     var term = String(q.get('q') || '').trim(), k = B.slug(term);
+    if (PELE) return PELE.busca(term);
     var input = B.$('#sxSearch input'); if (input) input.value = term;
     var list = (S.games || []).filter(function (g) {
       if (!k) return true;
@@ -688,6 +702,7 @@
      ================================================================= */
   function pageLibrary(params) {
     d.title = X.libName + ' · ' + X.name;
+    if (PELE) return PELE.library(params);
     if (!S.user) {
       main.innerHTML = '<div class="sx-lib sx-lib--out"><div class="sx-empty">' + GAMEPAD + '<h2>' + X.libName + '</h2><p>Entre na sua conta para ver os ' + X.items + ' que você tem.</p><button type="button" class="sx-btn sx-btn--green" data-login>Entrar</button><a class="btn btn--link" href="#/">Ver a loja</a></div></div>';
       return;
