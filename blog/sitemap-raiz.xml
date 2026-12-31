@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://obrasa.com.br/</loc></url>
+<url><loc>https://obrasa.com.br/studios</loc></url>
+<url><loc>https://obrasa.com.br/blog/studios/</loc></url>
 <url><loc>https://obrasa.com.br/sobre</loc></url>
 <url><loc>https://obrasa.com.br/contato</loc></url>
 <url><loc>https://obrasa.com.br/privacidade</loc></url>
@@ -9,4 +11,7 @@
 <url><loc>https://obrasa.com.br/agenda-studio/cilios/</loc></url>
 <url><loc>https://obrasa.com.br/agenda-studio/sobrancelha/</loc></url>
 <url><loc>https://obrasa.com.br/agenda-studio/case-arcana-nail/</loc></url>
+<url><loc>https://obrasa.com.br/blog/studios/corda-toda-como-fizemos-o-trailer/</loc></url>
+<url><loc>https://obrasa.com.br/blog/studios/nasce-o-brasa-studios/</loc></url>
+<url><loc>https://obrasa.com.br/blog/studios/tukibopi-conheca-o-tuki-e-a-bopi/</loc></url>
 </urlset>
