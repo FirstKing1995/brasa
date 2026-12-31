@@ -44,3 +44,9 @@ h3 { font: 600 1.15rem/1.3 'Chakra Petch', system-ui, sans-serif; margin: 0 0 8p
 }
 /* só duas áreas na página: a segunda também ocupa a linha inteira */
 .areas .area:nth-child(2):last-child { grid-column: 1 / -1; }
+/* Brasa Studios: segunda e terceira áreas lado a lado */
+.areas { grid-template-columns: repeat(2, 1fr); }
+.area--studios { flex-direction: row; gap: 20px; align-items: center; }
+.area--studios img { width: 130px; border: 0; flex: none; }
+@media (max-width: 820px) { .areas { grid-template-columns: 1fr; } .area--studios img { width: 96px; } }
+.area--studios .ir { white-space: nowrap; }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Blog Brasa Studios</title>
+<link>https://obrasa.com.br/blog/studios/</link>
+<description>Lançamentos e bastidores dos desenhos, músicas e trailers do Brasa Studios.</description>
+<language>pt-BR</language>
+<atom:link href="https://obrasa.com.br/blog/studios/feed.xml" rel="self" type="application/rss+xml"/>
+<item><title>Nasce o Brasa Studios, a casa das nossas animações</title><link>https://obrasa.com.br/blog/studios/nasce-o-brasa-studios/</link><guid>https://obrasa.com.br/blog/studios/nasce-o-brasa-studios/</guid><pubDate>Thu, 31 Dec 2026 15:00:00 GMT</pubDate><description>Desenho infantil, música e trailer de jogo agora têm casa e mascote. Conheça o estúdio, os trabalhos e o que vem em 2027.</description></item>
+<item><title>Tukibopi: conheça o Tuki e a Bopi</title><link>https://obrasa.com.br/blog/studios/tukibopi-conheca-o-tuki-e-a-bopi/</link><guid>https://obrasa.com.br/blog/studios/tukibopi-conheca-o-tuki-e-a-bopi/</guid><pubDate>Wed, 30 Dec 2026 15:00:00 GMT</pubDate><description>Um tucano que faz batuque com tudo e uma capivara sem pressa. O que é o Tukibopi, para que idade é e o que a criança encontra nos vídeos.</description></item>
+<item><title>Corda Toda: como fizemos o trailer de um minuto</title><link>https://obrasa.com.br/blog/studios/corda-toda-como-fizemos-o-trailer/</link><guid>https://obrasa.com.br/blog/studios/corda-toda-como-fizemos-o-trailer/</guid><pubDate>Tue, 29 Dec 2026 15:00:00 GMT</pubDate><description>Dois robôs de lata, uma chave de corda e uma pergunta para quem já cresceu. Os bastidores do trailer de Corda Toda.</description></item>
+</channel>
+</rss>

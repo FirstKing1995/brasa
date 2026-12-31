@@ -1,0 +1,299 @@
+CORDA TODA: ORIGEM DE CADA PEÇA
+Conferido de 19 a 24/12/2026. Tudo aqui permite uso comercial.
+Os itens CC BY seguem https://creativecommons.org/licenses/by/4.0/
+
+BRINQUEDOS E PERSONAGENS
+- Carrinho verde: "ToyCar", modelo de Guido Odendahl, cena de Eric Chadwick (Khronos glTF Sample Assets). CC0 1.0.
+  https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar
+- Caminhão basculante: "Toy Truck", de martn00. CC BY 4.0. Cores, bordas e materiais alterados.
+  https://sketchfab.com/3d-models/toy-truck-37f3ff420f414c128de6f1cf648415dc
+- Avião azul: "Aircarft Biplane", de Nicola Ristagno. CC BY 4.0. Alinhado, hélice separada, pintura alterada.
+  https://sketchfab.com/3d-models/aircarft-biplane-29c2f61dcb014ca5997f2833153f8e34
+- Baratinha: "Toy Car", de Jonás. CC BY 4.0.
+  https://sketchfab.com/3d-models/toy-car-33a57e0e208a469e8034ab0ea978488b
+- Patrulha: "Toy police car", de IvanPetrov. CC BY 4.0. Letreiros retirados, cores e materiais alterados.
+  https://sketchfab.com/3d-models/toy-police-car-7fdc12e47d9547a493e3d1f3f12f7355
+- Táxi: "LowPoly Toy car (Taxi)", de aBaykov. CC BY 4.0. Rodas separadas, materiais alterados.
+  https://sketchfab.com/3d-models/lowpoly-toy-car-taxi-ce6f76fe62b7460b8dfd2f10e35cfef0
+- Picape de madeira: "Basic Truck", de Blender3D. CC BY 4.0. Rodas separadas, materiais alterados.
+  https://sketchfab.com/3d-models/basic-truck-fb94485dda4b45149859fdeb3192f2f6
+- Bombeiro: "Fire truck toy model", de nicovandijk. CC BY 4.0. Rodas separadas, cores alteradas.
+  https://sketchfab.com/3d-models/fire-truck-toy-model-dcc1b54a9df8473a9857ec8997e378cd
+- Escavadeira: "Toy Bulldozer", de yanix. CC BY 4.0. Malha reduzida.
+  https://sketchfab.com/3d-models/toy-bulldozer-8031fc7690e640038ff6a6766e97f19d
+- Gota: "Toy Plane", de Oscar Leif. CC BY 4.0. Hélice separada.
+  https://sketchfab.com/3d-models/toy-plane-8e07cd514f1148269ca715b8e726ace2
+- Foguete de corda: "Low Poly Stylized Toy Rocketship", de A Rem. CC BY 4.0. Materiais alterados.
+  https://sketchfab.com/3d-models/low-poly-stylized-toy-rocketship-fbf2c961d0d34f76a5ee88410d7cdf4b
+- Ciranda: "Toy airplane", de NoWeekOff. CC BY 4.0. Hélice separada, cores e materiais alterados.
+  https://sketchfab.com/3d-models/toy-airplane-59be7434e1f249598d4f875cee09de57
+- Trovão Roxo: "Toy plane", de Law. CC BY 4.0. Hélice separada, cores e materiais alterados.
+  https://sketchfab.com/3d-models/toy-plane-9b4e13700da14d31b9d923c499e18f64
+- Pato-d'Água: "Hydroplane Toy", de loiz. CC BY 4.0. Hélice separada, cores e materiais alterados.
+  https://sketchfab.com/3d-models/hydroplane-toy-6a8acd288d0644658d3a4c1f6089c131
+- Três Asas: "Fokker Dr1 Military Airplane", de Watse D'haene. CC BY 4.0. Hélice separada, cores e materiais alterados.
+  https://sketchfab.com/3d-models/fokker-dr1-military-airplane-de8c83015bbc4aac87232598e7782ddf
+- Aspirador-robô: "Robot vacuum Cleaner Rob-vac", de darkfrei. CC BY 4.0.
+  https://sketchfab.com/3d-models/robot-vacuum-cleaner-rob-vac-7d904c05d4204d19a2940d9d6f21ef8d
+- Empilhadeira: "Forklift Truck", de louis-muir. CC BY 4.0. Garfo e rodas separados, materiais alterados.
+  https://sketchfab.com/3d-models/forklift-truck-060f3f8bc7de4e6ca2f348d414702e9d
+- Guindaste: "Mobile Crane Wooden Toy II", de trinityscsp. CC BY 4.0. Malha reduzida, torre, lança e gancho separados, materiais alterados.
+  https://sketchfab.com/3d-models/mobile-crane-wooden-toy-ii-e2d50528fede4642814fff8b81bb5872
+- Robô de lata (personagem e enfeite): "Toy Robot WIP Textures", de Ryley Burnett. CC BY 4.0. Malha reduzida, braços, pernas, cabeça e chave separados.
+  https://sketchfab.com/3d-models/toy-robot-wip-textures-by-ryley-burnett-ea2ac2deec06472a91a2a011cf821ea3
+- Dinossauro: "Robot dinosaur (Toy)", de 3DWorkbench. CC BY 4.0. Malha reduzida.
+  https://sketchfab.com/3d-models/robot-dinosaur-toy-8ce1a6e5ce4d43ada896ee8f2d4ab289
+- Blocos de letra: "Wooden Blocks", de Artboard Silvio Pinheiro. CC BY 4.0. Espessura alterada.
+  https://sketchfab.com/3d-models/wooden-blocks-a36e29b445774da1ba4220b167e6aadd
+Os modelos CC BY vieram do conjunto público Objaverse (Allen Institute for AI); a licença de cada
+um foi conferida na página original do Sketchfab.
+
+MOBÍLIA, OBJETOS, TEXTURAS E CÉU: Poly Haven (https://polyhaven.com). CC0.
+- GothicBed_01: Kirill Sannikov
+- old_bed_frame: Luca B
+- vintage_day_bed: Aron Łyczek
+- painted_wooden_nightstand: Kirill Sannikov
+- ClassicNightstand_01: Kirill Sannikov
+- alarm_clock_01: Yann Kervran, James Ray Cock
+- metal_office_desk: Ulan Cabanilla
+- SchoolDesk_01: Ethan Place
+- wooden_bookshelf_worn: Ulan Cabanilla
+- wooden_display_shelves_01: James Ray Cock
+- painted_wooden_shelves: Kirill Sannikov
+- painted_wooden_chair_01: Kuutti Siitonen
+- book_encyclopedia_set_01: John Malcolm
+- rubber_duck_toy: Plat251
+- cardboard_box_01: Rahul Chaudhary
+- dirty_football: Rohit Seervi
+- baseball_01: Rico Cilliers
+- stationery_supplies: Mateusz Sadek
+- chess_set: Riley Queen
+- boombox: Thomas Paul Mouilleron
+- Ukulele_01: Joseph Burgan
+- throw_pillows_01: Serhii Khromov
+- potted_plant_04: James Ray Cock
+- hanging_picture_frame_01: James Ray Cock
+- hanging_picture_frame_02: James Ray Cock
+- desk_lamp_arm_01: Yann Kervran, Kuutti Siitonen
+- ceiling_fan: Ulan Cabanilla
+- wicker_basket_01: Kuutti Siitonen
+- gamepad: Josh Dean
+- food_apple_01: Oliver Harries
+- mousetrap: GreenPixel
+- drawer_cabinet: Ulan Cabanilla
+- carved_wooden_elephant: Greg Zaal
+- binder_notebook: DaDrood
+- baseball_bat: Enrique Martín
+- painted_wooden_cabinet_02: Kirill Sannikov
+- wall_clock: PierreB3D
+- standing_picture_frame_01: James Ray Cock
+- magnifying_glass_01: Nazar Borodavka
+- dartboard: Satyaki Mandal
+- wood_floor: Dimitrios Savva
+- herringbone_parquet: Jenelle van Heerden, Sergej Majboroda
+- laminate_floor_02: Dario Barresi, Charlotte Baglioni
+- laminate_floor_03: Dario Barresi, Charlotte Baglioni
+- diagonal_parquet: Jenelle van Heerden, Sergej Majboroda
+- beige_wall_001: Dimitrios Savva, Rico Cilliers
+- white_plaster_02: Rob Tuytel
+- blue_plaster_wall: Dimitrios Savva
+- painted_plaster_wall: Amal Kumar
+- plastered_wall_04: Rob Tuytel
+- knitted_fleece: colormass, Rico Cilliers
+- wool_boucle: colormass, Rico Cilliers
+- denim_fabric: Rob Tuytel
+- quatrefoil_jacquard_fabric: colormass, Rico Cilliers
+- poly_wool_herringbone: colormass, Rico Cilliers
+- white_oak_veneer: Jenelle van Heerden
+- plywood: Rob Tuytel
+- electric_stove: Kuutti Siitonen
+- vintage_electric_kettle: SV Garip
+- vintage_microwave: Adam Nekola
+- brass_pan_01: Rico Cilliers
+- brass_pot_01: Rico Cilliers
+- pot_enamel_01: Kuutti Siitonen
+- tea_set_01: James Ray Cock, Rico Cilliers, Jurita Burger
+- wooden_cutting_board: Kuutti Siitonen
+- wooden_spoon: Ronnie Barter
+- wooden_bowl_01: Oliver Harries
+- bananas: Alexander Shulha
+- food_lime_01: Oliver Harries
+- lemon: Kuutti Siitonen
+- food_kiwi_01: Oliver Harries
+- food_pomegranate_01: Oliver Harries
+- croissant: Greg Zaal, Dario Barresi
+- strawberry_chocolate_cake: Kuutti Siitonen
+- CheeseBox_01: Gabriel Radić
+- russian_food_cans_01: Kosan Aziz
+- long_life_food: Mia Pecina Zorko
+- ceramic_vase_03: James Ray Cock
+- potted_plant_02: Rico Cilliers
+- painted_wooden_table: Kirill Sannikov
+- painted_wooden_chair_02: Kirill Sannikov
+- painted_wooden_stool: Kirill Sannikov
+- plastic_broom: L
+- metal_trash_can: GurJas Studios
+- all_purpose_cleaner: Kuutti Siitonen
+- multi_cleaner_bottle: James Ray Cock
+- wooden_crate_01: James Ray Cock
+- modern_ceiling_lamp_01: James Ray Cock
+- wine_bottles_01: Rico Cilliers, Jurita Burger
+- planter_pot_clay: Amal Kumar
+- floor_tiles_06: Rob Tuytel
+- long_white_tiles: Jenelle van Heerden, Sergej Majboroda
+- gingham_check: colormass, Rico Cilliers
+- waffle_pique_cotton: colormass, Rico Cilliers
+- kloofendal_48d_partly_cloudy_puresky (céu): Poly Haven. CC0.
+
+HALL E QUINTAL (expansão casa inteira): Poly Haven (https://polyhaven.com). CC0.
+- ClassicConsole_01: Kirill Sannikov
+- ornate_mirror_01: James Ray Cock
+- lantern_chandelier_01: Kirill Sannikov
+- painted_wooden_bench: Kirill Sannikov
+- fancy_picture_frame_01: Rob Tuytel, Rico Cilliers
+- fancy_picture_frame_02: Rob Tuytel, Rico Cilliers
+- rubber_boots: L
+- side_table_tall_01: James Ray Cock
+- wicker_basket_02: Kuutti Siitonen
+- ceramic_vase_01: James Ray Cock
+- american_football: Riley Queen
+- island_tree_02: Rob Tuytel, Rico Cilliers
+- tree_small_02: Rico Cilliers
+- shrub_02: Rico Cilliers
+- shrub_04: Rico Cilliers
+- fern_02: Rob Tuytel, Rico Cilliers
+- dandelion_01: Rob Tuytel, Rico Cilliers
+- nettle_plant: Rob Tuytel, Rico Cilliers
+- weed_plant_02: Rob Tuytel, Rico Cilliers
+- periwinkle_plant: Amal Kumar
+- garden_gnome: Bhargav Kubal
+- garden_hose_wall_mounted_01: Kuutti Siitonen
+- garden_sprinkler_01: Amal Kumar
+- watering_can_metal_01: Charles Nderitu
+- wooden_picnic_table: Ulan Cabanilla
+- plastic_monobloc_chair_01: Kuutti Siitonen
+- planter_box_01: James Ray Cock
+- planter_box_02: James Ray Cock
+- tree_stump_01: Rob Tuytel
+- wooden_bucket_01: James Ray Cock
+- rubber_duck_toy: Plat251
+- football: Amal Kumar
+- rock_moss_set_01: Kless Gyzen
+- stone_01: Dario Barresi, Rico Cilliers
+- garden_gloves_01: Satyaki Mandal
+- dry_branches_medium_01: Rico Cilliers
+- leafy_grass (textura): Charlotte Baglioni
+- sparse_grass (textura): Amal Kumar
+- grass_path_2 (textura): Rob Tuytel
+- playground_sand (textura): eye-candy.xyz
+- dirt_floor (textura): eye-candy.xyz
+- brown_mud_dry (textura): Rob Tuytel
+- wood_floor_deck (textura): Dimitrios Savva
+- weathered_planks (textura): Dario Barresi, Dimitrios Savva
+- white_planks_clean (textura): Rob Tuytel
+- concrete_pavers_02 (textura): Amal Kumar
+- grey_roof_tiles (textura): Rob Tuytel
+- rough_wood (textura): Rob Tuytel
+- suburban_garden (ceu): Dimitrios Savva, Jarod Guest
+- residential_garden (ceu): Greg Zaal, Rico Cilliers
+
+SOLDADINHOS: "Character Soldier" do "Toon Shooter Game Kit", de Quaternius (https://quaternius.com/packs/toonshootergamekit.html, cópia em https://poly.pizza/m/PpLF4rt4ah). CC0. Pintados como plástico de uma cor só, com base, para o jogo.
+
+BICHOS DO QUINTAL: cachorro, gato e águia (vira os passarinhos) do "Animal Pack Vol.2", de Quaternius (https://opengameart.org/node/78596). CC0. Suavizados e recoloridos para o jogo.
+Formigas, grama alta, água da piscina e sons dos bichos (tools/sons_quintal.py): feitos para este jogo.
+
+MUNDOS DO SEGREDO
+Bichos, do OpenGameArt (https://opengameart.org). CC0. Recoloridos, reduzidos e sem sangue para este jogo.
+- Pescador: "3D Angler Man" (https://opengameart.org/content/3d-angler-man).
+- Glutão: "Glutton Demon", conceito de RayMooHawk (https://opengameart.org/content/glutton-demon).
+- Aranha: "Exploding Spider Demon" (OpenGameArt).
+- Sem Rosto: "3D Horror Game Monster", de HorrorGameMaker.com (OpenGameArt).
+Sons gravados, do OpenGameArt. CC0. Cortados e misturados em tools/sons_terror.py.
+- monster-sound-effects-pack; monster-sound-effects-2 (Ogrebane); horror-hit-soundpack-1; horror-sfx (TinyWorlds); ambient-horror (techiew).
+Retratos: pinturas do Cleveland Museum of Art, Open Access CC0, alteradas para o jogo (https://clevelandart.org).
+- Obras de id 95286 (van Ravesteyn), 130162 (G. D. Tiepolo), 124089 (Rembrandt), 125895 (Hals), 147447 (Cornelis Jonson), 125951 (Nattier), 152263 (Tanzio da Varallo).
+Texturas: Poly Haven. CC0.
+- long_white_tiles: Jenelle van Heerden, Sergej Majboroda
+- dirty_tiles: Matterfield, Jenelle van Heerden
+- rusty_painted_metal: Amal Kumar
+- metal_grate_rusty: Rob Tuytel, Dimitrios Savva
+- decrepit_wallpaper: Rob Tuytel
+- dark_paneled_wood: Dimitrios Savva
+- dirty_carpet: Rohit Seervi
+- excavated_soil_wall: Amal Kumar
+- roots: Dario Barresi, Dimitrios Savva
+- dark_brick_wall: Dario Barresi, Dimitrios Savva
+- dirt_floor: eye-candy.xyz
+Caixinha de música: "Canção de Ninar", de Johannes Brahms, domínio público, em síntese própria.
+
+PÔSTERES: fotos da NASA, domínio público. Sem uso do logotipo da NASA e sem sugerir apoio dela.
+- Terra: PIA18033 (NASA). Saturno: PIA11141 (NASA/JPL/Space Science Institute).
+- Nebulosa "Mystic Mountain": PIA15985 (NASA/ESA/STScI).
+
+MÚSICAS: Kevin MacLeod (https://incompetech.com). CC BY 4.0. Volume ajustado.
+- Menu: "Carefree". Quarto: "Wallpaper". Cozinha: "Quirky Dog".
+- Corridas: "Run Amok". Voos: "Pixel Peeker Polka - faster".
+  Licença: https://creativecommons.org/licenses/by/4.0/
+
+- Mundo dos Brinquedos (terras e luta com dragão): feitas no Gemini, a pedido, para este jogo.
+
+VOZES do Mundo dos Brinquedos: vozes sintéticas do Google (Gemini TTS), com textos nossos.
+
+FONTES: SIL Open Font License 1.1 (textos da licença em fontes/).
+- Lilita One, de Juan Montoreano. Nunito, de Vernon Adams e colaboradores.
+
+FEITO PARA ESTE JOGO
+- Casa, escrivaninha, tapete, edredom, cortinas, pistas, argolas, rampas, blocos, armários, geladeira, torradeira, balões e bolinhas de gude (Blender e Godot).
+- Todos os outros sons: síntese própria em tools/sons.py, sem IA. As gravações de terceiros são só as dos mundos do segredo, listadas acima.
+
+MOTOR: Godot Engine 4.7.2 (https://godotengine.org/license), licença MIT:
+Copyright (c) 2014-present Godot Engine contributors.
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Física: Jolt Physics, de Jorrit Rouwe, licença MIT.
+
+SALA, GARAGEM, LAVANDERIA E BANHEIRO: Poly Haven (https://polyhaven.com). CC0.
+- Drill_01: Fernando Quinn
+- Television_01: Gabriel Radić
+- adjustable_wrench: Mateusz Sadek
+- bench_vice_01: Yann Kervran, Antanas Kep
+- bleach_bottle: James Ray Cock
+- cleaner_tin_01: Tom Phillips
+- covered_car: MP
+- cross_pein_hammer: Tics
+- drill_press_01: Viktor
+- folding_wooden_stool: Ulan Cabanilla
+- hand_truck: Mutanzom3D
+- handsaw_wood: Konrad Szałankiewicz
+- industrial_wall_lamp: Kuutti Siitonen
+- mantel_clock_01: Yann Kervran, Rico Cilliers
+- measuring_tape_01: Kuutti Siitonen
+- metal_jerrycan: Sean Buckley
+- metal_tool_chest: Yann Kervran, John Hutcheson
+- metal_toolbox: Mateusz Sadek
+- mid_century_lounge_chair: Kuutti Siitonen
+- modern_coffee_table_01: Amin
+- modern_wooden_cabinet: Patrik Pangerl
+- multi_cleaner_5_litre: James Ray Cock
+- old_tyre: MP
+- plastic_crate_01: PierreB3D
+- pliers: PierreB3D
+- plunger: James Ray Cock
+- propane_tank: Slinc
+- screwdriver: PierreB3D
+- side_table_01: James Ray Cock
+- small_oil_can_01: Raven van de Werken
+- sofa_03: Fran Calvente
+- spray_paint_bottles: James Ray Cock
+- steel_frame_shelves_03: Ulan Cabanilla
+- tire_pump: Garrison Gager
+- vintage_grandfather_clock_01: Yann Kervran, James Ray Cock
+- wooden_broom: Balen
+- wooden_bucket_02: James Ray Cock
+- wooden_ladder_02: JN_3DPRINTINGNERD
+- Texturas novas (long_white_tiles, checkered_pavement_tiles, interior_tiles, garage_floor, brick_wall_001, quatrefoil_jacquard_fabric, curly_teddy_natural): Poly Haven. CC0.
+- Trenzinho, varal, banheira, máquinas e sons do trem: feitos para o jogo.
+- Helicóptero, balde, fogueiras, discos voadores e som do rotor: feitos para o jogo.
+
+MÚSICAS DA SALA, GARAGEM, LAVANDERIA, BANHEIRO, HALL E QUINTAL
+Compostas para o jogo. Instrumentos: MuseScore General SoundFont, licença MIT.
