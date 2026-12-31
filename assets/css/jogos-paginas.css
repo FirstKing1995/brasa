@@ -85,3 +85,4 @@
 .jg-area .legal .data { font-family: var(--f-body); }
 .jg-area .legal-rodape { border: 0; }
 .lp--gone, .lp-gone { background: var(--carvao) !important; }
+@media (max-width: 520px) { .ck .btn--primary, .lp-buy .btn--primary { padding-inline: 12px; font-size: 1.3rem; } }

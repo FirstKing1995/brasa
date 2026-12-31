@@ -2,7 +2,7 @@
    No endereço jogos.* entra sozinho; na pré-visualização do ADM, core.js chama BRASA_JOGOS_ID(). */
 (function (w, d) {
   var root = d.documentElement, eu = d.currentScript, base = eu ? eu.src.replace(/js\/jogos-area\.js.*$/, '') : 'assets/';
-  var V = '?v=e5f2e3f0'; // gravado por ferramentas/carimbar.js
+  var V = '?v=c1d7854c'; // gravado por ferramentas/carimbar.js
   var CSS = ['https://fonts.googleapis.com/css2?family=Londrina+Solid:wght@900&family=Rubik:wght@400..700&display=swap', base + 'css/jogos.css' + V, base + 'css/jogos-paginas.css' + V];
   function cabeca() {
     var t = d.querySelector('meta[name="theme-color"]'); if (t) t.content = '#ffc60a';
